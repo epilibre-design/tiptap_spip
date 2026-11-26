@@ -350,13 +350,12 @@ accessibles. Nom de l’emoji annoncé avec le glyphe ; états annoncés sans d�
 Le nom annoncé est celui du catalogue anglais du picker, quelle que soit
 la langue de l’interface ; les noms d’emojis ne sont pas traduits par cette fonctionnalité.
 Classes `tts-` pour l’enveloppe ; adapter taille, thème et couleurs du picker par ses variables
-CSS publiques, sans recopier son interface interne. Utiliser l’icône locale `svg-add-emoji`
-([source SVG Repo](https://www.svgrepo.com/svg/309597/emoji-add)), décorative et accompagnée
-d’un nom accessible pour le bouton. La fiche actuelle attribue cette icône à Microsoft sous licence MIT, confirmée par
-[la licence du dépôt Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons/blob/main/LICENSE).
-Le demandeur a validé le choix de cette icône Microsoft Fluent UI « Emoji Add » sous MIT,
-en remplacement de la mention CC0 erronée des premières specs. Conserver la notice
-`src/ui/svg-add-emoji.LICENSE` et l’entrée de `CREDITS.md` telles quelles. Fermer et nettoyer au changement de mode,
+CSS publiques, sans recopier son interface interne. Utiliser l’icône `emotion-add-line` de
+Remix Icon 4.8.0, extraite par `scripts/icones.mjs` comme les autres icônes de la barre.
+Elle est décorative et accompagnée d’un nom accessible pour le bouton. Le crédit commun
+Remix Icon et sa licence Apache-2.0 couvrent aussi cette icône ; aucun SVG ni notice Microsoft
+spécifique n’est conservé. Ce choix du demandeur remplace l’icône livrée en 1.6.0.
+Fermer et nettoyer au changement de mode,
 à la fermeture du parent et à la destruction. Aucun événement tardif ne rouvre ou n’insère.
 
 | Cas | Résultat attendu |

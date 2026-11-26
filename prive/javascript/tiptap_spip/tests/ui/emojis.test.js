@@ -33,7 +33,7 @@ const choisir = (unicode = '❤️', picker = document.querySelector('emoji-pick
 it.each([['edition', 'caracteres'], ['forum', 'code'], ['minimale', 'lien']])('bouton après %s/%s et SVG décoratif nommé', (nom, precedent) => {
 	expect(BARRES[nom].indexOf('emoji')).toBe(BARRES[nom].indexOf(precedent) + 1);
 	const { bouton } = barre(nom); expect(bouton.getAttribute('aria-label')).toBe('Emoji');
-	expect(bouton.querySelector('svg.svg-add-emoji').getAttribute('aria-hidden')).toBe('true');
+	expect(bouton.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
 });
 it('modele et barre personnalisée sans bouton gardent le fournisseur inline', async () => {
 	expect(BARRES.modele).not.toContain('emoji');
