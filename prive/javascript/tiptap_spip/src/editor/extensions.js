@@ -38,8 +38,12 @@ import { config } from '../config.js';
  * Les types et attributs sont exactement ceux que produit src/spip/parse.js.
  */
 
-/** Attribut non rendu dans le DOM (technique ou porté par le JSON seulement). */
-const hidden = (fallback = null, keepOnSplit = true) => ({ default: fallback, rendered: false, keepOnSplit });
+/**
+ * Attribut non rendu dans le DOM (technique ou porté par le JSON seulement). Jamais lu depuis le HTML
+ * non plus (spec durcissement, O2) : sans parseHTML, Tiptap lirait l'attribut HTML du même nom, et un
+ * HTML collé forgerait la carte de segments. null : Tiptap garde la valeur par défaut.
+ */
+const hidden = (fallback = null, keepOnSplit = true) => ({ default: fallback, rendered: false, keepOnSplit, parseHTML: () => null });
 
 /** Blocs de premier niveau : seuls ceux-ci portent la carte de segments. */
 const TOP_BLOCKS = [
@@ -77,6 +81,17 @@ const SpipHardBreak = HardBreak.extend({
  * abréviation (exclusion déclarée des deux côtés : la mark ajoutée remplace l'autre).
  */
 const SpipCode = Code.extend({ excludes: 'spipGlossary spipAbbr' });
+
+/**
+ * Intertitre : le niveau vient de la balise (règle h2 → 2), jamais d'un attribut HTML level, que
+ * Tiptap lirait sinon et que la sérialisation recopierait en nom de balise (<h2 level="x"> → <hx>).
+ */
+const SpipHeading = Heading.extend({
+	addAttributes() {
+		const parent = this.parent?.() ?? {};
+		return { ...parent, level: { ...parent.level, parseHTML: () => null } };
+	},
+});
 
 /** Bloc de code : ```` ``` ```` ou <code> multiligne ; openTag garde un <code …> avec attributs. */
 const SpipCodeBlock = CodeBlock.extend({
@@ -759,7 +774,7 @@ function extensionsDuCoeur({ headingLevels, ui, markdown }) {
 		SpipDocument,
 		Paragraph,
 		Text,
-		Heading.configure({ levels: headingLevels, HTMLAttributes: { class: 'spip' } }),
+		SpipHeading.configure({ levels: headingLevels, HTMLAttributes: { class: 'spip' } }),
 		Blockquote.configure({ HTMLAttributes: { class: 'spip' } }),
 		BulletList.configure({ HTMLAttributes: { class: 'spip' } }),
 		SpipOrderedList.configure({ HTMLAttributes: { class: 'spip' } }),

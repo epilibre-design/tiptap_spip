@@ -6,7 +6,8 @@ import { parseModel } from '../spip/models.js';
 /**
  * Lecture sûre des contenus venus du HTML (spec durcissement de l'éditeur, O2) : un modèle est
  * reconstruit depuis sa source, et un contenu imbriqué (note, multi) n'obtient pas plus que le HTML
- * de premier niveau, qui ne transporte jamais les attributs rendered: false.
+ * de premier niveau, où les attributs rendered: false des extensions SPIP ne sont jamais lus
+ * (hidden(), extensions.js).
  */
 
 const MODELES = new Set(['spipModel', 'spipModelBlock']);

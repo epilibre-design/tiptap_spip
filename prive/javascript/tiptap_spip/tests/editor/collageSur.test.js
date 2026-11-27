@@ -251,3 +251,47 @@ describe('contenus imbriqués collés (O2, notes et multis)', () => {
 		expect(assainie.content.firstChild.attrs.content[0].attrs.spipSrc).toBeUndefined();
 	});
 });
+
+describe('attributs techniques portés par le HTML direct (O2, revue de Codex)', () => {
+	it('aucun attribut rendered: false des extensions SPIP n’est lu depuis le HTML', () => {
+		monter('Avant');
+		const techniques = editor.extensionManager.attributes.filter(({ attribute }) => attribute.rendered === false);
+		expect(techniques.length).toBeGreaterThan(0);
+		for (const { type, name, attribute } of techniques) {
+			const el = document.createElement('div');
+			el.setAttribute(name, 'forgé');
+			// sans parseHTML, Tiptap lit getAttribute(name) (injectExtensionAttributesToParseRule)
+			const lu = attribute.parseHTML ? attribute.parseHTML(el) : el.getAttribute(name);
+			expect(lu ?? null, `${type}.${name}`).toBeNull();
+		}
+	});
+
+	it('modèle en bloc portant une carte de segments forgée : la source reconstruite fait foi', () => {
+		monter('Avant');
+		const blocs = [{ type: 'spipModelBlock', attrs: { model: { name: 'doc', id: '1', params: [], source: '<doc1>' } } }];
+		const el = document.createElement('div');
+		el.setAttribute('data-tts-model', JSON.stringify(doc999999));
+		el.setAttribute('spipsrc', '<doc999999>');
+		el.setAttribute('spipgroup', '1');
+		el.setAttribute('spiphash', canon(blocs));
+		el.setAttribute('spipsep', '\n\n');
+		coller(`<p>x</p>${el.outerHTML}`);
+		expect(source()).toContain('<doc1>');
+		expect(source()).not.toContain('999999');
+	});
+
+	it('intertitre portant un attribut level : le niveau vient de la balise', () => {
+		monter('Avant');
+		coller('<p>x</p><h3 level="abc onclick=alert(1)">T</h3><p>y</p>');
+		expect(source()).not.toContain('habc');
+		expect(editor.getJSON().content.find((n) => n.type === 'heading').attrs.level).toBe(3);
+	});
+
+	it('note portant spipLead en attribut HTML : pas de texte invisible enregistré', () => {
+		monter('Avant');
+		const note = balise('sup', 'data-tts-note', [{ type: 'paragraph', content: [{ type: 'text', text: 'visible' }] }], '1');
+		coller(note.replace('<sup ', '<sup spiplead="caché <doc999999> " spiptrail=" fin cachée" '));
+		expect(source()).toContain('[[visible]]');
+		expect(source()).not.toContain('caché');
+	});
+});
