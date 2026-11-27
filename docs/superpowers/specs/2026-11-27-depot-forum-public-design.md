@@ -2,8 +2,17 @@
 
 Statut : proposition de spécifications **révisée** (S09 du
 [suivi de sécurité](../../diagnostics/2026-11-27-securite-depot-forum-discourse.md)), après les
-décisions de Gilles du 27 novembre 2026. Aucune implémentation dans cette livraison. Le
+décisions de Gilles du 27 novembre 2026, puis des essais S02, Q05, S04, Q03 et S03 (27 et 28
+novembre). Aucune implémentation dans cette livraison. Le
 [durcissement de l’éditeur](2026-11-27-durcissement-editeur-design.md) (lot 1) est réalisé.
+
+**Décisions attendues de Gilles avant le plan** (détail dans « Travaux préalables au plan ») :
+
+1. Q05 : un raccourci cité dans un bloc de code est rattaché ou neutralisé comme les autres ;
+2. Q01 : politique native de `IMG/` conservée, avec ou sans nom de fichier aléatoire et purge des
+   vignettes ; site à `creer_htaccess=oui` hors 1.7.0 ;
+3. retrait du plafond de « 2 transferts simultanés », non vérifiable côté serveur (Q03) ;
+4. signalement en amont de la pièce jointe native cassée sur SPIP 4.4.31 et 5 (S04).
 
 ## Ce que la révision change
 
@@ -212,7 +221,7 @@ ci-dessous ; le formulaire de confirmation n’a pas besoin d’un identifiant s
 
 ## Publication et rattachement
 
-**Point d’intervention : ouvert (S02).** Le rattachement doit lire le texte définitif, donc
+**Point d’intervention : `post_edition` (S02, fait).** Le rattachement doit lire le texte définitif, donc
 intervenir après son enregistrement et avant la notification. `post_insertion` ne convient pas :
 dans SPIP 4.4.23 comme dans les autres versions essayées, `forum_insert_base()` appelle `forum_inserer()`, qui déclenche ce pipeline, puis
 seulement `revision_forum()` pour enregistrer le contenu, puis `$notifications()`
@@ -227,7 +236,9 @@ le confirme sur 4.4.21, 4.4.23, 4.4.31 et 5.0-dev : texte vide en `post_insertio
 1. lire les modèles de document du texte effectivement enregistré avec la **reconnaissance
    commune** définie plus bas (Q05) ; un raccourci cité dans un bloc de code compte comme les
    autres ;
-2. garder ceux qui sont en attente pour l’auteur du message (`forum` / `-id_auteur`) ;
+2. prendre le verrou de l’auteur (attente bornée ; s’il n’est pas obtenu, le message est créé et la
+   reprise rattachera plus tard), puis garder ceux qui sont en attente pour l’auteur du message
+   (`forum` / `-id_auteur`) ;
 3. les lier au nouvel `id_forum` avec `vu=oui`, par `objet_associer`, puis supprimer leur liaison
    `-id_auteur` ;
 4. synchroniser le statut des documents avec celui du message, notamment en modération a priori :
@@ -236,8 +247,8 @@ le confirme sur 4.4.21, 4.4.23, 4.4.31 et 5.0-dev : texte vide en `post_insertio
 
 Les documents en attente absents du texte restent en attente, pour un autre message ou pour le
 nettoyage. Une confirmation répétée ne crée ni document ni lien supplémentaire. Si le message est
-créé mais que le rattachement échoue, ses documents restent liés au membre : le rattachement peut
-être repris, et le nettoyage ne les supprime pas avant 48 heures.
+créé mais que le rattachement échoue, ses documents restent liés au membre : la tâche périodique
+les reprend (« Reprise » ci-dessous), et le nettoyage ne les supprime pas avant 48 heures.
 
 **Cycle de vie (S04).** Un document créé par le service est dans l’un de ces états :
 
