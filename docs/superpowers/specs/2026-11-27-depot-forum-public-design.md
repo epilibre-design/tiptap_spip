@@ -14,7 +14,7 @@ décisions de Gilles du 27 novembre 2026. Aucune implémentation dans cette livr
 | Quotas | Brouillon, session et IP, compteurs persistants | **Par membre**, calculés par requête sur ses documents ; plus de plafond par IP ni par session |
 | Antispam | NoSPAM, piège à robots, verdict IP avant dépôt | Hors périmètre ; le contexte CVT signé lié à la session et la clé native de dépôt restent contrôlés |
 | Aperçu (Q07) | Règle à écrire | Seuls les documents en attente du membre, sous `doc`, `img` ou `emb` |
-| Rendu public | Autoriser `doc` dans le contexte `forum` | Autoriser `doc`, `img` et `emb`, avec un **filtre au rendu** qui neutralise les documents étrangers au message ou, en prévisualisation, au membre ; texte enregistré non modifié |
+| Rendu public | Autoriser `doc` dans le contexte `forum` | Autoriser `doc`, `img` et `emb`, avec un **filtre au rendu** sur tous les champs du contexte `forum` (texte, notes, titre, nom du site) et une **garde à l’inclusion** des modèles de document, qui neutralisent les documents étrangers au message ou, en prévisualisation, au membre ; texte enregistré non modifié |
 | Compatibilité | SPIP 4.2, 4.4 et 5 | **SPIP 4.4.23 et 5** : la 1.7.0 relève la compatibilité minimale du plugin, plutôt que du code propre aux versions anciennes (décision de Gilles ; 4.4.23 établie par S02) |
 
 Les autres choix de la proposition initiale sont conservés : envoi anticipé, rattachement au
@@ -178,7 +178,9 @@ et empêcher l’ouverture du fichier par le navigateur dans la zone de l’édi
 ## Aperçu des modèles (Q07)
 
 Dans le contexte de contribution, `previsu_modele` n’accepte que les modèles `doc`, `img` et `emb`
-d’un **document en attente de ce membre**. Tout autre modèle, document existant ou identifiant
+qui **désignent** (au sens de la reconnaissance commune, sans paramètre `id` ou `id_…`) un
+**document en attente de ce membre**, et calcule le modèle sous la même garde à l’inclusion que le
+rendu. Tout autre modèle, document existant ou identifiant
 inexistant reçoit la **même réponse**, sans calcul du modèle : ni HTML, ni vignette, ni requête vers
 le document. `autoriser('voir', 'document')` ne suffit pas : il renvoie `true` sans
 `creer_htaccess=oui` (suivi, S02).
@@ -204,8 +206,8 @@ le confirme sur 4.4.21, 4.4.23, 4.4.31 et 5.0-dev : texte vide en `post_insertio
 `post_edition`, documents déjà liés à la notification. Le traitement est le suivant :
 
 1. lire les modèles de document du texte effectivement enregistré avec la **reconnaissance
-   commune** définie plus bas ; un raccourci dans un bloc de code ou échappé n’est pas une
-   insertion (Q05) ;
+   commune** définie plus bas (Q05) ; un raccourci cité dans un bloc de code compte comme les
+   autres ;
 2. garder ceux qui sont en attente pour l’auteur du message (`forum` / `-id_auteur`) ;
 3. les lier au nouvel `id_forum` avec `vu=oui`, par `objet_associer`, puis supprimer leur liaison
    `-id_auteur` ;
@@ -226,11 +228,23 @@ rattachement.
 
 ## Reconnaissance commune des modèles de document (Q05)
 
-L’aperçu, le rattachement et la neutralisation reconnaissent **les mêmes raccourcis** : `doc`,
-`img` et `emb`, avec leurs paramètres, par une seule fonction du plugin. Un `<imgN>` du membre
-prévisualisé est donc aussi rattaché, puis rendu ; un raccourci reconnu par l’un des traitements
-l’est par les deux autres. Les raccourcis en code ou échappés sont ignorés par les trois. Q05
-définit cette fonction et ses tests, en s’appuyant sur la reconnaissance de modèles de SPIP.
+L’aperçu, le rattachement et le filtre reconnaissent **les mêmes raccourcis**, par une seule
+fonction du plugin : les occurrences `doc`, `img` et `emb` que le collecteur de SPIP
+(`Spip\Texte\Collecteur\Modeles`) trouve dans le **texte brut**. Le collecteur décide seul : aucun
+test plus étroit que lui (`<doc 123>`, tabulation, retour à la ligne et majuscules sont des modèles).
+Un `<imgN>` du membre prévisualisé est donc aussi rattaché, puis rendu.
+
+Une occurrence **désigne** le document N seulement si N est numérique et si aucun paramètre n’a pour
+clé `id` ou `id_…` : `inclure_modele()` fusionne les paramètres après l’identifiant, et
+`<doc1|id=3>` affiche le document 3 ([essai Q05](../experiments/2026-11-27-forum-s02/RESULTATS.md)).
+Une occurrence qui ne désigne rien n’est ni prévisualisée, ni rattachée, ni rendue.
+
+Le texte n’est **pas** masqué avant lecture : `propre()`, `typo()` et les plugins ne protègent pas les
+mêmes blocs (`typo()` ne protège pas `<cadre>`, `propre()` transforme les accents graves en code), et
+un masquage propre au plugin laissait passer un `<cadre><docN></cadre>` dans un titre (Q05). Un
+raccourci cité dans un bloc de code est donc traité comme les autres : rattaché s’il est en attente
+pour l’auteur, neutralisé sinon ; le rendu l’affiche de toute façon tel quel. **Décision de la
+révision du 28/11, à confirmer par Gilles** : elle remplace la règle « raccourcis en code ignorés ».
 
 ## Rendu public de `doc` dans les forums
 
@@ -243,34 +257,58 @@ reste littéral ([essai de rendu](../experiments/2026-11-27-forum-doc/RESULTATS.
 Le plugin autorise `doc`, `img` et `emb` dans le contexte `forum` par le pipeline
 `modeles_publics_autorises`, sans constante à poser. Cette liste ne connaît que le contexte, pas le
 document : seule, elle permettrait à n’importe quel contributeur, anonyme compris, d’afficher un
-document du site par son numéro. Le plugin ajoute donc **un filtre au rendu** (décision de Gilles,
-27/11), placé au plus près du texte dans ce traitement, avant le calcul des modèles. Avec la
-reconnaissance commune, il neutralise (affiche tels quels) les raccourcis `doc`, `img` et `emb`
-qui ne désignent pas :
+document du site par son numéro. Elle vaut aussi pour le **titre** et le **nom du site** d’un
+message, que `typo()` traite dans le même contexte et dont il calcule les modèles (Q05). Le plugin
+ajoute donc deux protections (décision de Gilles, 27/11, complétée le 28/11), qui n’acceptent que les
+documents :
 
-- **dans un message enregistré** : un document lié à ce message ;
-- **dans la prévisualisation native**, où le message n’a pas encore d’`id_forum` : un document en
-  attente du membre en session.
+- **dans un message enregistré** : liés à ce message ;
+- **dans la prévisualisation native**, où le message n’a pas encore d’`id_forum` : en attente du
+  membre en session.
 
-Ce point unique couvre la prévisualisation native et le message publié, ainsi que les anciens
-messages et ceux des anonymes. Le texte enregistré n’est pas modifié : il n’y a pas de
-neutralisation à l’enregistrement. Un ancien message qui cite un document non lié à lui l’affiche
-comme texte, comme le fait déjà SPIP 4.4 par défaut.
+**Filtre au rendu.** Il enveloppe **chaque traitement de la table `forums` du contexte `forum`** :
+`TEXTE`, `NOTES`, `TITRE` et `NOM_SITE`, reconnus à leur forme commune à 4.4.23, 4.4.31 et 5
+(`interdit_html(%s)` passé à `propre()` ou `typo()`). Il se place autour de `interdit_html()`, juste
+avant `propre()` ou `typo()` : en 4.4.23, `interdit_html()` retire les U+200B, ce qui recollait
+`<doc`U+200B`N>` après un filtre placé plus tôt (Q05). Avec la reconnaissance commune, il neutralise
+toute occurrence qui ne désigne pas un document permis, en insérant U+200B après `<`, la technique de
+`neutraliser_modeles_publics()` en 4.4.23 ; un nettoyage autour du traitement rend la marque en
+`&lt;`, y compris dans un bloc de code. Le raccourci s’affiche tel qu’il a été écrit.
+
+**Garde à l’inclusion.** Un filtre sur le texte ne voit pas toujours ce que verra le collecteur : un
+bloc vide disparaît à l’échappement et recolle le raccourci (`<do<html></html>cN>`, constaté sur les
+trois versions). Pendant le traitement d’un champ de forum, entre le filtre et le nettoyage, le
+pipeline `recuperer_fond` contrôle donc **chaque modèle de document calculé**, à toute profondeur
+(titre ou descriptif d’un document qui contiendrait `<docN>`) : `id` et `id_document` de son contexte
+doivent désigner des documents permis, sinon son rendu est remplacé par le raccourci littéral. La
+garde est posée pour tout champ, même sans raccourci visible. C’est elle qui garantit la règle ; le
+filtre donne l’affichage exact et évite le calcul.
+
+Ces points couvrent la prévisualisation native et le message publié, ainsi que les anciens messages
+et ceux des anonymes. Le texte enregistré n’est pas modifié : il n’y a pas de neutralisation à
+l’enregistrement. Un ancien message qui cite un document non lié à lui l’affiche comme texte, comme
+le fait déjà SPIP 4.4 par défaut.
 
 **Vérifié par l’[essai S02](../experiments/2026-11-27-forum-s02/RESULTATS.md)** sur 4.4.23, 4.4.31
-et 5.0-dev, avec les deux formes du traitement natif. Conditions de réalisation :
+et 5.0-dev, avec les deux formes du traitement natif, et par les 34 cas de Q05 (variantes, paramètres,
+liens, notes, blocs, U+200B, blocs vides, documents imbriqués). Conditions de réalisation :
 
 - le pipeline `pre_boucle` ajoute `id_forum` à la sélection des boucles `forums` : sinon la ligne
   ne contient que `texte` et le filtre neutralise tout ;
 - le traitement passe `isset($SP) ? ($Pile[$SP] ?? []) : null` : la ligne de la boucle, ou `null`
   dans `appliquer_traitement_champ()`, c’est-à-dire la prévisualisation ;
-- forum **affecte** ce traitement dans `declarer_tables_interfaces` : le pipeline du plugin doit
+- forum **affecte** ces traitements dans `declarer_tables_interfaces` : le pipeline du plugin doit
   passer après. `paquet.xml` déclare `utilise nom="forum"` : `plugin_trier()`, commun à 4.4 et 5,
   classe alors le plugin après forum à l’activation ; à constater à la recette sur SPIP 5, où
   `tiptap_spip` est aujourd’hui chargé avant `forum`.
 
-Le filtre ne requête les liaisons que pour un texte contenant un modèle de document ; sur un fil de
-200 messages, son coût reste dans la variation entre rendus (essai S02).
+Le filtre ne requête les liaisons que pour un texte contenant `<doc`, `<img` ou `<emb`, la garde que
+lorsqu’un modèle de document est calculé. Sur un fil de 200 messages, le filtre du 27/11 restait dans
+la variation entre rendus (essai S02) ; la mesure est à refaire avec l’implémentation.
+
+Hors de ces protections : `[texte->docN]` est un lien natif vers le fichier d’un document, résolu par
+SPIP pour tout document et tout message, avant comme après ce lot. Il ne rend pas le document mais
+révèle son adresse : cela relève de Q01 et S03.
 
 Conséquence de la règle, **voulue** (Gilles, 27/11) : un document rattaché à un message n’est plus
 en attente. Le citer dans un autre message le laisse littéral, même pour son auteur.
@@ -353,9 +391,10 @@ de validation ou de modération du forum. L’intégration ne dépend pas d’Es
 | PHP | Type réel, extension, taille et dimensions ; un PNG ne contourne pas un forum limité à JPG ; un vrai TIFF nommé `.bmp` refusé, comme toute image dont le type réel diffère de l’extension ; SVG, HTML, XML et JS refusés même autorisés par le forum ; `*` limité aux types envoyables ; image de plus de 40 mégapixels refusée avant Médias, déposée comme image ou comme document |
 | PHP | Quotas par membre : 10 fichiers / 20 Mio en attente, 50 / 100 Mio sur 24 h, 10 par minute, 2 simultanés ; requêtes parallèles à la dernière place refusées avant copie dans `IMG/` ; rejeu idempotent sans double document |
 | PHP | Aperçu : document en attente du membre accordé ; document d’un autre membre, document existant, identifiant inexistant et autre modèle refusés avec la même réponse, sans calcul ; avec et sans `creer_htaccess` |
-| PHP | Rattachement : seuls les `<docN>`, `<imgN>` et `<embN>` du texte enregistré et en attente pour l’auteur, liés en `vu=oui` au nouvel `id_forum` ; raccourci en code ou échappé ignoré ; document d’un autre membre non rattaché ; confirmation répétée sans effet |
-| PHP | Filtre au rendu : dans la prévisualisation native, raccourci d’un document qui n’est pas en attente du membre affiché tel quel, sans calcul du modèle ; dans un message, raccourci d’un document non lié à ce message, anonyme compris, affiché tel quel ; documents liés rendus ; texte enregistré inchangé |
-| PHP | Reconnaissance commune : `doc`, `img` et `emb` traités de même par l’aperçu, le rattachement et le filtre, y compris `<doc 123>`, tabulation, retour à la ligne et majuscules ; raccourcis en code ou échappés ignorés par les trois |
+| PHP | Rattachement : seuls les `<docN>`, `<imgN>` et `<embN>` du texte enregistré qui désignent un document en attente pour l’auteur, liés en `vu=oui` au nouvel `id_forum`, y compris cités en code ; paramètre `id` ou `id_…` non rattaché ; document d’un autre membre non rattaché ; confirmation répétée sans effet |
+| PHP | Filtre au rendu : dans la prévisualisation native, raccourci d’un document qui n’est pas en attente du membre affiché tel quel, sans calcul du modèle ; dans un message, raccourci d’un document non lié à ce message, anonyme compris, affiché tel quel ; mêmes règles pour le titre, les notes et le nom du site ; documents liés rendus ; texte enregistré inchangé |
+| PHP | Garde à l’inclusion : blocs vides qui recollent un raccourci (`<do<html></html>cN>`), U+200B, document permis dont le titre contient `<docN>` : aucun document non permis calculé ni affiché, avec et sans le filtre sur le texte |
+| PHP | Reconnaissance commune : les 34 cas de l’essai Q05 rejoués en tests (`<doc 123>`, tabulation, retour à la ligne, majuscules, paramètres, `id=` et `id_document=`, liens, notes, `<multi>`, blocs de code, accents graves, plus de 8 000 caractères) ; mêmes résultats pour l’aperçu, le rattachement et le filtre |
 | PHP | Nettoyage concurrent d’un rattachement : document rattaché jamais supprimé ; rattachement et envoi répétés sans effet |
 | PHP | Nettoyage à 48 heures des seuls documents liés en `forum` / `-id_auteur` ; documents rattachés, liés ailleurs et pièces jointes natives préservés |
 | Vitest | Contexte de contribution : dépôt visuel et source, marqueurs, ordre, refus isolé, soumission retenue ; éditeur sans dépôt pour un anonyme, sans survol positif |
@@ -376,13 +415,11 @@ Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépenda
 
 - **S02** : fait ([résultats](../experiments/2026-11-27-forum-s02/RESULTATS.md)) : filtre, rattachement,
   ordre des plugins (lecture), coût, audit Médias. Reste à constater l’ordre sur SPIP 5 à la recette.
-- **Q05**, préalable explicite au plan : reconnaissance commune de `doc`, `img` et `emb` pour
-  l’aperçu, le rattachement et le filtre, **décidée par le collecteur de SPIP seul** ; aucun test
-  rapide plus étroit que lui (`<doc 123>`, tabulation, retour à la ligne et majuscules sont des
-  modèles : un test « chiffre juste après le nom » les laissait passer, relevé par Codex). Prototypée
-  avec `echappe_html(…, true)` et `Spip\Texte\Collecteur\Modeles` ; tests à écrire (variantes
-  d’espacement et de casse, paramètres, liens, identifiant passé en paramètre, échappements autres
-  que `<code>`).
+- **Q05** : fait le 28/11 ([résultats](../experiments/2026-11-27-forum-s02/RESULTATS.md#q05--reconnaissance-commune-contournements-et-garde-à-linclusion-2811)).
+  Cinq contournements du prototype trouvés et corrigés (titre et nom du site, paramètre `id`, U+200B
+  en 4.4.23, bloc vide, `<cadre>` en titre) ; reconnaissance sur le texte brut, quatre champs
+  filtrés, garde à l’inclusion. Reste à confirmer par Gilles : un raccourci en code est rattaché ou
+  neutralisé comme les autres.
 - **S04** : invariants du cycle de vie, idempotence de l’envoi et du rattachement, coordination
   du rattachement et du nettoyage sous le verrou par auteur, reprise après panne.
 - **Q02** : tranchée (formats actifs refusés, `*` borné, 40 mégapixels) ; liste exacte des

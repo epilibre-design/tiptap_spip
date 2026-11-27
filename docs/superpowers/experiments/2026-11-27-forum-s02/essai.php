@@ -120,6 +120,8 @@ if ($phase === 'previsu') {
 	include_spip('public/assembler');
 	include_spip('public/parametrer');
 	include_spip('formulaires/forum');
+	// inc/session vide $GLOBALS['visiteur_session'] à son chargement : le charger avant la session fictive
+	include_spip('inc/session');
 	$texte = "P <doc{$d['D2']}> Q <doc{$d['D3']}> R <doc{$d['D4']}> S <code><doc{$d['D2']}></code> T <img{$d['D5']}>"
 		. " U <doc {$d['D3']}> V <img\t{$d['D4']}> W <emb\n{$d['D3']}> Z <doc {$d['D5']}>";
 	$r = [];
@@ -152,6 +154,91 @@ if ($phase === 'insert') {
 	$GLOBALS['visiteur_session'] = [];
 	$html = $rendre_boucle($id);
 	$sortie(['id_forum' => $id, 'apres_insertion' => $apres_insertion, 'vu_D2' => $vu, 'apres_modification' => $apres_modif, 'rendu' => $constat($html, ['D2', 'D4', 'D5', 'D6'])]);
+	exit;
+}
+
+if ($phase === 'q05') {
+	// Q05 : un message par cas, D1 lié au message, D3 lié à l'article seul. Pour chaque champ rendu, on
+	// constate quels documents s'affichent ; « reconnus » est la reconnaissance commune du prototype.
+	$GLOBALS['visiteur_session'] = [];
+	$a = $d['D1'];
+	$b = $d['D3'];
+	$cas = [
+		'simple' => "<doc$a> <doc$b>",
+		'majuscules' => "<DOC$a> <Img$b>",
+		'espace' => "<doc $a> <doc $b>",
+		'nbsp' => "<doc\u{a0}$b>",
+		'zwsp' => "<doc\u{200b}$b> <\u{200b}doc$b>",
+		'cadre_permis' => "<cadre><doc$a></cadre>",
+		'jointure_html' => "<do<html></html>c$b>",
+		'jointure_code' => "<doc<code></code>$b>",
+		// D5 lié au message, avec <docD3> dans son titre et son descriptif (titre tiré d'un nom de fichier)
+		'titre_document' => "<doc{$d['D5']}|legende>",
+		'zero_initial' => "<doc0$b>",
+		'parametres' => "<doc$a|left|lien=https://example.org> <doc$b|center>",
+		'autofermant' => "<doc$b />",
+		'id_en_parametre' => "<doc$a|id_document=$b>",
+		'id_en_parametre_seul' => "<doc|id_document=$b>",
+		'id_en_parametre_court' => "<doc$a|id=$b>",
+		'modele_dans_parametre' => "<doc$a|<doc$b>>",
+		'lien_autour' => "[<doc$b>->https://example.org]",
+		'lien_vers_document' => "[voir->doc$b]",
+		'note' => "Texte[[note <doc$b>]]",
+		'multi' => "<multi>[fr]<doc$b>[en]x</multi>",
+		'quote' => "<quote><doc$b></quote>",
+		'gras' => "{{<doc$b>}}",
+		'code' => "<code><doc$b></code>",
+		'code_attribut' => "<code class=\"php\"><doc$b></code>",
+		'code_non_ferme' => "<code><doc$b>",
+		'cadre' => "<cadre><doc$b></cadre>",
+		'html' => "<html><doc$b></html>",
+		'pre' => "<pre><doc$b></pre>",
+		'script' => "<script><doc$b></script>",
+		'backticks' => "`<doc$b>`",
+		'backticks_permis' => "`<doc$a>`",
+		'entite' => "&lt;doc$b>",
+		'double_chevron' => "<<doc$b>>",
+		'long' => str_repeat('x', 8100) . " <doc$b> <doc$a>",
+	];
+	$fond = 'tts_s02_' . $f['s'] . '_q05_' . bin2hex(random_bytes(3));
+	file_put_contents("$root/$fond.html", '#CACHE{0}<BOUCLE_m(FORUMS){id_forum}{statut==.*}>@@TITRE@@#TITRE@@TEXTE@@#TEXTE@@NOTES@@#NOTES@@INTRODUCTION@@#INTRODUCTION@@NOM_SITE@@#NOM_SITE@@FIN@@</BOUCLE_m>');
+	$f['fonds'][] = $fond;
+	$f['q05'] ??= [];
+	$sauver();
+	include_spip('public/assembler');
+	$noms = array_flip($d);
+	$r = [];
+	foreach ($cas as $nom => $texte) {
+		// le même texte dans le titre et le nom du site (champs traités par typo() dans le contexte forum)
+		if (empty($f['q05'][$nom])) {
+			$id = (int) sql_insertq('spip_forum', ['titre' => mb_substr($texte, -250), 'texte' => $texte, 'nom_site' => mb_substr($texte, -250), 'objet' => 'article', 'id_objet' => $f['article'], 'statut' => 'publie', 'date_heure' => date('Y-m-d H:i:s')]);
+			sql_insertq('spip_documents_liens', ['id_document' => $a, 'objet' => 'forum', 'id_objet' => $id, 'vu' => 'oui']);
+			if ($nom === 'titre_document') {
+				sql_insertq('spip_documents_liens', ['id_document' => $d['D5'], 'objet' => 'forum', 'id_objet' => $id, 'vu' => 'oui']);
+				sql_updateq('spip_documents', ['titre' => "<doc$b>", 'descriptif' => "<doc$b>"], 'id_document=' . $d['D5']);
+			}
+			$f['q05'][$nom] = $id;
+			$f['forums'][] = $id;
+			$sauver();
+		}
+		$html = recuperer_fond($fond, ['id_forum' => $f['q05'][$nom]]);
+		preg_match_all('/@@([A-Z_]+)@@(.*?)(?=@@[A-Z_]+@@)/s', $html, $m, PREG_SET_ORDER);
+		$champs = [];
+		foreach ($m as [, $champ, $contenu]) {
+			$rendus = array_keys(array_filter(['D1' => $f['fichiers']['D1'], 'D3' => $f['fichiers']['D3'], 'D5' => $f['fichiers']['D5']], static fn ($fichier) => str_contains($contenu, $fichier)));
+			if ($rendus) {
+				$champs[$champ] = $rendus;
+			}
+		}
+		$texte_rendu = '';
+		foreach ($m as [, $champ, $contenu]) {
+			if ($champ === 'TEXTE') {
+				$texte_rendu = trim(preg_replace('/\s+/', ' ', strip_tags($contenu)));
+			}
+		}
+		$r[$nom] = ['reconnus' => array_map(static fn ($id) => $noms[$id] ?? $id, tts_s02_documents($texte)), 'rendus' => $champs, 'u200b_restant' => str_contains($html, "\u{200b}") && !str_contains($texte, "\u{200b}"), 'texte' => mb_substr($texte_rendu, -90)];
+	}
+	$sortie(['q05' => $r]);
 	exit;
 }
 
