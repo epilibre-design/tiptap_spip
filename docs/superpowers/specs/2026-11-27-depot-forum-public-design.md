@@ -14,7 +14,8 @@ décisions de Gilles du 27 novembre 2026. Aucune implémentation dans cette livr
 | Quotas | Brouillon, session et IP, compteurs persistants | **Par membre**, calculés par requête sur ses documents ; plus de plafond par IP ni par session |
 | Antispam | NoSPAM, piège à robots, verdict IP avant dépôt | Hors périmètre ; le contexte CVT signé lié à la session et la clé native de dépôt restent contrôlés |
 | Aperçu (Q07) | Règle à écrire | Seuls les documents en attente du membre, sous `doc`, `img` ou `emb` |
-| Rendu public | Autoriser `doc` dans le contexte `forum` | Autoriser `doc`, mais **neutraliser** les raccourcis de documents étrangers au membre ou au message, dans la prévisualisation native et à l’enregistrement (à établir dans S02) |
+| Rendu public | Autoriser `doc` dans le contexte `forum` | Autoriser `doc`, `img` et `emb`, avec un **filtre au rendu** qui neutralise les documents étrangers au message ou, en prévisualisation, au membre ; texte enregistré non modifié |
+| Compatibilité | SPIP 4.2, 4.4 et 5 | **SPIP 4.4 et 5** : la 1.7.0 relève la compatibilité minimale du plugin, plutôt que du code propre à la 4.2 (décision de Gilles) |
 
 Les autres choix de la proposition initiale sont conservés : envoi anticipé, rattachement au
 nouveau message, distinction `vu=oui` / `vu=non`, configuration du forum comme référence,
@@ -25,7 +26,8 @@ confirmation native de l’aperçu, adaptation des boucles d’Escal.
 Version mineure dédiée, cible **1.7.0** après la 1.6.0. Elle ajoute un contexte de services de
 contribution, le rattachement au nouveau message, une tâche de nettoyage, des quotas par membre,
 une règle d’aperçu propre au forum et la politique de rendu de `doc` dans les forums. Elle
-n’ajoute ni table SQL ni réglage.
+n’ajoute ni table SQL ni réglage. Elle **relève la compatibilité du plugin à SPIP 4.4** (`paquet.xml`,
+actuellement `[4.2.0;5.*]`) ; la version 4.4 minimale exacte est fixée par S02.
 
 **L’invalidation d’une confirmation après modification du texte reste reportée** à une version
 ultérieure. Comme en natif, après une modification, le membre doit cliquer de nouveau sur
@@ -193,7 +195,10 @@ dans SPIP 4.4.21, `forum_insert_base()` appelle `forum_inserer()`, qui déclench
 seulement `revision_forum()` pour enregistrer le contenu, puis `$notifications()`
 (`plugins-dist/forum/inc/forum_insert.php`, lignes 117, 128 et 155). Un candidat est
 `post_edition` déclenché par `revision_forum()`, à distinguer d’une modification ultérieure du
-message ; S02 vérifie ce point sur SPIP 4.2, 4.4 et 5. Le traitement est le suivant :
+message. La lecture de S02 (4.4.21, 4.4.31, 5.0-dev) retient `post_edition` de `spip_forum`, limité
+à l’`id_forum` que `post_insertion` vient de créer dans la même requête et au cas où le membre en
+session est l’auteur du message : une modification ultérieure, par exemple de modération, ne
+rattache rien. L’essai le confirme avant le plan. Le traitement est le suivant :
 
 1. lire les modèles de document du texte effectivement enregistré avec la **reconnaissance
    commune** définie plus bas ; un raccourci dans un bloc de code ou échappé n’est pas une
@@ -226,30 +231,37 @@ définit cette fonction et ses tests, en s’appuyant sur la reconnaissance de m
 
 ## Rendu public de `doc` dans les forums
 
-Sur les versions qui filtrent les modèles des contributions publiques (SPIP 4.4 et 5, voir
-l’[essai de rendu](../experiments/2026-11-27-forum-doc/RESULTATS.md)), `doc` est autorisé dans le
-contexte `forum` par le pipeline prévu par SPIP, sans constante à poser. En 4.2 testé, aucune
-autorisation n’est nécessaire.
+SPIP 4.4 et 5 appliquent la politique des modèles **au rendu**, par le traitement `TEXTE` de la
+table `forums` : `interdit_html()` et `neutraliser_modeles_publics(…, 'forum')` en 4.4.21,
+`propre(…, ['contexte_public' => 'forum'])` en 4.4.31 et 5. La prévisualisation native passe par le
+même traitement (`inclure_previsu()` → `appliquer_traitement_champ()`). Par défaut, `<docN>` y
+reste littéral ([essai de rendu](../experiments/2026-11-27-forum-doc/RESULTATS.md)).
 
-Autoriser `doc` dans tous les messages permettrait à n’importe quel contributeur, anonyme compris,
-d’afficher un document du site par son numéro. Deux chemins sont à fermer :
+Le plugin autorise `doc`, `img` et `emb` dans le contexte `forum` par le pipeline
+`modeles_publics_autorises`, sans constante à poser. Cette liste ne connaît que le contexte, pas le
+document : seule, elle permettrait à n’importe quel contributeur, anonyme compris, d’afficher un
+document du site par son numéro. Le plugin ajoute donc **un filtre au rendu** (décision de Gilles,
+27/11), placé au plus près du texte dans ce traitement, avant le calcul des modèles. Avec la
+reconnaissance commune, il neutralise (affiche tels quels) les raccourcis `doc`, `img` et `emb`
+qui ne désignent pas :
 
-- **Enregistrement.** Les `<docN>`, `<imgN>` et `<embN>` qui ne désignent pas un document
-  rattaché à ce message sont neutralisés (échappés, donc affichés tels quels).
-- **Prévisualisation native du forum.** Elle calcule les modèles du texte saisi avant tout
-  enregistrement (`inclure_previsu()`), et l’[essai de rendu](../experiments/2026-11-27-forum-doc/RESULTATS.md)
-  montre qu’un document sans liaison y est rendu. Le contrôle de `previsu_modele` ne la protège
-  pas. Avant tout calcul, elle ne doit rendre que les documents en attente du membre ; les autres
-  raccourcis sont neutralisés de la même manière.
+- **dans un message enregistré** : un document lié à ce message ;
+- **dans la prévisualisation native**, où le message n’a pas encore d’`id_forum` : un document en
+  attente du membre en session.
 
-Les deux chemins appliquent la reconnaissance commune et la même règle d’appartenance. Leur point
-d’intervention, l’ordre par rapport au rattachement et l’effet sur les messages existants et migrés
-sont **ouverts** et à établir dans **S02**. Si la neutralisation se révèle impossible proprement sur
-l’un des deux chemins, revenir à Gilles avant le plan.
+Ce point unique couvre la prévisualisation native et le message publié, ainsi que les anciens
+messages et ceux des anonymes. Le texte enregistré n’est pas modifié : il n’y a pas de
+neutralisation à l’enregistrement. Un ancien message qui cite un document non lié à lui l’affiche
+comme texte, comme le fait déjà SPIP 4.4 par défaut.
 
-Les autres modèles autorisés par le site et les interdictions des modèles dangereux sont conservés.
+**À vérifier par essai (S02)** : la façon dont le filtre connaît l’`id_forum` du message affiché
+dans une boucle `FORUMS`, et son absence dans `appliquer_traitement_champ()` ; le chaînage avec les
+deux formes du traitement natif (4.4.21 et 4.4.31/5) ; le coût des requêtes de liaison. Si le
+filtre se révèle impossible proprement, revenir à Gilles avant le plan.
+
+Les autres modèles autorisés par le site et l’interdiction des modèles dangereux sont conservés.
 Les traitements `safehtml` restent actifs. Le rendu des messages enregistrés ne disparaît pas si le
-dépôt ou Tiptap public est ensuite désactivé.
+dépôt ou Tiptap public est ensuite désactivé, tant que le plugin reste actif.
 
 ## Nettoyage
 
@@ -294,7 +306,7 @@ contexte, seules les opérations `deposer_document` et `previsu_modele` (règle 
 Le formulaire `forum` est déclaré par le pipeline `tiptap_spip_contextes`, sans recopier
 `formulaires/forum.html`, et seulement pour un membre connecté.
 
-Garder les API compatibles SPIP 4.2, 4.4 et 5 (`lire_config()`), sans réécrire les règles d’accès,
+Garder les API compatibles SPIP 4.4 et 5 (`lire_config()`), sans réécrire les règles d’accès,
 de validation ou de modération du forum. L’intégration ne dépend pas d’Escal.
 
 ## Critères de recette
@@ -307,7 +319,7 @@ de validation ou de modération du forum. L’intégration ne dépend pas d’Es
 | PHP | Quotas par membre : 10 fichiers / 20 Mio en attente, 50 / 100 Mio sur 24 h, 10 par minute, 2 simultanés ; requêtes parallèles à la dernière place refusées avant copie dans `IMG/` ; rejeu idempotent sans double document |
 | PHP | Aperçu : document en attente du membre accordé ; document d’un autre membre, document existant, identifiant inexistant et autre modèle refusés avec la même réponse, sans calcul ; avec et sans `creer_htaccess` |
 | PHP | Rattachement : seuls les `<docN>`, `<imgN>` et `<embN>` du texte enregistré et en attente pour l’auteur, liés en `vu=oui` au nouvel `id_forum` ; raccourci en code ou échappé ignoré ; document d’un autre membre non rattaché ; confirmation répétée sans effet |
-| PHP | Neutralisation : dans la prévisualisation native, raccourci d’un document qui n’est pas en attente du membre affiché tel quel, sans calcul du modèle ; à l’enregistrement, raccourci d’un document non rattaché au message, anonyme compris, affiché tel quel ; documents rattachés rendus ; messages existants préservés selon S02 |
+| PHP | Filtre au rendu : dans la prévisualisation native, raccourci d’un document qui n’est pas en attente du membre affiché tel quel, sans calcul du modèle ; dans un message, raccourci d’un document non lié à ce message, anonyme compris, affiché tel quel ; documents liés rendus ; texte enregistré inchangé |
 | PHP | Reconnaissance commune : `doc`, `img` et `emb` traités de même par l’aperçu, le rattachement et la neutralisation ; raccourcis en code ou échappés ignorés par les trois |
 | PHP | Nettoyage concurrent d’un rattachement : document rattaché jamais supprimé ; rattachement et envoi répétés sans effet |
 | PHP | Nettoyage à 48 heures des seuls documents liés en `forum` / `-id_auteur` ; documents rattachés, liés ailleurs et pièces jointes natives préservés |
@@ -322,15 +334,14 @@ de validation ou de modération du forum. L’intégration ne dépend pas d’Es
 | Playwright | `<docN>` rendu dans l’éditeur, la prévisualisation et le message, sans `phpbb-to-spip` ; `<docN>` d’un document public étranger neutralisé dans la prévisualisation native comme dans le message |
 | Régression | Champ natif et vignettes existantes, messages migrés, envois éditoriaux, collage et coexistence avec Crayons |
 
-Exécuter les parcours sous Chromium, Firefox et WebKit, sur SPIP 4.2, 4.4 et 5. La recette du site
+Exécuter les parcours sous Chromium, Firefox et WebKit, sur SPIP 4.4 et 5. La recette du site
 Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépendantes.
 
 ## Travaux préalables au plan
 
-- **S02**, en premier : audit Médias et forum sur SPIP 4.2, 4.4 et 5 ; véritable ordre
-  d’enregistrement du message et point d’intervention du rattachement, après l’enregistrement du
-  texte et avant la notification ; neutralisation dans la prévisualisation native, avant tout
-  calcul des modèles interdits, et à l’enregistrement.
+- **S02**, en premier : audit Médias et forum sur SPIP 4.4 et 5 ; essai du rattachement en
+  `post_edition` et du filtre au rendu (prévisualisation native et message), avant tout calcul des
+  modèles interdits ; version 4.4 minimale.
 - **Q05**, avec S02 : reconnaissance commune de `doc`, `img` et `emb` pour l’aperçu, le
   rattachement et la neutralisation.
 - **S04** : invariants du cycle de vie, idempotence de l’envoi et du rattachement, coordination
