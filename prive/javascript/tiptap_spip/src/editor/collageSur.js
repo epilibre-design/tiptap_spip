@@ -1,0 +1,81 @@
+import { parseModel } from '../spip/models.js';
+
+/**
+ * Lecture sûre des contenus venus du HTML (spec durcissement de l'éditeur, O2) : un modèle est
+ * reconstruit depuis sa source, et un contenu imbriqué (note, multi) n'obtient pas plus que le HTML
+ * de premier niveau, qui ne transporte jamais les attributs rendered: false.
+ */
+
+const MODELES = new Set(['spipModel', 'spipModelBlock']);
+
+/** @returns {ReturnType<typeof parseModel>} null si `valeur` n'a pas de source valide */
+export function reconstruireModele(valeur) {
+	return valeur && typeof valeur === 'object' && typeof valeur.source === 'string' ? parseModel(valeur.source) : null;
+}
+
+/** Modèle porté par data-tts-model, reconstruit depuis sa source ; null si absent ou invalide. */
+export function lireModeleHtml(element) {
+	try {
+		return reconstruireModele(JSON.parse(element.getAttribute('data-tts-model')));
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * @param {{ type: string, name: string, attribute: { rendered?: boolean } }[]} attributs  ceux de
+ *        editor.extensionManager.attributes
+ * @returns {Map<string, Set<string>>} type → attributs rendered: false
+ */
+export function techniquesDe(attributs) {
+	const techniques = new Map();
+	for (const { type, name, attribute } of attributs) {
+		if (attribute?.rendered !== false) continue;
+		if (!techniques.has(type)) techniques.set(type, new Set());
+		techniques.get(type).add(name);
+	}
+	return techniques;
+}
+
+function sansTechniques(type, attrs, techniques) {
+	const propres = { ...(attrs ?? {}) };
+	for (const nom of techniques.get(type) ?? []) delete propres[nom];
+	return propres;
+}
+
+/** Remplaçant d'un modèle sans source valide : sa source en texte, ou rien. */
+function texteDuModele(type, model) {
+	const source = typeof model?.source === 'string' ? model.source : '';
+	if (!source) return [];
+	const texte = { type: 'text', text: source };
+	return type === 'spipModel' ? [texte] : [{ type: 'paragraph', content: [texte] }];
+}
+
+function assainirNoeud(noeud, techniques) {
+	if (!noeud || typeof noeud !== 'object' || typeof noeud.type !== 'string') return [];
+	const attrs = sansTechniques(noeud.type, noeud.attrs, techniques);
+	if (MODELES.has(noeud.type)) {
+		const model = reconstruireModele(attrs.model);
+		return model ? [{ ...noeud, attrs: { ...attrs, model } }] : texteDuModele(noeud.type, attrs.model);
+	}
+	if (noeud.type === 'spipNote') attrs.content = assainirContenu(attrs.content, techniques);
+	if (noeud.type === 'spipMultiInline') attrs.parts = assainirParties(attrs.parts, techniques);
+	const propre = { ...noeud };
+	if (noeud.attrs !== undefined || Object.keys(attrs).length) propre.attrs = attrs;
+	if (Array.isArray(noeud.content)) propre.content = assainirContenu(noeud.content, techniques);
+	if (Array.isArray(noeud.marks)) propre.marks = noeud.marks.map((m) => ({ ...m, attrs: sansTechniques(m.type, m.attrs, techniques) }));
+	return [propre];
+}
+
+/** @returns {object[]} nœuds JSON assainis ; [] si `contenu` n'est pas une liste */
+export function assainirContenu(contenu, techniques) {
+	return Array.isArray(contenu) ? contenu.flatMap((noeud) => assainirNoeud(noeud, techniques)) : [];
+}
+
+/** Parties d'un multi en ligne : { lang, content }. */
+export function assainirParties(parties, techniques) {
+	if (!Array.isArray(parties)) return [];
+	return parties
+		.filter((partie) => partie && typeof partie === 'object')
+		.map((partie) => ({ ...partie, content: assainirContenu(partie.content, techniques) }));
+}
