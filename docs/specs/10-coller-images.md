@@ -20,6 +20,8 @@ raccourci. Ce lot réduit ce parcours à un `Ctrl+V`.
 4. Le marqueur est remplacé par le modèle `<docN>` (§4), affiché par la prévisualisation habituelle des modèles
    ([05](05-extensions-spip.md) §3). L'insertion est une étape d'historique : `Ctrl+Z` la retire (le document
    reste lié à l'objet, comme après un ajout par la boîte « Documents »).
+   Seul le raccourci du document créé est inséré : `docN` avec `N` l'`id_document` renvoyé ; toute
+   autre réponse est un échec d'envoi (marqueur retiré, message, `document-erreur`).
 5. En cas d'échec pour une image, son marqueur disparaît, rien n'est inséré à sa place, et la barre d'état
    ([06](06-interface.md) §5) affiche le message du serveur (type refusé, taille, droits, session expirée).
 
@@ -251,8 +253,11 @@ et par l'e2e.
 Même chaîne d'envoi que le collage, étendue à tous les types de documents par l'opération `deposer_document`.
 
 - **Fichiers traités** : chaque fichier du dépôt, dans l'ordre, chacun avec son marqueur, même accompagné de
-  HTML ou de texte (image glissée depuis une page web). Un glisser sans fichier (texte, déplacement interne)
-  reste à ProseMirror et au navigateur.
+  HTML ou de texte (image glissée depuis une page web). Un glisser sans fichier (texte) reste à ProseMirror
+  et au navigateur. Un glisser commencé dans une zone d'édition de la page (éditeur principal,
+  sous-éditeur de note ou de multi, autre instance) n'est jamais un dépôt, même si le navigateur
+  l'expose comme fichier : il est laissé à la vue ProseMirror ciblée, puis caché aux zones de dépôt
+  englobantes (Bigup traite un `drop` portant des fichiers même annulé).
 - **Nom** : une image de la liste blanche est renommée comme au collage (extension annoncée) ; un autre
   document garde son nom.
 - **Types et tailles** :
