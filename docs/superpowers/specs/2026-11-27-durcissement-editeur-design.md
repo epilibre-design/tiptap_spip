@@ -2,7 +2,8 @@
 
 Statut : spécification validée le 27 novembre 2026, révisée le même jour après deux revues de
 Codex (lecture de l’attribut `model`, contenus JSON des notes et des multis, propagation vers
-Bigup, glissers des sous-éditeurs). Premier de deux lots ; le second est le dépôt de documents dans les forums par les
+Bigup, glissers des sous-éditeurs), puis complétée par Claude (attributs techniques des
+contenus imbriqués, décision de Gilles). Premier de deux lots ; le second est le dépôt de documents dans les forums par les
 membres authentifiés.
 
 ## Décision
@@ -132,6 +133,36 @@ cohérents.
 Le contenu d’une note ou d’un multi créé dans l’éditeur provient de ces mêmes chemins, et
 reste donc inchangé par le parcours.
 
+### Attributs techniques des contenus imbriqués
+
+**Constat (Claude, reproduit sous jsdom).** Les nœuds d’un contenu imbriqué gardent aussi
+leurs attributs techniques, ceux qui servent à restituer la source à l’identique :
+`spipSrc`, `spipHash`, `spipSep`, `spipGroup`, `openTag`, `caption`, etc. Au premier niveau,
+ces attributs sont déclarés `rendered: false` et ne sont jamais lus depuis le HTML. Dans une
+note collée, ils arrivent tels quels.
+
+`serializeNote` sérialise le contenu en mode conservateur, et `serializeDoc` restitue
+`spipSrc` dès que `canon(blocs) === spipHash`. Cette empreinte se calcule sans secret.
+
+Résultat : une note forgée dont le paragraphe contient « anodin », avec
+`spipSrc: 'injecté <doc999999>'` et l’empreinte correspondante, est affichée « anodin »
+mais enregistrée `[[injecté <doc999999>]]`. N’importe quel texte SPIP peut entrer ainsi
+sans être vu, modèles compris.
+
+**Règle (décision de Gilles).** Un contenu imbriqué lu depuis du HTML n’obtient pas plus que
+le HTML de premier niveau. Le parcours décrit plus haut retire donc, à toute profondeur, les
+attributs que le schéma déclare `rendered: false` pour le type de chaque nœud.
+
+La liste est déduite des extensions de l’éditeur, extensions tierces comprises, et non écrite
+en dur. Tiptap transmet ces extensions dans le contexte de `addAttributes`
+(`getAttributesFromExtensions`). Elle est calculée une fois, au premier contenu lu, avec
+`getAttributesFromExtensions(extensions)`. Les attributs retirés reprennent leur valeur par
+défaut.
+
+Conséquence assumée : après un copier-coller interne, une note ou un multi est réécrit sous
+sa forme normalisée au lieu de sa source exacte. C’est déjà le cas d’un bloc de premier
+niveau copié-collé, dont la carte de segments n’est pas transportée par le HTML.
+
 `serializeModel` n’est pas modifié : sa forme normalisée reste disponible pour les modèles
 cohérents. Cette règle concerne la lecture du HTML. Un modèle reconstruit peut toujours
 désigner un document quelconque, par exemple `<doc999999>`. Vérifier que ce document peut
@@ -160,7 +191,8 @@ Tests Vitest, dans les fichiers existants :
 | `tests/editor/deposer.test.js` | Glisser interne portant `Files`, parti de l’éditeur principal, puis d’un sous-éditeur de note ou de multi placé dans la zone : en capture, ni `preventDefault`, ni `stopPropagation`, ni état de survol, ni envoi ; l’événement atteint la vue d’origine ; en remontée, un écouteur placé sur un ancêtre de la zone (comme la zone étendue de Bigup) ne reçoit ni `dragover` ni `drop` ; un dépôt interne hors de la zone éditable est annulé |
 | même fichier | Glisser d’une instance de l’éditeur vers une autre : pas d’envoi ni de propagation ; état effacé après `drop`, après `dragend` et après un dépôt hors de toute zone, si bien qu’un vrai fichier déposé ensuite est envoyé ; sans glisser interne, comportement actuel inchangé, propagation vers l’ancêtre comprise ; `destroy()` retire tous les écouteurs, et ceux du document avec la dernière instance |
 | `tests/editor/edition.test.js` ou test dédié | HTML collé : modèle cohérent conservé ; champs contredisant la source → modèle reconstruit depuis la source, y compris au travers du `parseHTML` de l’attribut ; `null`, JSON invalide, source absente ou invalide → texte, sans erreur de sérialisation ; copier-coller interne d’un modèle, en ligne et en bloc, sans changement |
-| même fichier | Note et multi collés : modèle imbriqué incohérent reconstruit (pas de `[[<doc999999>]]` pour une source `<doc1>`) ; modèle imbriqué `null` ou invalide retiré ou réduit à sa source, sans erreur de sérialisation ; modèle imbriqué dans une note elle-même dans un multi ; copier-coller interne d’une note et d’un multi contenant un modèle, sans changement |
+| même fichier | Note et multi collés : modèle imbriqué incohérent reconstruit (pas de `[[<doc999999>]]` pour une source `<doc1>`) ; modèle imbriqué `null` ou invalide retiré ou réduit à sa source, sans erreur de sérialisation ; modèle imbriqué dans une note elle-même dans un multi ; copier-coller interne d’une note et d’un multi contenant un modèle : même contenu affiché et même texte enregistré, à la normalisation près |
+| même fichier | Note forgée avec `spipSrc` et l’empreinte correspondante : texte enregistré conforme au contenu affiché (`[[anodin]]`), sans `<doc999999>` ; idem pour un bloc imbriqué portant `openTag` ; attribut `rendered: false` déclaré par une extension tierce retiré lui aussi |
 | `tests/editor/envois.test.js` | Réponse `{ id_document: 7, raccourci: 'doc7' }` insérée ; raccourci différent de l’identifiant, raccourci d’un autre modèle, identifiant nul, négatif ou absent → échec, marqueur retiré, `document-erreur` émis, aucun `<docN>` inséré |
 
 Les scripts `essai.mjs` et `apercus.mjs` de l’essai de Codex vérifient l’existence des défauts
@@ -175,9 +207,10 @@ cohérent déclenche toujours son aperçu.
 - L’essai navigateur S10 (Chromium, Firefox, WebKit).
 - Tout contrôle serveur : visibilité et appartenance des documents (S02, Q05, Q07), quotas,
   formats.
-- Les autres attributs des nœuds recréés depuis un contenu JSON imbriqué (par exemple la
-  cible d’un lien dans une note collée). Ils échappent eux aussi à leur `parseHTML`. Ce lot
-  ne traite que les modèles ; ce point est ajouté au suivi pour évaluation.
+- Les attributs **rendus** des nœuds recréés depuis un contenu JSON imbriqué (par exemple la
+  cible d’un lien dans une note collée). Ils échappent eux aussi à leur `parseHTML`, mais ne
+  donnent pas plus que le HTML de premier niveau, où ils sont lus tels quels. Ce lot traite
+  les modèles et les attributs techniques ; le reste relève de S13.
 - Le contenu chargé directement en JSON, hors HTML et hors contenus imbriqués. L’éditeur lit
   aujourd’hui le texte SPIP ; un futur chargement JSON devra appliquer la même règle.
 
