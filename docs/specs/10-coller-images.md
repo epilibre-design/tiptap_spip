@@ -258,6 +258,9 @@ Même chaîne d'envoi que le collage, étendue à tous les types de documents pa
   sous-éditeur de note ou de multi, autre instance) n'est jamais un dépôt, même si le navigateur
   l'expose comme fichier : il est laissé à la vue ProseMirror ciblée, puis caché aux zones de dépôt
   englobantes (Bigup traite un `drop` portant des fichiers même annulé).
+  Dans l'éditeur, seul ce que le modèle sait déplacer peut glisser : la sélection, ou un modèle en
+  bloc. Le glisser natif d'une image ou d'un lien d'un aperçu, d'un modèle en ligne ou d'un lien
+  du texte sans sélection est annulé dès son début.
 - **Nom** : une image de la liste blanche est renommée comme au collage (extension annoncée) ; un autre
   document garde son nom.
 - **Types et tailles** :

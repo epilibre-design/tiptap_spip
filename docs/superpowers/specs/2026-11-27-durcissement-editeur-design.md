@@ -80,6 +80,27 @@ conservé, y compris l’arrêt de la propagation vers une zone de dépôt englo
 La correction est sans risque, que le défaut se produise ou non dans un navigateur donné.
 L’essai navigateur S10 reste nécessaire pour savoir s’il se produisait.
 
+**Essai S10 et compléments (après réalisation).** Glissers réels à la souris, sous Playwright
+1.61 avec Chromium, Firefox et WebKit, sur le site jetable SPIP 4.4.21 avec Bigup
+(`tests/e2e/glisser.e2e.js`). Au `dragstart` de l’image d’un aperçu, Chromium et WebKit
+exposent `Files`, et Firefox `application/x-moz-file-promise` ; ProseMirror remplace ensuite
+ces données par `text/html` et `text/plain`. Le défaut pouvait donc se produire.
+
+Deux compléments en découlent :
+
+- **Glisser hors du modèle annulé (décision de Gilles).** Seul ce que le modèle ProseMirror
+  sait déplacer peut glisser : la sélection, quand le glisser part de l’intérieur, ou un nœud
+  déclaré `draggable` (modèle en bloc). Un glisser natif du navigateur (image ou lien d’un
+  aperçu, modèle en ligne, lien du texte sans sélection) est annulé dès son `dragstart` par
+  l’extension `SpipGlisserInterne`, chargée par l’éditeur et ses sous-éditeurs. La règle
+  reprend celle du gestionnaire `dragstart` de ProseMirror, sauf pour un nœud non `draggable`
+  sélectionné, que ProseMirror rend `draggable` dans le DOM. Elle s’appuie sur `posAtCoords`.
+- **État interne posé en remontée.** `DepotFichiers` écoute `dragstart` en remontée, après les
+  vues, et ne marque le glisser comme interne que s’il n’a pas été annulé : un glisser annulé
+  n’a pas de `dragend`, et l’état resterait sinon posé. Seul un glisser parti d’une vue
+  ProseMirror est interne ; le textarea du mode source garde son glisser natif. La remontée
+  n’arrête et n’annule que les événements qui portent `Files`.
+
 ## O2 : un modèle lu depuis du HTML est reconstruit à partir de sa source
 
 **Constat.** Les nœuds `spipModel` et `spipModelBlock` (`src/editor/extensions.js`) lisent
