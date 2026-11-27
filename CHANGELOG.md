@@ -1,5 +1,17 @@
 ## [Non publié]
 
+### Corrigé
+
+- Collage : un modèle collé depuis du HTML est reconstruit depuis sa source, au premier niveau
+  comme dans les notes et les multis. Les attributs techniques de l’éditeur (carte de segments,
+  texte autour d’une note, balise d’origine d’un bloc de code) et le niveau d’un intertitre ne sont
+  plus lus depuis le HTML collé.
+- Glisser-déposer : un glisser commencé dans l’éditeur, un sous-éditeur de note ou de multi ou
+  une autre instance n’est plus traité comme un dépôt de fichier, ni transmis à la zone de dépôt
+  de la boîte Documents. Le glisser de texte du mode source reste natif.
+- Dépôt de documents : seul le raccourci du document créé est inséré ; une réponse incohérente du
+  serveur est traitée comme un échec d’envoi.
+
 ### Modifié
 
 - Le bouton Emoji utilise `emotion-add-line` de Remix Icon 4.8.0, comme les autres icônes

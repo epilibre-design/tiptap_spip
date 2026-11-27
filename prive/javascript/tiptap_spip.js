@@ -28436,8 +28436,92 @@ var SpipPasteImage = Extension.create({
   }
 });
 
+// src/editor/collageSur.js
+var MODELES = /* @__PURE__ */ new Set(["spipModel", "spipModelBlock"]);
+function reconstruireModele(valeur) {
+  return valeur && typeof valeur === "object" && typeof valeur.source === "string" ? parseModel(valeur.source) : null;
+}
+function lireModeleHtml(element2) {
+  try {
+    return reconstruireModele(JSON.parse(element2.getAttribute("data-tts-model")));
+  } catch {
+    return null;
+  }
+}
+function techniquesDe(attributs) {
+  const techniques = /* @__PURE__ */ new Map();
+  for (const { type, name, attribute } of attributs) {
+    if (attribute?.rendered !== false) continue;
+    if (!techniques.has(type)) techniques.set(type, /* @__PURE__ */ new Set());
+    techniques.get(type).add(name);
+  }
+  return techniques;
+}
+function sansTechniques(type, attrs, techniques) {
+  const propres = { ...attrs ?? {} };
+  for (const nom of techniques.get(type) ?? []) delete propres[nom];
+  return propres;
+}
+function texteDuModele(type, model) {
+  const source = typeof model?.source === "string" ? model.source : "";
+  if (!source) return [];
+  const texte2 = { type: "text", text: source };
+  return type === "spipModel" ? [texte2] : [{ type: "paragraph", content: [texte2] }];
+}
+function assainirNoeud(noeud, techniques) {
+  if (!noeud || typeof noeud !== "object" || typeof noeud.type !== "string") return [];
+  const attrs = sansTechniques(noeud.type, noeud.attrs, techniques);
+  if (MODELES.has(noeud.type)) {
+    const model = reconstruireModele(attrs.model);
+    return model ? [{ ...noeud, attrs: { ...attrs, model } }] : texteDuModele(noeud.type, attrs.model);
+  }
+  if (noeud.type === "spipNote") attrs.content = assainirContenu(attrs.content, techniques);
+  if (noeud.type === "spipMultiInline") attrs.parts = assainirParties(attrs.parts, techniques);
+  const propre = { ...noeud };
+  if (noeud.attrs !== void 0 || Object.keys(attrs).length) propre.attrs = attrs;
+  if (Array.isArray(noeud.content)) propre.content = assainirContenu(noeud.content, techniques);
+  if (Array.isArray(noeud.marks)) propre.marks = noeud.marks.map((m) => ({ ...m, attrs: sansTechniques(m.type, m.attrs, techniques) }));
+  return [propre];
+}
+function assainirContenu(contenu, techniques) {
+  return Array.isArray(contenu) ? contenu.flatMap((noeud) => assainirNoeud(noeud, techniques)) : [];
+}
+function assainirParties(parties, techniques) {
+  if (!Array.isArray(parties)) return [];
+  return parties.filter((partie) => partie && typeof partie === "object").map((partie) => ({ ...partie, content: assainirContenu(partie.content, techniques) }));
+}
+var cleCollageSur = new PluginKey("spipCollageSur");
+function assainirFragment(fragment, techniques) {
+  const enfants = [];
+  fragment.forEach((noeud) => {
+    let { attrs } = noeud;
+    if (noeud.type.name === "spipNote") attrs = { ...attrs, content: assainirContenu(attrs.content, techniques) };
+    else if (noeud.type.name === "spipMultiInline") attrs = { ...attrs, parts: assainirParties(attrs.parts, techniques) };
+    if (attrs === noeud.attrs && !noeud.content.size) enfants.push(noeud);
+    else enfants.push(noeud.type.create(attrs, assainirFragment(noeud.content, techniques), noeud.marks));
+  });
+  return Fragment.from(enfants);
+}
+var SpipCollageSur = Extension.create({
+  name: "spipCollageSur",
+  addProseMirrorPlugins() {
+    const { editor } = this;
+    let techniques = null;
+    return [new Plugin({
+      key: cleCollageSur,
+      props: {
+        transformPasted: (slice2, view) => {
+          if (view.dragging) return slice2;
+          techniques ?? (techniques = techniquesDe(editor.extensionManager.attributes));
+          return new Slice(assainirFragment(slice2.content, techniques), slice2.openStart, slice2.openEnd);
+        }
+      }
+    })];
+  }
+});
+
 // src/editor/extensions.js
-var hidden = (fallback = null, keepOnSplit = true) => ({ default: fallback, rendered: false, keepOnSplit });
+var hidden = (fallback = null, keepOnSplit = true) => ({ default: fallback, rendered: false, keepOnSplit, parseHTML: () => null });
 var TOP_BLOCKS = [
   "paragraph",
   "heading",
@@ -28478,6 +28562,12 @@ var SpipHardBreak = src_default6.extend({
   })
 });
 var SpipCode = src_default3.extend({ excludes: "spipGlossary spipAbbr" });
+var SpipHeading = src_default7.extend({
+  addAttributes() {
+    const parent = this.parent?.() ?? {};
+    return { ...parent, level: { ...parent.level, parseHTML: () => null } };
+  }
+});
 var SpipCodeBlock = src_default4.extend({
   addAttributes() {
     const parent = this.parent?.() ?? {};
@@ -28687,13 +28777,7 @@ var SpipAnchor = Node3.create({
 var modelAttributes = () => ({
   model: {
     default: null,
-    parseHTML: (el) => {
-      try {
-        return JSON.parse(el.getAttribute("data-tts-model"));
-      } catch {
-        return null;
-      }
-    },
+    parseHTML: lireModeleHtml,
     renderHTML: (a) => ({ "data-tts-model": JSON.stringify(a.model) })
   }
 });
@@ -28704,7 +28788,8 @@ var SpipModel = Node3.create({
   atom: true,
   selectable: true,
   addAttributes: modelAttributes,
-  parseHTML: () => [{ tag: "span[data-tts-model]" }],
+  // sans source valide : pas un modèle, ProseMirror garde le texte
+  parseHTML: () => [{ tag: "span[data-tts-model]", getAttrs: (el) => lireModeleHtml(el) ? {} : false }],
   renderHTML: ({ node: node2, HTMLAttributes }) => ["span", { ...HTMLAttributes, ...ariaModele(node2.attrs.model), class: "tts-model" }, node2.attrs.model?.source ?? ""]
 });
 var SpipModelBlock = Node3.create({
@@ -28714,7 +28799,7 @@ var SpipModelBlock = Node3.create({
   selectable: true,
   draggable: true,
   addAttributes: modelAttributes,
-  parseHTML: () => [{ tag: "div[data-tts-model]" }],
+  parseHTML: () => [{ tag: "div[data-tts-model]", getAttrs: (el) => lireModeleHtml(el) ? {} : false }],
   renderHTML: ({ node: node2, HTMLAttributes }) => ["div", { ...HTMLAttributes, ...ariaModele(node2.attrs.model), class: "tts-model tts-model-block" }, node2.attrs.model?.source ?? ""]
 });
 var jsonAttr = (name, dataAttr, fallback) => ({
@@ -29026,7 +29111,7 @@ function extensionsDuCoeur({ headingLevels, ui: ui2, markdown }) {
     SpipDocument,
     src_default10,
     src_default14,
-    src_default7.configure({ levels: headingLevels, HTMLAttributes: { class: "spip" } }),
+    SpipHeading.configure({ levels: headingLevels, HTMLAttributes: { class: "spip" } }),
     src_default.configure({ HTMLAttributes: { class: "spip" } }),
     BulletList.configure({ HTMLAttributes: { class: "spip" } }),
     SpipOrderedList.configure({ HTMLAttributes: { class: "spip" } }),
@@ -29076,7 +29161,9 @@ function extensionsDuCoeur({ headingLevels, ui: ui2, markdown }) {
     SpipAnomalies,
     SpipUi.configure({ ui: ui2 }),
     creerFournisseurEmoji({ ui: ui2 }),
-    SpipPasteImage.configure({ ui: ui2 })
+    SpipPasteImage.configure({ ui: ui2 }),
+    // collage sûr des notes et des multis (spec durcissement, O2)
+    SpipCollageSur
   ];
 }
 var NoteDocument = SpipDocument.extend({ content: "(paragraph | bulletList | orderedList | spipModelBlock)+" });
@@ -29480,6 +29567,12 @@ function trierDepot(donnees, config2) {
   return { envoyer, refuses };
 }
 var porteFichiers = (event) => [...event.dataTransfer?.types ?? []].includes("Files");
+var glisserEnCours = { interne: false };
+var finGlisser = () => {
+  glisserEnCours.interne = false;
+};
+var instancesActives = 0;
+var REMONTEE = ["dragenter", "dragover", "drop"];
 var DepotFichiers = class {
   /**
    * @param {{ wrapper: HTMLElement, editor: import('@tiptap/core').Editor,
@@ -29489,7 +29582,7 @@ var DepotFichiers = class {
   constructor({ wrapper, editor, envois, services, mode, signaler }) {
     Object.assign(this, { wrapper, editor, envois, services, mode, signaler });
     this.onSurvol = (event) => {
-      if (!porteFichiers(event)) return;
+      if (glisserEnCours.interne || !porteFichiers(event)) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
@@ -29499,12 +29592,30 @@ var DepotFichiers = class {
       if (!this.wrapper.contains(event.relatedTarget)) this.survol(false);
     };
     this.onDepot = (event) => {
-      if (!porteFichiers(event)) return;
+      if (glisserEnCours.interne || !porteFichiers(event)) return;
       event.preventDefault();
       event.stopPropagation();
       this.survol(false);
       this.deposer(event);
     };
+    this.onDebutGlisser = (event) => {
+      const origine = event.target?.nodeType === Node.ELEMENT_NODE ? event.target : event.target?.parentElement;
+      if (origine?.closest(".ProseMirror")) glisserEnCours.interne = true;
+    };
+    this.onRemontee = (event) => {
+      if (!glisserEnCours.interne) return;
+      if (event.type === "drop") finGlisser();
+      if (!porteFichiers(event)) return;
+      event.stopPropagation();
+      if (!event.defaultPrevented) event.preventDefault();
+    };
+    wrapper.addEventListener("dragstart", this.onDebutGlisser, true);
+    wrapper.addEventListener("dragend", finGlisser, true);
+    for (const type of REMONTEE) wrapper.addEventListener(type, this.onRemontee);
+    if (instancesActives++ === 0) {
+      document.addEventListener("drop", finGlisser);
+      document.addEventListener("dragend", finGlisser, true);
+    }
     wrapper.addEventListener("dragenter", this.onSurvol, true);
     wrapper.addEventListener("dragover", this.onSurvol, true);
     wrapper.addEventListener("dragleave", this.onSortie, true);
@@ -29544,11 +29655,21 @@ var DepotFichiers = class {
     return trouve.pos;
   }
   destroy() {
+    if (this.detruit) return;
+    this.detruit = true;
     this.survol(false);
     this.wrapper.removeEventListener("dragenter", this.onSurvol, true);
     this.wrapper.removeEventListener("dragover", this.onSurvol, true);
     this.wrapper.removeEventListener("dragleave", this.onSortie, true);
     this.wrapper.removeEventListener("drop", this.onDepot, true);
+    this.wrapper.removeEventListener("dragstart", this.onDebutGlisser, true);
+    this.wrapper.removeEventListener("dragend", finGlisser, true);
+    for (const type of REMONTEE) this.wrapper.removeEventListener(type, this.onRemontee);
+    if (--instancesActives === 0) {
+      document.removeEventListener("drop", finGlisser);
+      document.removeEventListener("dragend", finGlisser, true);
+      finGlisser();
+    }
   }
 };
 
@@ -29692,6 +29813,10 @@ var Services = class _Services {
 var compteur2 = 0;
 var nouvelId = () => `tts-envoi-${Date.now().toString(36)}-${++compteur2}`;
 var marqueurSource = (id) => `<!-- envoi ${id} -->`;
+function raccourciDocument(resultat) {
+  const id = resultat?.id_document;
+  return Number.isInteger(id) && id > 0 && resultat.raccourci === `doc${id}` ? `<doc${id}>` : null;
+}
 var Envois = class {
   /**
    * @param {{ textarea: HTMLTextAreaElement, editor: import('@tiptap/core').Editor,
@@ -29771,17 +29896,25 @@ var Envois = class {
         progression: (ratio) => envoi.mode === "visual" && progressionMarqueur(this.editor.view, envoi.id, ratio)
       });
       if (signal.aborted) return;
-      if (!this.inserer(envoi, `<${resultat.raccourci}>`)) return;
+      const raccourci = raccourciDocument(resultat);
+      if (!raccourci) {
+        this.echouer(envoi, label("envoi_echec"));
+        return;
+      }
+      if (!this.inserer(envoi, raccourci)) return;
       this.emettre("document-insere", { fichier: envoi.fichier, id_document: resultat.id_document, raccourci: resultat.raccourci });
     } catch (erreur) {
       if (signal.aborted || erreur?.name === "AbortError") return;
-      this.retirer(envoi);
-      const message = erreur instanceof ServiceUnavailable || !erreur?.message ? label("envoi_echec") : erreur.message;
-      this.signaler(message);
-      this.emettre("document-erreur", { fichier: envoi.fichier, message });
+      this.echouer(envoi, erreur instanceof ServiceUnavailable || !erreur?.message ? label("envoi_echec") : erreur.message);
     } finally {
       if (this.envois.delete(envoi.id)) this.surChangement();
     }
+  }
+  /** Échec d'un envoi : marqueur retiré, message dans la barre d'état, événement document-erreur. */
+  echouer(envoi, message) {
+    this.retirer(envoi);
+    this.signaler(message);
+    this.emettre("document-erreur", { fichier: envoi.fichier, message });
   }
   /**
    * Remplace le marqueur par le raccourci.
