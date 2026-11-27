@@ -1,350 +1,352 @@
 # Insérer des documents dans le texte d’un forum public
 
-Statut : proposition de spécifications. Aucune implémentation dans cette livraison.
+Statut : proposition de spécifications **révisée** (S09 du
+[suivi de sécurité](../../diagnostics/2026-11-27-securite-depot-forum-discourse.md)), après les
+décisions de Gilles du 27 novembre 2026. Aucune implémentation dans cette livraison. Le
+[durcissement de l’éditeur](2026-11-27-durcissement-editeur-design.md) (lot 1) est réalisé.
 
-## Livraison et volume
+## Ce que la révision change
 
-Cette fonctionnalité constitue une **version mineure dédiée**, cible proposée **1.7.0** après
-la 1.6.0. Elle ajoute un registre SQL de documents en attente avec déclaration, installation
-et mise à niveau du schéma, des compteurs persistants, une tâche de nettoyage, un contexte CVT
-public signé, un aperçu limité et le rattachement au nouveau message. Ce n’est pas une simple
-redirection vers l’envoi natif. La réalisation reste à planifier après validation des specs.
+| Point | Proposition initiale | Révision |
+| --- | --- | --- |
+| Contributeurs | Visiteurs anonymes et membres | **Membres connectés seulement** ; pour un anonyme, le dépôt est absent et le champ natif « Ajouter un document » inchangé |
+| Appartenance | Registre SQL de brouillons, identifiant aléatoire signé par formulaire | **Documents en attente du membre**, liés en `forum` / `-id_auteur` ; ni nouvelle table ni identifiant de brouillon. Deux onglets du même membre partagent ses documents en attente |
+| Quotas | Brouillon, session et IP, compteurs persistants | **Par membre**, calculés par requête sur ses documents ; plus de plafond par IP ni par session |
+| Antispam | NoSPAM, piège à robots, verdict IP avant dépôt | Hors périmètre ; le contexte CVT signé lié à la session et la clé native de dépôt restent contrôlés |
+| Aperçu (Q07) | Règle à écrire | Seuls les documents en attente du membre, sous `doc`, `img` ou `emb` |
+| Rendu public | Autoriser `doc` dans le contexte `forum` | Autoriser `doc`, mais **neutraliser** les raccourcis de documents étrangers au membre ou au message, dans la prévisualisation native et à l’enregistrement (à établir dans S02) |
 
-Le premier lot couvre le dépôt avec insertion, ses protections, le cycle de vie des documents
-et l’intégration du rendu. **L’invalidation générale d’une confirmation après modification du
-texte ou des pièces jointes est reportée à un second lot**, sans être un prérequis au premier.
-Le premier conserve le fonctionnement natif : après modification, le visiteur doit cliquer
-de nouveau sur « Prévisualiser » ; confirmer l’ancien aperçu publie le contenu de cet aperçu.
+Les autres choix de la proposition initiale sont conservés : envoi anticipé, rattachement au
+nouveau message, distinction `vu=oui` / `vu=non`, configuration du forum comme référence,
+confirmation native de l’aperçu, adaptation des boucles d’Escal.
+
+## Livraison
+
+Version mineure dédiée, cible **1.7.0** après la 1.6.0. Elle ajoute un contexte de services de
+contribution, le rattachement au nouveau message, une tâche de nettoyage, des quotas par membre,
+une règle d’aperçu propre au forum et la politique de rendu de `doc` dans les forums. Elle
+n’ajoute ni table SQL ni réglage.
+
+**L’invalidation d’une confirmation après modification du texte reste reportée** à une version
+ultérieure. Comme en natif, après une modification, le membre doit cliquer de nouveau sur
+« Prévisualiser » ; confirmer l’ancien aperçu publie le contenu de cet aperçu.
 
 ## Comportement demandé
 
-Quand le formulaire public de forum autorise les pièces jointes, Tiptap doit permettre de
-**déposer une image dans le texte, créer son document SPIP et insérer `<docN>` dans le contenu**.
-L’image apparaît à cet endroit dans l’éditeur, dans la prévisualisation puis dans le message
-publié. Aucun réglage ni plugin supplémentaire ne doit être nécessaire.
+Quand le formulaire de forum autorise les pièces jointes et que le contributeur est connecté,
+Tiptap permet de **déposer un fichier dans le texte, créer son document SPIP et insérer
+`<docN>`** à cet endroit. L’image apparaît dans l’éditeur, dans la prévisualisation puis dans le
+message publié. Aucun réglage ni plugin supplémentaire n’est nécessaire.
 
-Exemple : avec `formats_documents_forum = jpg, jpeg, png`, un visiteur écrit « Voici la photo »,
-dépose `photo.jpg` après cette phrase, puis obtient `Voici la photo<doc123>` dans la source.
-Le document 123 est créé pendant le dépôt et rattaché au **nouveau message** lors de sa création.
+Exemple : avec `formats_documents_forum = jpg, jpeg, png`, un membre écrit « Voici la photo »,
+dépose `photo.jpg` après cette phrase et obtient `Voici la photo<doc123>` dans la source. Le
+document 123 est créé pendant le dépôt et rattaché au **nouveau message** lors de sa création.
 
-Le champ SPIP **Ajouter un document** conserve son fonctionnement : une pièce jointe séparée,
-présentée par le forum parmi ses vignettes. Le dépôt dans Tiptap ne remplit, ne remplace et ne
-supprime pas cette pièce jointe. Un même message peut contenir des images intégrées et une
-pièce jointe native distincte.
+Le champ **Ajouter un document** conserve son fonctionnement : une pièce jointe séparée, présentée
+parmi les vignettes du forum. Le dépôt dans Tiptap ne remplit, ne remplace et ne supprime pas
+cette pièce jointe. Un même message peut contenir des images intégrées et une pièce jointe.
 
-## Approche retenue et périmètre
+La limite native d’une pièce jointe ne concerne que ce champ. Plusieurs fichiers peuvent être
+déposés dans le texte, chacun avec son document et son raccourci, dans l’ordre du dépôt, dans les
+limites des quotas ci-dessous.
 
-La distinction entre insertion dans le contenu et pièce jointe est explicitement demandée.
-Le transfert au champ natif produit uniquement une pièce jointe séparée et ne satisfait
-pas ce besoin. L’envoi anticipé, déjà utilisé par Tiptap pour les articles, est
-adapté au contexte de contribution publique et au futur message de forum.
+## Périmètre
 
-Deux solutions techniques ont été considérées : créer un message provisoire avant chaque
-contribution, ou créer les documents en attente et les rattacher au message après sa création
-native. La seconde est proposée : elle conserve le cycle normal du forum, sa prévisualisation,
-sa modération et ses notifications, sans créer de messages pour des contributions abandonnées.
+Inclus : nouveaux sujets et réponses des forums publics, membres connectés (`id_auteur > 0`,
+quel que soit leur statut), modes visuel et source, formulaires normaux ou AJAX. Les autres types
+de documents suivent le même parcours si le forum les autorise ; l’image reste le cas de recette
+prioritaire.
 
-Le périmètre comprend les nouveaux sujets et les réponses des forums publics, les visiteurs
-anonymes autorisés et les visiteurs connectés, les modes visuel et source, et les formulaires
-normaux ou AJAX. Les autres types de documents déjà déposables dans Tiptap suivent le même
-parcours si le forum les autorise ; une image reste le cas de recette prioritaire.
+Exclus :
 
-La limite native d’une pièce jointe concerne uniquement le champ « Ajouter un document ».
-Elle ne limite pas les documents insérés dans le texte : plusieurs fichiers autorisés peuvent
-être déposés, avec un document et un raccourci par fichier, dans l’ordre du dépôt. Aucun nouveau
-parcours de presse-papiers n’est exigé ; tout collage réutilisant ce service doit respecter les
-mêmes droits, formats et règles de rattachement.
+- **Anonymes.** Même sur un forum qui leur est ouvert, l’éditeur ne propose pas le dépôt et le
+  service le refuse. Leur formulaire reste celui d’aujourd’hui.
+- **Confidentialité des fichiers avant modération** (Q01). La fonctionnalité conserve la politique
+  d’accès de `IMG/` ; un document en attente n’est pas protégé par ce seul statut.
+- **Invalidation automatique de la confirmation** (voir Livraison).
 
 ## Disponibilité et autorisations
 
-La règle d’activation est celle du forum : Tiptap public actif, contribution accessible au
-visiteur et ajout de fichiers autorisé dans ce contexte. Aucun droit d’édition d’article ou
-de modification d’un message existant ne doit être exigé du contributeur.
+Le dépôt est disponible si toutes ces conditions sont réunies :
 
-Le serveur calcule cette capacité depuis le contexte CVT réel : objet support, identifiant du
-support, parent éventuel, règles d’abonnement et de modération, clé native de pièce jointe et
-formats effectifs de `forum_documents_acceptes()`. Il la revérifie à chaque envoi et à la
-publication ; une simple présence de champ HTML ne vaut pas autorisation au POST.
+1. le contributeur est connecté ;
+2. Tiptap public est actif et le formulaire de forum est équipé ;
+3. le forum est accessible à ce membre pour ce support et ce parent (règles natives d’accès,
+   d’abonnement et de modération) ;
+4. `forum_documents_acceptes()` renvoie au moins un format ;
+5. le plugin Médias est actif.
 
-Aucune nouvelle case n’est créée. Choix proposé conforme à la règle demandée : dans ce contexte,
-la configuration du forum est la référence, y compris lorsque `tiptap_spip/coller_images = non`.
-Cette ancienne option conserve sa portée sur les envois éditoriaux hors forum ; documenter la
-distinction. La fonction reste indisponible si le forum interdit les fichiers ou la contribution.
+Le serveur calcule cette capacité depuis le contexte CVT réel et la revérifie **à chaque envoi et
+à chaque aperçu**. La présence d’un champ HTML ne vaut pas autorisation. La configuration du forum
+est la référence, y compris lorsque `tiptap_spip/coller_images = non` : cette option garde sa
+portée sur les envois éditoriaux ; la documentation précise la distinction.
 
-Le service public est limité aux envois et à la prévisualisation des documents appartenant au
-brouillon courant. Il ne rend pas accessibles aux visiteurs les services génériques de recherche,
-les modèles arbitraires, ni les droits `modifier`, `creer` ou `joindredocument` d’un autre objet.
-Ne pas élargir globalement ces autorisations pour faire fonctionner le dépôt.
+Aucun droit d’édition d’article ni de modification d’un message n’est exigé du membre. Le service
+de contribution n’ouvre ni la recherche, ni les modèles arbitraires, ni les droits `modifier`,
+`creer` ou `joindredocument` d’un autre objet. Ces autorisations ne sont pas élargies.
 
-## Bornes des envois publics et antispam
+## Documents en attente
 
-Les contrôles s’appliquent à tous les contributeurs utilisant le service public, y compris
-les anonymes. Ils sont obligatoires côté serveur, sans nouvelle case ni formulaire de réglage.
-Les limites Médias et PHP par fichier continuent de s’appliquer en plus des plafonds ci-dessous.
+Le document est créé par l’API Médias (`ajouter_documents`), en mode `document`, avec ses
+contrôles de type réel, de taille et de dimensions, et lié en **`forum` / `-id_auteur`**. C’est la
+convention de la boîte « Documents » pour un objet nouveau, déjà utilisée par
+`tiptap_spip_depot_id_lien()`. Cette liaison est la seule preuve d’appartenance ; un identifiant
+reçu du navigateur n’en est jamais une.
 
-| Portée | Valeur par défaut proposée |
+Le rattachement natif ne s’applique pas : `medias_post_insertion` ne reprend les liaisons
+`-id_auteur` que si `autoriser('joindredocument', 'forum', …)` est vrai, et
+`autoriser_forum_modifier_dist` renvoie toujours `false` (lu dans SPIP 4.4.21). Le plugin fait donc
+lui-même le rattachement. La pièce jointe native passe par un fichier temporaire de session
+(`tmp_forum_document`), pas par `-id_auteur` : les deux mécanismes ne se mélangent pas.
+
+Les documents en attente d’un membre forment **un seul ensemble**, commun à ses formulaires, ses
+onglets et ses supports. L’isolation porte sur les membres : un membre n’insère, ne prévisualise
+et ne rattache que ses propres documents en attente. Ne créer aucun faux message.
+
+Chaque fichier reçoit un identifiant d’envoi stable : répéter une requête réussie renvoie le même
+document au lieu d’en créer un second. Une requête interrompue après création peut laisser un
+document en attente ; le nettoyage s’en charge.
+
+## Quotas
+
+Les contrôles sont obligatoires côté serveur, sans réglage. Les limites PHP et Médias par fichier
+s’appliquent en plus.
+
+| Portée, pour un membre | Valeur par défaut proposée |
 | --- | --- |
-| Un brouillon, tous ses envois cumulés | 10 fichiers et 20 Mio, soit 20 × 1024 × 1024 octets |
-| Une session, tous ses brouillons sur 24 heures glissantes | 50 fichiers et 100 Mio |
-| Une session, transferts simultanés | 2 au maximum |
-| Une session, créations acceptées sur une minute glissante | 10 au maximum |
-| Une session, tentatives d’envoi sur une minute glissante | 30 au maximum, refus compris |
-| Une adresse IP, tentatives sur 10 minutes glissantes | 120 au maximum, même avec de nouvelles sessions |
-| Une adresse IP, volume accepté sur 24 heures glissantes | 500 Mio au maximum |
+| Documents en attente | 10 fichiers et 20 Mio (20 × 1024 × 1024 octets) |
+| Documents créés sur 24 heures glissantes, en attente ou rattachés | 50 fichiers et 100 Mio |
+| Créations acceptées sur une minute glissante | 10 |
+| Transferts simultanés | 2 |
 
-Le plafond par brouillon compte également les fichiers retirés du texte. Les budgets de session
-et d’IP comprennent les documents en attente et ceux déjà rattachés pendant la fenêtre : publier,
-abandonner, nettoyer un brouillon ou créer un nouveau brouillon ne remet pas ces budgets à zéro.
-Un nouvel identifiant de session ne contourne pas les plafonds IP. Les compteurs IP utilisent
-une empreinte secrète avec expiration, sans créer un historique permanent des adresses.
+Les quotas sont **calculés par requête**, sans table : documents liés en `forum` / `-id_auteur`,
+plus ceux rattachés pendant la fenêtre aux messages du membre (`spip_forum.id_auteur`). Un document
+retiré du texte reste en attente et compte jusqu’à son nettoyage. Publier ne remet pas le budget de
+24 heures à zéro. Les octets comptés sont ceux du fichier reçu (`taille` du document), jamais un
+nombre fourni par le navigateur.
 
-Les réservations de nombre, de volume et de concurrence sont atomiques avant la création du
-document et sa copie dans `IMG/`, afin que deux requêtes parallèles ne dépassent pas les plafonds.
-Compter les octets réellement reçus ; ne pas se fier à un nombre fourni par le navigateur.
-Une répétition idempotente réussie ne réserve ni fichier ni volume une seconde fois, mais reste
-une tentative pour le contrôle de rythme. Libérer les réservations d’un envoi échoué ; conserver
-son coût dans le compteur de tentatives. Un dépassement refuse l’envoi sans document ni marqueur
-persistant et indique s’il faut attendre ou réduire le dépôt. Les fichiers temporaires reçus
-par PHP sont supprimés par la voie normale ; ils ne sont pas copiés dans `IMG/` après refus.
+La vérification et la création se font sous un **verrou par auteur** (`flock` sur un fichier de
+`_DIR_TMP`), pour que deux requêtes parallèles ne dépassent pas les plafonds. Le même verrou borne
+les transferts simultanés. Un dépassement refuse l’envoi sans créer de document ni copier dans
+`IMG/`, et le message dit s’il faut attendre ou retirer des documents. Les fichiers temporaires
+reçus par PHP sont supprimés par la voie normale.
 
-L’autorisation de contribuer ne remplace pas l’antispam. **Avant toute création de document**,
-le service vérifie le contexte signé et sa session, la clé native de dépôt et le piège à robots
-du formulaire de forum. Un piège rempli, une clé invalide ou un forum devenu inaccessible
-entraîne un refus, même si les quotas ne sont pas atteints.
+## Contrôles avant création
 
-Si NoSPAM est actif, enregistrer automatiquement le formulaire CVT d’envoi public dans
-`nospam_lister_formulaires`. Ses pipelines de réception et de vérification doivent donc contrôler
-son propre jeton, ses champs leurres et les noms de champs chiffrés avant `traiter()`.
-Ne pas réutiliser un jeton destiné au formulaire `forum` sous un autre nom de formulaire.
-Les erreurs NoSPAM interdisent la copie et la création du document ; elles ne sont pas ignorées
-au motif que le service est appelé en AJAX. Vérifier cette intégration avec une version NoSPAM
-compatible avec le SPIP testé ; NoSPAM ne devient pas une dépendance obligatoire du plugin.
-Vérifier également le verdict NoSPAM sur l’IP avant le dépôt : une IP bloquée ou suspecte
-ne doit pas obtenir un envoi libre au seul motif que les contrôles de contenu du forum sont
-reportés. Un contrôle complémentaire requis par NoSPAM ne vaut pas accord implicite ; conserver
-son refus tant qu’il n’est pas satisfait par son mécanisme normal, sans le valider automatiquement.
+Avant toute création de document, le service vérifie, dans cet ordre :
 
-Ne pas appeler artificiellement le `verifier()` complet du forum pour téléverser un fichier :
-il peut exiger un texte complet et déclencher une prévisualisation. La validation du contenu,
-les décisions de spam et la modération du **message** restent exécutées dans le vrai cycle du
-forum lors de sa soumission. Elles ne protègent pas rétroactivement un fichier déjà envoyé :
-les quotas et vérifications propres au service restent nécessaires sans NoSPAM comme avec lui.
+1. le contexte CVT signé et lié à la session (`formulaire_action_args`, `formulaire_action_sign`) ;
+2. la session : un membre connecté, le même que celui pour qui le contexte a été calculé ;
+3. la disponibilité ci-dessus, recalculée ;
+4. la **clé native de dépôt** `calculer_cle_action("ajouter-document-$objet-$id_objet")`, celle que
+   le formulaire de forum vérifie pour sa pièce jointe ;
+5. le fichier : un seul, envoi PHP complet, extension dans les formats du forum, type réel
+   concordant pour les images (`tiptap_spip_controler_document()`, restreint aux formats du forum) ;
+6. les quotas, sous verrou.
+
+Le `verifier()` complet du forum n’est pas appelé pour téléverser un fichier : il exige un texte et
+déclenche une prévisualisation. La validation du texte et la modération du **message** restent
+celles du vrai cycle du forum, à sa soumission.
 
 ## Parcours dans l’éditeur
 
+Le parcours de la [spécification des dépôts](../../specs/10-coller-images.md) s’applique :
+
 1. Au survol d’un éditeur disponible, afficher « Déposer les fichiers » et l’effet de copie.
-   L’indication exprime la disponibilité du service ; le type réel n’est contrôlable qu’après dépôt.
-2. Au dépôt, contrôler chaque fichier contre les formats autorisés du forum et les limites
-   annoncées par le serveur. Signaler les refus sans bloquer les autres fichiers admissibles.
-3. Poser un marqueur d’envoi par fichier à l’endroit du dépôt, puis envoyer les fichiers dans
-   l’ordre par le service CVT signé. La saisie reste possible et la position des marqueurs suit
-   les modifications du texte, comme dans les envois éditoriaux existants.
-4. Après succès, remplacer chaque marqueur par `<docN>` et rendre l’aperçu du document.
-   Un échec retire son marqueur, affiche l’erreur et ne laisse aucun raccourci fictif.
-5. Les boutons « Prévisualiser » et « Envoyer » du formulaire d’édition attendent la fin des
-   envois, puis reprennent exactement l’action demandée. L’abandon explicite des envois retire
-   les marqueurs et conserve le texte. L’ancien formulaire de confirmation garde son contenu natif.
-6. Lors de la publication effective, rattacher les documents intégrés au nouvel `id_forum`,
-   sans les envoyer une seconde fois et sans les rattacher à l’article support ou au parent.
+2. Au dépôt, contrôler chaque fichier contre les formats du forum et les limites annoncées par le
+   serveur ; signaler les refus sans bloquer les autres fichiers.
+3. Poser un marqueur par fichier à l’endroit du dépôt, puis envoyer les fichiers dans l’ordre par
+   le service signé. La saisie reste possible et les marqueurs suivent le texte.
+4. Après succès, remplacer chaque marqueur par `<docN>` et rendre l’aperçu. Un échec retire son
+   marqueur, affiche l’erreur et ne laisse aucun raccourci.
+5. Les boutons « Prévisualiser » et « Envoyer » attendent la fin des envois, puis reprennent
+   l’action demandée. L’abandon des envois retire les marqueurs et conserve le texte.
+6. À la création du message, les documents insérés sont rattachés au nouvel `id_forum`.
 
-En mode visuel, la position est celle du dépôt, après le bloc si le dépôt tombe dans un bloc
-de code, et après la sélection si aucune position n’est trouvée. En mode source, insérer après
-la sélection. Le texte sélectionné est conservé. Retirer un `<docN>` par édition ou annulation
-le retire du contenu ; la gestion du document en attente est décrite plus bas.
+En mode visuel, la position est celle du dépôt (après le bloc dans un bloc de code ; après la
+sélection si aucune position n’est trouvée). En mode source, insérer après la sélection. Un
+glisser interne à l’éditeur ne déclenche jamais d’envoi (lot 1, O1).
 
-Si le service est encore en chargement, ne pas afficher une invitation positive ; un dépôt
-effectif signale qu’il faut réessayer sans quitter la page. Si le service est indisponible,
-retirer le survol positif. Toujours empêcher l’ouverture du fichier par le navigateur dans la
-zone de l’éditeur. Un glisser de texte sans fichier conserve le comportement habituel.
+Si le service charge encore, ne pas afficher d’invitation positive ; un dépôt signale qu’il faut
+réessayer. S’il est indisponible, en particulier pour un anonyme, ne pas afficher de survol positif
+et empêcher l’ouverture du fichier par le navigateur dans la zone de l’éditeur.
 
-## Documents en attente et identité du brouillon
+## Aperçu des modèles (Q07)
 
-Le formulaire reçoit un identifiant de brouillon aléatoire, lié côté serveur à la session du
-visiteur, à l’instance CVT et au contexte de contribution. Il demeure stable au fil des erreurs
-de saisie et des prévisualisations. Deux onglets, deux sujets ou deux formulaires sur la même
-page ont des brouillons distincts, même pour un visiteur connecté identique.
+Dans le contexte de contribution, `previsu_modele` n’accepte que les modèles `doc`, `img` et `emb`
+d’un **document en attente de ce membre**. Tout autre modèle, document existant ou identifiant
+inexistant reçoit la **même réponse**, sans calcul du modèle : ni HTML, ni vignette, ni requête vers
+le document. `autoriser('voir', 'document')` ne suffit pas : il renvoie `true` sans
+`creer_htaccess=oui` (suivi, S02).
 
-Conserver un registre persistant côté serveur associant chaque document en attente à son
-brouillon, sa session, son contexte, sa date d’activité et son éventuel message définitif.
-Les identifiants reçus du navigateur ne sont jamais la preuve de cette appartenance. Le choix
-de son schéma est laissé au plan de réalisation. Il s’agit d’une nouvelle table SQL dédiée,
-déclarée par le plugin et accompagnée de son installation et de ses mises à niveau. Ce registre
-doit permettre la reprise après AJAX, la consommation unique et le nettoyage sans dépendre
-d’un onglet ouvert. Les compteurs de quotas ont eux aussi un stockage persistant et atomique.
+La même règle vaut quel que soit le chemin client : collage, retour du mode source, chargement
+initial, appel direct du service.
 
-Le document est créé par les API Médias, en mode `document`, avec ses contrôles de type réel,
-taille et dimensions. Avant publication il reste en attente, sans liaison à un article ou à
-un message existant. Le mécanisme générique `-id_auteur` n’est pas utilisé : il ne distingue pas
-les brouillons et ne fonctionne pas pour les visiteurs anonymes. Ne créer aucun faux message.
+La prévisualisation native du forum affiche les `<docN>` du membre selon la politique de rendu
+ci-dessous ; le formulaire de confirmation n’a pas besoin d’un identifiant supplémentaire.
 
-Associer un identifiant d’envoi stable à chaque fichier : la répétition d’une requête réussie
-renvoie le même document au lieu d’en créer un second. Une requête interrompue après création
-peut laisser un document en attente, qui relève alors du nettoyage prévu ci-dessous.
+## Publication et rattachement
 
-Le statut en attente ne constitue pas, à lui seul, une protection des URL physiques servies
-par SPIP dans `IMG/`. La fonctionnalité conserve la politique d’accès aux fichiers du site ;
-elle ne promet pas une confidentialité des médias avant modération supérieure au mécanisme natif.
+**Point d’intervention : ouvert (S02).** Le rattachement doit lire le texte définitif, donc
+intervenir après son enregistrement et avant la notification. `post_insertion` ne convient pas :
+dans SPIP 4.4.21, `forum_insert_base()` appelle `forum_inserer()`, qui déclenche ce pipeline, puis
+seulement `revision_forum()` pour enregistrer le contenu, puis `$notifications()`
+(`plugins-dist/forum/inc/forum_insert.php`, lignes 117, 128 et 155). Un candidat est
+`post_edition` déclenché par `revision_forum()`, à distinguer d’une modification ultérieure du
+message ; S02 vérifie ce point sur SPIP 4.2, 4.4 et 5. Le traitement est le suivant :
 
-## Prévisualisation et création du message
+1. lire les modèles de document du texte effectivement enregistré avec la **reconnaissance
+   commune** définie plus bas ; un raccourci dans un bloc de code ou échappé n’est pas une
+   insertion (Q05) ;
+2. garder ceux qui sont en attente pour l’auteur du message (`forum` / `-id_auteur`) ;
+3. les lier au nouvel `id_forum` avec `vu=oui`, par `objet_associer`, puis supprimer leur liaison
+   `-id_auteur` ;
+4. synchroniser le statut des documents avec celui du message, notamment en modération a priori ;
+   ne jamais les lier à l’article support ni au message parent.
 
-Le formulaire d’édition **et le formulaire distinct de confirmation** transportent l’identité
-signée du même brouillon. La prévisualisation SPIP et les aperçus Tiptap doivent afficher les
-`<docN>` autorisés du brouillon sans exiger qu’un `id_forum` définitif existe déjà.
+Les documents en attente absents du texte restent en attente, pour un autre message ou pour le
+nettoyage. Une confirmation répétée ne crée ni document ni lien supplémentaire. Si le message est
+créé mais que le rattachement échoue, ses documents restent liés au membre : le rattachement peut
+être repris, et le nettoyage ne les supprime pas avant 48 heures.
 
-Dans le premier lot, la confirmation conserve la copie du contenu prévisualisé par SPIP.
-Après un nouveau dépôt ou une modification, une nouvelle prévisualisation est nécessaire
-pour publier ces changements. Si le visiteur confirme malgré tout l’ancien aperçu, rattacher
-seulement les documents référencés dans cette copie effectivement enregistrée ; les nouveaux
-documents omis restent en attente puis sont nettoyés. Ne pas les transformer en pièces jointes.
-L’invalidation automatique de la confirmation et son invitation dédiée relèvent du second lot.
+**Coordination avec le nettoyage : ouverte (S04).** Le rattachement et le nettoyage prennent le
+même verrou par auteur que l’envoi. Le nettoyage revérifie, sous ce verrou, qu’un document n’a
+toujours que sa liaison `forum` / `-id_auteur` avant de le supprimer, pour ne pas supprimer un
+document rattaché entre sa sélection et sa suppression. S04 définit ces invariants, l’idempotence
+du rattachement et de l’envoi, et la reprise après une panne entre création du message et
+rattachement.
 
-Avant création, vérifier le contexte courant et les documents en attente effectivement
-référencés comme modèles dans le contenu final. Ne pas traiter comme insertion un identifiant
-écrit dans un bloc de code ou une chaîne échappée. Une contribution ne peut consommer les
-documents d’un autre brouillon, d’une autre session ou d’un autre contexte. Le cas des documents
-existants et des messages migrés conserve sa politique actuelle ; ne pas transformer tout nombre
-trouvé dans un `<docN>` en nouvelle autorisation d’association.
+## Reconnaissance commune des modèles de document (Q05)
 
-À la création native du message, récupérer le **nouvel identifiant**, puis associer uniquement
-les documents du brouillon encore insérés dans son texte. Les marquer `vu=oui` sur leur liaison
-au message. La pièce jointe native suit son propre ajout et reste `vu=non` si elle n’est pas
-intégrée au texte. Synchroniser le statut des documents avec celui du message, notamment en
-modération a priori. Ne pas publier les documents en les liant à l’article support.
+L’aperçu, le rattachement et la neutralisation reconnaissent **les mêmes raccourcis** : `doc`,
+`img` et `emb`, avec leurs paramètres, par une seule fonction du plugin. Un `<imgN>` du membre
+prévisualisé est donc aussi rattaché, puis rendu ; un raccourci reconnu par l’un des traitements
+l’est par les deux autres. Les raccourcis en code ou échappés sont ignorés par les trois. Q05
+définit cette fonction et ses tests, en s’appuyant sur la reconnaissance de modèles de SPIP.
 
-Le rattachement doit intervenir après enregistrement du texte et avant les notifications
-qui en ont besoin. Les points d’intégration possibles sont l’identification de la nouvelle
-insertion et les pipelines d’édition du forum ; le plan doit vérifier leur ordre effectif.
-Le forum désactive l’auto-association générique : ne pas supposer que la présence de `<docN>`
-suffit à créer les liens et ne pas activer une association de documents arbitraires.
+## Rendu public de `doc` dans les forums
 
-La consommation d’un brouillon est idempotente : une confirmation répétée ne crée ni document
-ni lien supplémentaire. L’échec de publication laisse le brouillon réutilisable. Un document
-rattaché avec succès sort définitivement du nettoyage des documents en attente. Si un message
-a été créé mais que son rattachement échoue, mémoriser cet identifiant, protéger ses documents
-du nettoyage et permettre la reprise du rattachement ; ne pas inviter à recréer le message.
+Sur les versions qui filtrent les modèles des contributions publiques (SPIP 4.4 et 5, voir
+l’[essai de rendu](../experiments/2026-11-27-forum-doc/RESULTATS.md)), `doc` est autorisé dans le
+contexte `forum` par le pipeline prévu par SPIP, sans constante à poser. En 4.2 testé, aucune
+autorisation n’est nécessaire.
 
-## Abandons et retrait de raccourcis
+Autoriser `doc` dans tous les messages permettrait à n’importe quel contributeur, anonyme compris,
+d’afficher un document du site par son numéro. Deux chemins sont à fermer :
 
-Retirer un `<docN>` du texte ne supprime pas immédiatement son document : l’annulation peut
-encore rétablir le raccourci. À la création du message, seuls les documents encore référencés
-sont rattachés ; les autres restent éligibles au nettoyage. Les brouillons abandonnés et les
-envois achevés après annulation suivent la même règle.
+- **Enregistrement.** Les `<docN>`, `<imgN>` et `<embN>` qui ne désignent pas un document
+  rattaché à ce message sont neutralisés (échappés, donc affichés tels quels).
+- **Prévisualisation native du forum.** Elle calcule les modèles du texte saisi avant tout
+  enregistrement (`inclure_previsu()`), et l’[essai de rendu](../experiments/2026-11-27-forum-doc/RESULTATS.md)
+  montre qu’un document sans liaison y est rendu. Le contrôle de `previsu_modele` ne la protège
+  pas. Avant tout calcul, elle ne doit rendre que les documents en attente du membre ; les autres
+  raccourcis sont neutralisés de la même manière.
 
-Choix proposé : nettoyage périodique après **48 heures sans activité** du brouillon, sans
-nouveau réglage utilisateur. La suppression vérifie l’absence de consommation et de toute
-liaison définitive avant d’utiliser les API Médias. Elle ne supprime jamais un document migré,
-une pièce jointe native ou un document lié ailleurs. La prévisualisation renouvelle l’activité.
-Si un brouillon a expiré, conserver le texte et afficher une erreur invitant à renvoyer les
-fichiers manquants ; ne pas publier silencieusement des raccourcis cassés.
+Les deux chemins appliquent la reconnaissance commune et la même règle d’appartenance. Leur point
+d’intervention, l’ordre par rapport au rattachement et l’effet sur les messages existants et migrés
+sont **ouverts** et à établir dans **S02**. Si la neutralisation se révèle impossible proprement sur
+l’un des deux chemins, revenir à Gilles avant le plan.
 
-## Formats et rendu des modèles
+Les autres modèles autorisés par le site et les interdictions des modèles dangereux sont conservés.
+Les traitements `safehtml` restent actifs. Le rendu des messages enregistrés ne disparaît pas si le
+dépôt ou Tiptap public est ensuite désactivé.
 
-Les extensions effectives du forum, y compris le cas `*`, priment sur le type MIME déclaré par
-le navigateur et sur la liste générique de Tiptap. Un PNG est refusé si seul `jpg` est autorisé.
-Recouper ces formats avec les types que Médias accepte réellement ; appliquer la normalisation
-de SPIP, dont `.jpeg` vers `.jpg`, ainsi que les limites PHP et Médias. Le contrôle serveur est
-refait pour chaque fichier ; le client ne peut pas élargir la liste.
+## Nettoyage
 
-L’insertion n’est réussie que si `<docN>` est rendu comme modèle dans l’éditeur, dans la
-prévisualisation du forum et dans le message public. Sur les versions qui filtrent les modèles
-publics, intégrer `doc` à la politique du contexte `forum` avec le mécanisme prévu par SPIP,
-pour les documents insérés par cette fonctionnalité. Préserver les autres modèles autorisés
-par le site et les interdictions des modèles dangereux. Une fois les messages enregistrés, leur
-rendu ne doit pas disparaître si les nouveaux envois ou Tiptap public sont ensuite désactivés.
-Ne pas exiger l’activation de `phpbb-to-spip`, une constante à copier manuellement ou un réglage
-supplémentaire.
+Une tâche périodique supprime, par l’API Médias, les documents liés **seulement** en `forum` /
+`-id_auteur` et dont la date `maj` a plus de **48 heures**, en revérifiant leurs liaisons sous le
+verrou par auteur (S04). Elle ne supprime jamais un document lié
+ailleurs, une pièce jointe native ou un document migré.
 
-L’aperçu public n’accepte que les documents dont le brouillon peut disposer et les modèles de
-document nécessaires à ce parcours. Il ne transforme pas le service en moteur de prévisualisation
-arbitraire. Conserver les traitements `safehtml` et la politique de rendu des contributions.
+Si des documents ont été nettoyés alors que leur raccourci est encore dans un texte en cours, le
+texte est conservé ; à la publication, ces raccourcis ne sont pas rattachés et sont neutralisés
+comme les autres.
+
+## Formats
+
+Les extensions effectives du forum, y compris `*`, priment sur le type MIME du navigateur et sur la
+liste de Tiptap. Un PNG est refusé si seul `jpg` est autorisé. Ces formats sont recoupés avec ceux
+que Médias accepte, avec la normalisation de SPIP (`.jpeg` vers `.jpg`) et les limites PHP et
+Médias. Le client ne peut pas élargir la liste. Le cas de `*` et des formats actifs (SVG, HTML)
+reste à arbitrer dans Q02.
 
 ## Pièces jointes et vignettes du squelette
 
-Les documents intégrés sont distingués par leur liaison `vu=oui`, les pièces jointes séparées
-par `vu=non`. Un squelette qui liste déjà les documents non intégrés les affiche correctement.
-La fonctionnalité ne renseigne pas le champ natif et ne duplique pas le document pour fabriquer
-une pièce jointe supplémentaire.
+Les documents intégrés sont liés avec `vu=oui`, la pièce jointe séparée avec `vu=non`. Un squelette
+qui liste les documents non intégrés les affiche correctement. Le champ natif n’est pas renseigné
+et aucun document n’est dupliqué.
 
-**Point d’intégration identifié sur Escal** : la copie locale 5.6.0 liste les documents avec
-`{id_forum}` sans filtre `vu`, dans `forumSite-sujet.html` et
-`inclusions/inc-forum_article.html`, pour les sujets comme pour les réponses. Elle pourrait donc
-afficher une image intégrée à la fois dans le texte et dans la liste des vignettes.
-
-La recette sur le site doit couvrir cette distinction. Prévoir une adaptation ciblée des
-boucles de pièces jointes pour exclure les documents déjà intégrés, par exemple avec `{vu=non}`,
-via une surcharge du site ou une évolution amont d’Escal. Ne pas modifier les fichiers installés
-du plugin ni masquer les doublons par CSS. Cette adaptation du rendu est distincte du mécanisme
-d’envoi Tiptap et doit être identifiée dans la livraison du site, sans nouveau plugin à installer.
+**Escal 5.6.0** liste les documents avec `{id_forum}` sans filtre `vu`, dans `forumSite-sujet.html`
+et `inclusions/inc-forum_article.html` : une image intégrée y apparaîtrait aussi en vignette.
+Adapter ces boucles avec `{vu=non}` par une surcharge du site ou une évolution d’Escal, sans
+modifier les fichiers installés ni masquer par CSS. Cette adaptation fait partie de la livraison du
+site, pas du plugin.
 
 ## Intégration dans Tiptap SPIP
 
-Réutiliser `DepotFichiers`, `Envois`, les marqueurs, la file CVT et la soumission retenue décrits
-par la [spécification des dépôts](../../specs/10-coller-images.md). Conserver les événements
-`document-recu`, `document-insere` et `document-erreur` avec leurs sens actuels.
+Réutiliser `DepotFichiers`, `Envois`, les marqueurs, la file CVT et la soumission retenue, avec les
+événements `document-recu`, `document-insere` et `document-erreur`.
 
-Ajouter un contexte de services **de contribution publique**, distinct du contexte éditorial
-`objet/id_objet/champ`. Ses arguments signés identifient le support, le parent, le brouillon et
-le champ. Le parent d’une réponse et l’article support ne sont jamais une cible de rattachement.
-La prévisualisation limitée des documents en attente complète le transport d’envoi existant.
-Les pipelines ajoutent le contexte et les champs nécessaires aux deux formulaires natifs sans
-recopier `formulaires/forum.html`. Les services de deux instances ne doivent pas se confondre.
+Ajouter au formulaire de services un **contexte de contribution** distinct du contexte éditorial
+`objet/id_objet/champ`. Ses arguments signés identifient le support (`objet`, `id_objet`), le parent
+éventuel et le champ. Le support et le parent ne sont jamais une cible de rattachement. Dans ce
+contexte, seules les opérations `deposer_document` et `previsu_modele` (règle Q07) sont permises.
+Le formulaire `forum` est déclaré par le pipeline `tiptap_spip_contextes`, sans recopier
+`formulaires/forum.html`, et seulement pour un membre connecté.
 
-Garder les API de configuration compatibles SPIP 4/5 (`lire_config()`), sans réécrire les règles
-d’abonnement, d’antispam, de validation ou de modération du forum. Ne pas accorder aux contributeurs
-les services éditoriaux ordinaires. L’intégration publique ne dépend pas du squelette Escal.
-
-L’[essai jetable de rendu](../experiments/2026-11-27-forum-doc/RESULTATS.md) a été exécuté sur
-SPIP 4.2.16, 4.4.31 et 5.0.0-beta, avant le plan. Le rendu public `#TEXTE` et la prévisualisation
-native affichent l’image en 4.2 sans adaptation ; en 4.4.31 et 5, ils l’affichent lorsque `doc`
-est autorisé pour le contexte `forum`, et le laissent littéral par défaut. Un document en
-attente non lié est également rendu avec cette politique ; `safehtml` reste actif.
-La réalisation doit intégrer l’autorisation par le pipeline prévu par SPIP en 4.4/5, sans
-constante à poser sur le site ; aucune nouvelle autorisation n’est nécessaire en 4.2 testé.
-Cet essai valide la faisabilité du rendu, pas les futurs contrôles d’envoi ou d’appartenance.
-Les marqueurs de version sont `ecrire/inc_version.php` en 4.x et
-`ecrire/src/SpipVersion.php::VERSION` en 5.0.
-Escal local cible SPIP 4.x ; la recette SPIP 5 utilise un squelette compatible.
+Garder les API compatibles SPIP 4.2, 4.4 et 5 (`lire_config()`), sans réécrire les règles d’accès,
+de validation ou de modération du forum. L’intégration ne dépend pas d’Escal.
 
 ## Critères de recette
 
 | Niveau | Vérification |
 | --- | --- |
-| PHP | Capacité déduite du contexte natif ; listes explicites, `*`, formats vides, contribution ou clé refusée ; aucun droit d’édition exigé du visiteur |
-| PHP | Session, contexte et brouillon vérifiés sur envoi, aperçu et confirmation ; token falsifié, expiré ou provenant d’un autre visiteur refusé |
-| PHP | Contrôle réel de type, extension, taille et dimensions ; un PNG ne contourne pas un forum limité à JPG |
-| PHP | Limites à 10 fichiers et 20 Mio par brouillon ; quotas session et IP partagés entre brouillons ; suppression et publication ne remettent pas les compteurs à zéro |
-| PHP | Dépassement, rafale et requêtes parallèles refusés avant copie dans `IMG/` ; réservations atomiques ; rejeu idempotent sans double décompte de volume |
-| PHP | Clé native invalide et piège à robots rempli refusés avant création ; NoSPAM actif : jeton absent, falsifié ou expiré, champ leurre rempli et IP refusée/suspecte bloquent le dépôt ; dépôt valide accepté sans texte de message final |
-| PHP | Registre des documents en attente, identifiant d’envoi idempotent, consommation et nettoyage à 48 heures ; documents liés et pièces jointes natives préservés |
-| Vitest | Dépôt visuel et source : marqueurs suivis, remplacement par `<docN>`, position et ordre, sélection conservée, un événement par étape et par fichier |
-| Vitest | Plusieurs fichiers dont un refusé : fichiers valides insérés dans l’ordre, erreur isolée ; champ natif et pièce jointe courante intacts |
-| Vitest | Survol indisponible sans invitation positive ; dépôt refusé sans navigation ; déplacement de texte inchangé |
-| Vitest | Prévisualisation ou envoi retenu jusqu’à la fin des transferts, relancé une seule fois avec le bon bouton ; annulation sans marqueur enregistré |
-| Playwright | Visiteur anonyme : dépôt JPG, document créé avant soumission, `<docN>` et aperçu dans le contenu, prévisualisation puis confirmation ; lien vers le nouvel `id_forum` uniquement |
-| Playwright | Même parcours en réponse, avec visiteur connecté sur abonnement, en mode source et avec soumission AJAX |
-| Playwright | Modération a priori : message et documents liés dans l’état attendu, aucun rattachement à un article publié pour contourner l’attente |
-| Playwright | Dépôts multiples dans le texte et pièce jointe native simultanée : documents intégrés visibles dans le texte, pièce jointe séparée visible en vignette, sans double affichage sur le site |
-| Playwright | Nouvelle image après prévisualisation : une nouvelle prévisualisation publie le contenu à jour ; confirmer l’ancien aperçu ne rattache pas les documents absents de son texte, qui restent nettoyables |
-| Playwright | Erreur de saisie, prévisualisations répétées et rechargement AJAX : brouillon conservé, aucun doublon ; deux onglets ou formulaires ne consomment pas les documents de l’autre |
-| Playwright | Retrait avant envoi, abandon, expiration, interruption réseau et nouvel essai : texte préservé, nettoyage des seuls documents inutilisés |
-| Playwright | `<docN>` rendu comme image dans l’éditeur, la prévisualisation et le message final sans `phpbb-to-spip`, avec conservation des modèles déjà autorisés par le site |
-| Régression | Champ natif et vignettes existantes, messages migrés, envois éditoriaux, collage déjà pris en charge et coexistence avec Crayons |
+| PHP | Capacité : anonyme refusé ; membre accepté sur un forum ouvert ; forum fermé, sur abonnement non satisfait, sans format ou sans Médias refusé ; aucun droit d’édition exigé |
+| PHP | Contexte signé, session et clé native vérifiés à l’envoi et à l’aperçu ; jeton falsifié, expiré ou d’un autre membre refusé ; déconnexion après ouverture du formulaire refusée |
+| PHP | Type réel, extension, taille et dimensions ; un PNG ne contourne pas un forum limité à JPG |
+| PHP | Quotas par membre : 10 fichiers / 20 Mio en attente, 50 / 100 Mio sur 24 h, 10 par minute, 2 simultanés ; requêtes parallèles à la dernière place refusées avant copie dans `IMG/` ; rejeu idempotent sans double document |
+| PHP | Aperçu : document en attente du membre accordé ; document d’un autre membre, document existant, identifiant inexistant et autre modèle refusés avec la même réponse, sans calcul ; avec et sans `creer_htaccess` |
+| PHP | Rattachement : seuls les `<docN>`, `<imgN>` et `<embN>` du texte enregistré et en attente pour l’auteur, liés en `vu=oui` au nouvel `id_forum` ; raccourci en code ou échappé ignoré ; document d’un autre membre non rattaché ; confirmation répétée sans effet |
+| PHP | Neutralisation : dans la prévisualisation native, raccourci d’un document qui n’est pas en attente du membre affiché tel quel, sans calcul du modèle ; à l’enregistrement, raccourci d’un document non rattaché au message, anonyme compris, affiché tel quel ; documents rattachés rendus ; messages existants préservés selon S02 |
+| PHP | Reconnaissance commune : `doc`, `img` et `emb` traités de même par l’aperçu, le rattachement et la neutralisation ; raccourcis en code ou échappés ignorés par les trois |
+| PHP | Nettoyage concurrent d’un rattachement : document rattaché jamais supprimé ; rattachement et envoi répétés sans effet |
+| PHP | Nettoyage à 48 heures des seuls documents liés en `forum` / `-id_auteur` ; documents rattachés, liés ailleurs et pièces jointes natives préservés |
+| Vitest | Contexte de contribution : dépôt visuel et source, marqueurs, ordre, refus isolé, soumission retenue ; éditeur sans dépôt pour un anonyme, sans survol positif |
+| Playwright | Membre : dépôt JPG dans un nouveau sujet, `<docN>` et aperçu, prévisualisation puis confirmation ; liaison au seul nouvel `id_forum` |
+| Playwright | Même parcours en réponse, en mode source et avec soumission AJAX ; forum sur abonnement |
+| Playwright | Anonyme sur un forum ouvert : pas de dépôt dans l’éditeur, pièce jointe native inchangée |
+| Playwright | Modération a priori : message et documents dans l’état attendu, aucun rattachement à l’article |
+| Playwright | Plusieurs images et pièce jointe native : images dans le texte, pièce jointe en vignette, sans double affichage sur Escal adapté |
+| Playwright | Nouvelle image après prévisualisation ; confirmation de l’ancien aperçu : documents absents de son texte non rattachés, nettoyables |
+| Playwright | Deux onglets du même membre : un document de l’un est utilisable dans l’autre ; un autre membre ne peut ni l’afficher ni le rattacher |
+| Playwright | `<docN>` rendu dans l’éditeur, la prévisualisation et le message, sans `phpbb-to-spip` ; `<docN>` d’un document public étranger neutralisé dans la prévisualisation native comme dans le message |
+| Régression | Champ natif et vignettes existantes, messages migrés, envois éditoriaux, collage et coexistence avec Crayons |
 
-Exécuter les parcours de référence sous Chromium, Firefox et WebKit, sur les environnements
-SPIP 4.2, 4.4 et 5 du projet. La recette du site Escal vérifie les sujets et les réponses,
-la distinction `vu` et le rendu des pièces jointes indépendantes.
+Exécuter les parcours sous Chromium, Firefox et WebKit, sur SPIP 4.2, 4.4 et 5. La recette du site
+Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépendantes.
 
-Le second lot ajoutera ses tests propres d’invalidation après modification du texte, ajout
-ou retrait de document intégré, changement de pièce jointe native, et isolation entre
-formulaires. Ils ne sont pas des critères de livraison du premier lot.
+## Travaux préalables au plan
+
+- **S02**, en premier : audit Médias et forum sur SPIP 4.2, 4.4 et 5 ; véritable ordre
+  d’enregistrement du message et point d’intervention du rattachement, après l’enregistrement du
+  texte et avant la notification ; neutralisation dans la prévisualisation native, avant tout
+  calcul des modèles interdits, et à l’enregistrement.
+- **Q05**, avec S02 : reconnaissance commune de `doc`, `img` et `emb` pour l’aperçu, le
+  rattachement et la neutralisation.
+- **S04** : invariants du cycle de vie, idempotence de l’envoi et du rattachement, coordination
+  du rattachement et du nettoyage sous le verrou par auteur, reprise après panne.
+- **Q02** : formats acceptés avec `*` et contenus actifs.
+- **Q03** : verrou par auteur sur SQLite et MySQL/MariaDB, expiration en cas de requête
+  interrompue.
+- **S03** : exposition réelle de `IMG/` avant et après modération (Q01).
 
 ## Documentation à mettre à jour lors de la réalisation
 
 - [Images et documents](../../site/utiliser/images-documents.md) : insertion dans le texte des
-  forums, envoi anticipé et différence avec « Ajouter un document ».
-- [Configuration](../../site/configurer.md) : disponibilité automatique selon le forum, formats
-  natifs et portée des réglages existants.
-- [Spécification des dépôts](../../specs/10-coller-images.md) : contexte de contribution publique,
-  cycle de vie des documents en attente et survol dépendant de la disponibilité.
-- Documentation d’intégration du site : filtrage des vignettes déjà intégrées au texte.
+  forums pour les membres, différence avec « Ajouter un document ».
+- [Configuration](../../site/configurer.md) : disponibilité selon le forum, membres seulement,
+  portée de `coller_images`.
+- [Spécification des dépôts](../../specs/10-coller-images.md) : contexte de contribution, documents
+  en attente du membre, règle d’aperçu.
+- Documentation d’intégration du site : filtrage `{vu=non}` des vignettes.
 - Chaînes d’interface dans les langues maintenues du plugin.
