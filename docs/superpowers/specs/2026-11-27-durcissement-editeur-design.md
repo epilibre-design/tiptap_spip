@@ -1,7 +1,9 @@
 # Durcissement de l’éditeur : glisser interne, modèles collés, raccourci renvoyé
 
-Statut : spécification validée le 27 novembre 2026. Premier de deux lots ; le second est le
-dépôt de documents dans les forums par les membres authentifiés.
+Statut : spécification validée le 27 novembre 2026, révisée le même jour après la revue de
+Codex (lecture de l’attribut `model`, contenus JSON des notes et des multis, propagation vers
+Bigup). Premier de deux lots ; le second est le dépôt de documents dans les forums par les
+membres authentifiés.
 
 ## Décision
 
@@ -24,13 +26,31 @@ depuis l’éditeur. Les aperçus de modèles (`modelView`, actifs avec `ui.prev
 des images. Un déplacement interne risque alors d’être bloqué, et le fichier envoyé une seconde
 fois.
 
-**Comportement.** `onSurvol` et `onDepot` ne font rien si `this.editor.view.dragging` est
-défini : ni `preventDefault`, ni `stopPropagation`, ni état de survol, ni envoi. ProseMirror
-traite alors le glisser comme un déplacement ou une copie.
+Ne rien faire dans ce cas ne suffit pas. Bigup étend sa zone de dépôt à un ancêtre de
+l’éditeur (`#contenu`) et écoute `drop` en remontée. Il traite les fichiers d’un événement
+dès que celui-ci en porte, même si `defaultPrevented` est vrai (`bigup.js`, `onDropExtended`,
+puis `flow.js`, `onDrop`, dans SPIP 4.4.21). Codex l’a reproduit sous jsdom avec ProseMirror
+et le Flow de SPIP 4.4.21. Un glisser interne laissé remonter serait donc envoyé par Bigup.
+
+**Comportement.** Un glisser interne doit être traité par ProseMirror et par lui seul.
+
+1. **En capture** (écouteurs actuels, sur la zone d’édition), si `this.editor.view.dragging`
+   est défini, `onSurvol` et `onDepot` ne font rien de leur traitement actuel : ni
+   `preventDefault`, ni `stopPropagation`, ni état de survol, ni envoi. L’événement atteint
+   ainsi ProseMirror. `DepotFichiers` mémorise que cet événement est un glisser interne,
+   car le gestionnaire `drop` de ProseMirror remet `view.dragging` à `null` avant que
+   l’événement ne remonte.
+2. **En remontée**, avec de nouveaux écouteurs `dragenter`, `dragover` et `drop` sur la même
+   zone, appelés après ProseMirror : pour un événement mémorisé comme glisser interne,
+   arrêter la propagation (`stopPropagation`). Bigup et toute autre zone englobante ne le
+   voient pas. Si ProseMirror n’a pas annulé l’action par défaut, par exemple pour un dépôt
+   sur la barre d’outils hors de la zone éditable, l’annuler (`preventDefault`) : le
+   navigateur n’ouvre pas le fichier exposé. La mémorisation est ensuite effacée.
 
 La règle s’applique aux deux modes. En mode source, l’éditeur visuel n’a pas de glisser en
 cours et rien ne change. Pour un fichier venu de l’extérieur, le comportement actuel est
 conservé, y compris l’arrêt de la propagation vers une zone de dépôt englobante (Bigup).
+`destroy()` retire aussi les écouteurs de remontée.
 
 La correction est sans risque, que le défaut se produise ou non dans un navigateur donné.
 L’essai navigateur S10 reste nécessaire pour savoir s’il se produisait.
@@ -45,22 +65,48 @@ source affichée. Une valeur `null` est acceptée, puis fait échouer la sérial
 L’essai de Codex reproduit ces trois cas
 (`docs/superpowers/experiments/2026-11-27-model-html/`).
 
-**Règle : la source fait foi.** Une fonction partagée par les deux nœuds lit
-`data-tts-model`. Elle extrait la propriété `source` si la valeur JSON est un objet qui en
-porte une sous forme de chaîne. Elle renvoie ensuite `parseModel(source)`, ou rien.
+Les notes (`data-tts-note`) et les multis (`data-tts-multi`) transportent aussi leur
+contenu sous forme de document JSON. Les nœuds de ce contenu, modèles compris, sont recréés
+sans passer par leur propre `parseHTML`. Codex l’a reproduit : une note forgée produit
+`[[<doc999999>]]` malgré une source `<doc1>`, et un modèle `null` imbriqué fait encore
+échouer la sérialisation.
 
-La règle `parseHTML` de chaque nœud utilise cette fonction dans `getAttrs` :
+**Règle : la source fait foi**, pour tout modèle lu depuis du HTML, directement ou dans un
+contenu JSON.
 
-- source valide : le nœud est créé avec le modèle reconstruit ; les champs du JSON sont
-  ignorés ;
-- JSON invalide, valeur `null`, absence de source ou source refusée par `parseModel` : la
-  règle ne reconnaît pas l’élément ; ProseMirror conserve son contenu comme texte.
+Une fonction `reconstruireModele(valeur)` prend une valeur déjà décodée. Elle renvoie
+`parseModel(valeur.source)` si `valeur` est un objet dont `source` est une chaîne, et `null`
+sinon. Elle sert à trois endroits.
+
+1. **Attribut `model`** (`modelAttributes`). Son `parseHTML` décode `data-tts-model` et
+   renvoie le modèle reconstruit, ou `null`. Le contrôle doit être fait ici. Tiptap fusionne
+   les attributs du nœud avec `{ ...getAttrs(), ...parseHTML des attributs }`
+   (`injectExtensionAttributesToParseRule`). Un modèle reconstruit seulement dans `getAttrs`
+   serait donc écrasé par le JSON brut.
+2. **Règles `parseHTML` de `spipModel` et `spipModelBlock`.** Leur `getAttrs` renvoie `false`
+   si la reconstruction échoue. L’élément n’est alors pas reconnu comme modèle, et ProseMirror
+   conserve son contenu comme texte.
+3. **Contenus JSON des notes et des multis.** Le `parseHTML` des attributs `content` de
+   `spipNote` et `parts` des multis (`jsonAttr`) parcourt le contenu décodé à toute
+   profondeur. Chaque nœud `spipModel` ou `spipModelBlock` y reçoit le modèle reconstruit.
+   Si la reconstruction échoue, le nœud est remplacé par un nœud texte portant sa source, si
+   elle est une chaîne non vide, et retiré sinon. Un `spipModelBlock` sans modèle valide est
+   remplacé par un paragraphe portant ce texte, ou retiré.
+
+En bref :
+
+- source valide : le modèle est reconstruit, les champs du JSON sont ignorés ;
+- JSON invalide, valeur `null`, source absente ou refusée par `parseModel` : pas de modèle,
+  seulement le texte disponible ; la sérialisation ne peut plus échouer sur un modèle `null`.
 
 Le copier-coller interne n’est pas affecté. Tous les chemins qui créent un modèle passent
 par `parseModel(source)` : saisie brute (`ui/ModelPopover.js`), catalogue
 (`ui/catalogue.js`), analyse du texte SPIP (`spip/inline.js`, `spip/blocks.js`) et fin
 d’envoi (`editor/marqueurEnvoi.js`). Leur source et leurs champs sont donc toujours
 cohérents.
+
+Le contenu d’une note ou d’un multi créé dans l’éditeur provient de ces mêmes chemins, et
+reste donc inchangé par le parcours.
 
 `serializeModel` n’est pas modifié : sa forme normalisée reste disponible pour les modèles
 cohérents. Cette règle concerne la lecture du HTML. Un modèle reconstruit peut toujours
@@ -87,8 +133,9 @@ Tests Vitest, dans les fichiers existants :
 
 | Fichier | Cas |
 | --- | --- |
-| `tests/editor/deposer.test.js` | Pendant un glisser interne (`view.dragging` défini), `dragover` et `drop` portant `Files` n’appellent ni `preventDefault` ni `stopPropagation`, ne posent pas l’état de survol et ne lancent aucun envoi ; sans glisser interne, le comportement actuel est inchangé |
-| `tests/editor/edition.test.js` ou test dédié | HTML collé : modèle cohérent conservé ; champs contredisant la source → modèle reconstruit depuis la source ; `null`, JSON invalide, source absente ou invalide → texte, sans erreur de sérialisation ; copier-coller interne d’un modèle, en ligne et en bloc, sans changement |
+| `tests/editor/deposer.test.js` | Glisser interne (`view.dragging` défini) portant `Files` : en capture, ni `preventDefault`, ni `stopPropagation`, ni état de survol, ni envoi ; l’événement atteint ProseMirror ; en remontée, un écouteur placé sur un ancêtre de la zone (comme la zone étendue de Bigup) ne reçoit ni `dragover` ni `drop` ; un dépôt interne hors de la zone éditable est annulé ; sans glisser interne, le comportement actuel est inchangé, propagation vers l’ancêtre comprise ; `destroy()` retire tous les écouteurs |
+| `tests/editor/edition.test.js` ou test dédié | HTML collé : modèle cohérent conservé ; champs contredisant la source → modèle reconstruit depuis la source, y compris au travers du `parseHTML` de l’attribut ; `null`, JSON invalide, source absente ou invalide → texte, sans erreur de sérialisation ; copier-coller interne d’un modèle, en ligne et en bloc, sans changement |
+| même fichier | Note et multi collés : modèle imbriqué incohérent reconstruit (pas de `[[<doc999999>]]` pour une source `<doc1>`) ; modèle imbriqué `null` ou invalide retiré ou réduit à sa source, sans erreur de sérialisation ; modèle imbriqué dans une note elle-même dans un multi ; copier-coller interne d’une note et d’un multi contenant un modèle, sans changement |
 | `tests/editor/envois.test.js` | Réponse `{ id_document: 7, raccourci: 'doc7' }` insérée ; raccourci différent de l’identifiant, raccourci d’un autre modèle, identifiant nul, négatif ou absent → échec, marqueur retiré, `document-erreur` émis, aucun `<docN>` inséré |
 
 Les scripts `essai.mjs` et `apercus.mjs` de l’essai de Codex vérifient l’existence des défauts
@@ -103,12 +150,15 @@ cohérent déclenche toujours son aperçu.
 - L’essai navigateur S10 (Chromium, Firefox, WebKit).
 - Tout contrôle serveur : visibilité et appartenance des documents (S02, Q05, Q07), quotas,
   formats.
-- Le contenu chargé en JSON sans passer par le HTML. L’éditeur lit aujourd’hui le texte SPIP ;
-  si un chargement JSON est ajouté plus tard, il devra appliquer la même règle.
+- Les autres attributs des nœuds recréés depuis un contenu JSON imbriqué (par exemple la
+  cible d’un lien dans une note collée). Ils échappent eux aussi à leur `parseHTML`. Ce lot
+  ne traite que les modèles ; ce point est ajouté au suivi pour évaluation.
+- Le contenu chargé directement en JSON, hors HTML et hors contenus imbriqués. L’éditeur lit
+  aujourd’hui le texte SPIP ; un futur chargement JSON devra appliquer la même règle.
 
 ## Documentation
 
-- [Spécification des dépôts](../../specs/10-coller-images.md) : glisser interne laissé à
-  ProseMirror (§8), contrôle du raccourci renvoyé.
+- [Spécification des dépôts](../../specs/10-coller-images.md) : glisser interne réservé à
+  ProseMirror et caché aux zones englobantes (§8), contrôle du raccourci renvoyé.
 - Suivi de sécurité : états de S10 (garde réalisée, essai navigateur restant), S11 et S12
   (O3 réalisé, O4 hors lot), avec une entrée au journal.
