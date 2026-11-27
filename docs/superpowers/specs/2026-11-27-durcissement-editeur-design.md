@@ -147,8 +147,17 @@ reste donc inchangé par le parcours.
 **Constat (Claude, reproduit sous jsdom).** Les nœuds d’un contenu imbriqué gardent aussi
 leurs attributs techniques, ceux qui servent à restituer la source à l’identique :
 `spipSrc`, `spipHash`, `spipSep`, `spipGroup`, `openTag`, `caption`, etc. Au premier niveau,
-ces attributs sont déclarés `rendered: false` et ne sont jamais lus depuis le HTML. Dans une
+ces attributs sont déclarés `rendered: false` : ils ne sont pas écrits dans le HTML. Dans une
 note collée, ils arrivent tels quels.
+
+**Correction (revue de Codex, après réalisation).** `rendered: false` n’empêche pas la lecture :
+sans `parseHTML`, Tiptap lit l’attribut HTML du même nom. Un modèle en bloc portant
+`spipsrc`, `spipgroup` et `spiphash` forgés était enregistré selon la source forgée, et une note
+portant `spiplead` recevait du texte invisible. `hidden()` déclare donc un `parseHTML` qui
+renvoie `null` : les attributs techniques des extensions SPIP ne sont jamais lus depuis le HTML.
+Même traitement pour `heading.level` de Tiptap, que la sérialisation recopiait en nom de balise
+(`<h3 level="abc">` donnait `<habc>`). Les attributs `rendered: false` d’extensions tierces
+restent lus au premier niveau selon leur propre déclaration.
 
 `serializeNote` sérialise le contenu en mode conservateur, et `serializeDoc` restitue
 `spipSrc` dès que `canon(blocs) === spipHash`. Cette empreinte se calcule sans secret.
