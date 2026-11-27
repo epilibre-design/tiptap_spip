@@ -92,7 +92,16 @@ de contribution n’ouvre ni la recherche, ni les modèles arbitraires, ni les d
 ## Documents en attente
 
 Le document est créé par l’API Médias (`ajouter_documents`), en mode `document`, avec ses
-contrôles de type réel, de taille et de dimensions, et lié en **`forum` / `-id_auteur`**. C’est la
+contrôles de type réel, de taille et de dimensions, et lié en **`forum` / `-id_auteur`**. Médias le
+crée au statut `prop` ([essai S04](../experiments/2026-11-28-forum-s04/RESULTATS.md)).
+
+Depuis Médias 4.4.18 (SPIP 4.4.31 et 5), `ajouter_documents` vérifie
+`autoriser('joindredocument', 'forum', …)`, faux pour tout le monde sur un forum. Le service pose
+donc `autoriser_exception('joindredocument', 'forum', -id_auteur)` autour du **seul** appel à
+`ajouter_documents`, après tous ses propres contrôles, et la retire dans un `finally`. Aucune
+autorisation n’est élargie au-delà de cet appel. La même vérification casse la **pièce jointe native**
+du forum sur ces versions : le message est créé, la pièce jointe abandonnée sans message (essai S04,
+régression de SPIP indépendante du plugin, à signaler en amont). C’est la
 convention de la boîte « Documents » pour un objet nouveau, déjà utilisée par
 `tiptap_spip_depot_id_lien()`. Cette liaison est la seule preuve d’appartenance ; un identifiant
 reçu du navigateur n’en est jamais une.
@@ -121,7 +130,6 @@ s’appliquent en plus.
 | Documents en attente | 10 fichiers et 20 Mio (20 × 1024 × 1024 octets) |
 | Documents créés sur 24 heures glissantes, en attente ou rattachés | 50 fichiers et 100 Mio |
 | Créations acceptées sur une minute glissante | 10 |
-| Transferts simultanés | 2 |
 
 Les quotas sont **calculés par requête**, sans table : documents liés en `forum` / `-id_auteur`,
 plus ceux rattachés pendant la fenêtre aux messages du membre (`spip_forum.id_auteur`). Un document
@@ -129,11 +137,19 @@ retiré du texte reste en attente et compte jusqu’à son nettoyage. Publier ne
 24 heures à zéro. Les octets comptés sont ceux du fichier reçu (`taille` du document), jamais un
 nombre fourni par le navigateur.
 
-La vérification et la création se font sous un **verrou par auteur** (`flock` sur un fichier de
-`_DIR_TMP`), pour que deux requêtes parallèles ne dépassent pas les plafonds. Le même verrou borne
-les transferts simultanés. Un dépassement refuse l’envoi sans créer de document ni copier dans
-`IMG/`, et le message dit s’il faut attendre ou retirer des documents. Les fichiers temporaires
-reçus par PHP sont supprimés par la voie normale.
+La vérification et la création se font sous un **verrou par auteur** (`flock` non bloquant répété
+sur un fichier de `_DIR_TMP`, attente bornée), pour que deux requêtes parallèles ne dépassent pas les
+plafonds : sans verrou, 30 dépôts simultanés en créent 28 à 30 pour un plafond de 10 ; avec, exactement
+10, sur SQLite comme sur MySQL ([essai S04](../experiments/2026-11-28-forum-s04/RESULTATS.md)). Un
+envoi qui n’obtient pas le verrou dans le délai est refusé (« réessayer ») sans document. Un
+dépassement refuse l’envoi sans créer de document ni copier dans `IMG/`, et le message dit s’il faut
+attendre ou retirer des documents. Les fichiers temporaires reçus par PHP sont supprimés par la voie
+normale.
+
+Il n’y a **pas de plafond de transferts simultanés** côté serveur (la proposition en prévoyait 2) :
+PHP reçoit le fichier entier avant que le plugin s’exécute, le plafond ne serait donc pas
+vérifiable. Le verrou sérialise le traitement, le client envoie les fichiers un par un, et le volume
+d’une requête reste borné par `upload_max_filesize` et `post_max_size`.
 
 ## Contrôles avant création
 
@@ -146,7 +162,8 @@ Avant toute création de document, le service vérifie, dans cet ordre :
    le formulaire de forum vérifie pour sa pièce jointe ;
 5. le fichier : un seul, envoi PHP complet, extension dans les formats du forum, type réel
    concordant pour les images (`tiptap_spip_controler_document()`, restreint aux formats du forum) ;
-6. les quotas, sous verrou.
+6. les quotas, sous verrou ;
+7. la création par Médias, sous le même verrou et la seule exception `joindredocument` ci-dessus.
 
 Le `verifier()` complet du forum n’est pas appelé pour téléverser un fichier : il exige un texte et
 déclenche une prévisualisation. La validation du texte et la modération du **message** restent
@@ -219,12 +236,33 @@ nettoyage. Une confirmation répétée ne crée ni document ni lien supplémenta
 créé mais que le rattachement échoue, ses documents restent liés au membre : le rattachement peut
 être repris, et le nettoyage ne les supprime pas avant 48 heures.
 
-**Coordination avec le nettoyage : ouverte (S04).** Le rattachement et le nettoyage prennent le
-même verrou par auteur que l’envoi. Le nettoyage revérifie, sous ce verrou, qu’un document n’a
-toujours que sa liaison `forum` / `-id_auteur` avant de le supprimer, pour ne pas supprimer un
-document rattaché entre sa sélection et sa suppression. S04 définit ces invariants, l’idempotence
-du rattachement et de l’envoi, et la reprise après une panne entre création du message et
-rattachement.
+**Cycle de vie (S04).** Un document créé par le service est dans l’un de ces états :
+
+| État | Liaisons | Entrée | Sortie |
+| --- | --- | --- | --- |
+| En attente | exactement `forum` / `-id_auteur` | création par le service | rattachement, reprise ou nettoyage |
+| Rattaché | `forum` / `id_forum` (`vu=oui`), plus de `-id_auteur` | rattachement ou reprise | règles natives du message |
+| Supprimé | aucune | nettoyage | — |
+
+Invariants, vérifiés par l’[essai S04](../experiments/2026-11-28-forum-s04/RESULTATS.md) sur SQLite et
+MySQL :
+
+1. toute transition d’un document en attente du membre X (création, rattachement, reprise,
+   nettoyage) a lieu **sous le verrou de X** ;
+2. le rattachement et la reprise ne déplacent que des documents qui n’ont que la liaison
+   `-id_auteur` au moment où ils la prennent ;
+3. le nettoyage **revérifie sous le verrou** que le document n’a toujours que cette liaison ; sans
+   cela, un document rattaché entre sa sélection et sa suppression est supprimé (reproduit) ;
+4. un même identifiant d’envoi donne toujours le même document : la correspondance est écrite sous
+   le verrou dans un fichier par auteur de `_DIR_TMP` (5 rejeux simultanés : un seul document) ;
+5. un processus tué libère le verrou (constaté) ; aucune attente n’est indéfinie.
+
+**Reprise.** Si le rattachement n’a pas eu lieu (verrou non obtenu dans le délai, panne entre la
+création du message et le rattachement), les documents restent en attente et le message les affiche
+littéraux. La tâche périodique les reprend : pour chaque document en attente de X, s’il existe un
+message de X créé après le document et dont le texte le désigne (reconnaissance commune), elle le
+rattache au plus ancien de ces messages, sous le verrou, avec les mêmes règles que le rattachement.
+Une confirmation répétée ne crée ni document ni lien supplémentaire.
 
 ## Reconnaissance commune des modèles de document (Q05)
 
@@ -319,10 +357,17 @@ dépôt ou Tiptap public est ensuite désactivé, tant que le plugin reste actif
 
 ## Nettoyage
 
-Une tâche périodique supprime, par l’API Médias, les documents liés **seulement** en `forum` /
-`-id_auteur` et dont la date `maj` a plus de **48 heures**, en revérifiant leurs liaisons sous le
-verrou par auteur (S04). Elle ne supprime jamais un document lié
-ailleurs, une pièce jointe native ou un document migré.
+Une tâche périodique, horaire, traite par auteur et sous son verrou les documents liés **seulement**
+en `forum` / `-id_auteur` :
+
+1. elle **reprend** ceux qu’un message de l’auteur désigne (voir « Reprise ») ;
+2. elle **supprime**, par l’API Médias, ceux dont la date `maj` a plus de **48 heures**, après avoir
+   revérifié leurs liaisons sous le verrou (S04) ;
+3. elle retire de la table d’envois de l’auteur les entrées dont le document n’existe plus.
+
+Elle ne supprime jamais un document lié ailleurs, une pièce jointe native ou un document migré, ni
+un fichier de verrou : un processus qui attend sur l’ancien fichier ne verrait plus le verrou des
+autres.
 
 Si des documents ont été nettoyés alors que leur raccourci est encore dans un texte en cours, le
 texte est conservé ; à la publication, ces raccourcis ne sont pas rattachés et sont neutralisés
@@ -389,13 +434,14 @@ de validation ou de modération du forum. L’intégration ne dépend pas d’Es
 | PHP | Capacité : anonyme refusé ; membre accepté sur un forum ouvert ; forum fermé, sur abonnement non satisfait, sans format ou sans Médias refusé ; aucun droit d’édition exigé |
 | PHP | Contexte signé, session et clé native vérifiés à l’envoi et à l’aperçu ; jeton falsifié, expiré ou d’un autre membre refusé ; déconnexion après ouverture du formulaire refusée |
 | PHP | Type réel, extension, taille et dimensions ; un PNG ne contourne pas un forum limité à JPG ; un vrai TIFF nommé `.bmp` refusé, comme toute image dont le type réel diffère de l’extension ; SVG, HTML, XML et JS refusés même autorisés par le forum ; `*` limité aux types envoyables ; image de plus de 40 mégapixels refusée avant Médias, déposée comme image ou comme document |
-| PHP | Quotas par membre : 10 fichiers / 20 Mio en attente, 50 / 100 Mio sur 24 h, 10 par minute, 2 simultanés ; requêtes parallèles à la dernière place refusées avant copie dans `IMG/` ; rejeu idempotent sans double document |
+| PHP | Quotas par membre : 10 fichiers / 20 Mio en attente, 50 / 100 Mio sur 24 h, 10 par minute ; 30 requêtes parallèles : exactement 10 créations, les autres refusées avant copie dans `IMG/` ; verrou non obtenu dans le délai : refus « réessayer » ; rejeu simultané d’un même envoi : un seul document |
+| PHP | Création sous `autoriser_exception('joindredocument', 'forum', -id_auteur)` limitée à l’appel : exception retirée après succès comme après erreur ; aucune autre création ou liaison autorisée pendant ou après |
 | PHP | Aperçu : document en attente du membre accordé ; document d’un autre membre, document existant, identifiant inexistant et autre modèle refusés avec la même réponse, sans calcul ; avec et sans `creer_htaccess` |
 | PHP | Rattachement : seuls les `<docN>`, `<imgN>` et `<embN>` du texte enregistré qui désignent un document en attente pour l’auteur, liés en `vu=oui` au nouvel `id_forum`, y compris cités en code ; paramètre `id` ou `id_…` non rattaché ; document d’un autre membre non rattaché ; confirmation répétée sans effet |
 | PHP | Filtre au rendu : dans la prévisualisation native, raccourci d’un document qui n’est pas en attente du membre affiché tel quel, sans calcul du modèle ; dans un message, raccourci d’un document non lié à ce message, anonyme compris, affiché tel quel ; mêmes règles pour le titre, les notes et le nom du site ; documents liés rendus ; texte enregistré inchangé |
 | PHP | Garde à l’inclusion : blocs vides qui recollent un raccourci (`<do<html></html>cN>`), U+200B, document permis dont le titre contient `<docN>` : aucun document non permis calculé ni affiché, avec et sans le filtre sur le texte |
 | PHP | Reconnaissance commune : les 34 cas de l’essai Q05 rejoués en tests (`<doc 123>`, tabulation, retour à la ligne, majuscules, paramètres, `id=` et `id_document=`, liens, notes, `<multi>`, blocs de code, accents graves, plus de 8 000 caractères) ; mêmes résultats pour l’aperçu, le rattachement et le filtre |
-| PHP | Nettoyage concurrent d’un rattachement : document rattaché jamais supprimé ; rattachement et envoi répétés sans effet |
+| PHP | Nettoyage concurrent d’un rattachement : document rattaché jamais supprimé ; rattachement et envoi répétés sans effet ; reprise : message créé sans rattachement (verrou occupé, panne simulée), documents rattachés par la tâche au plus ancien message de l’auteur qui les désigne |
 | PHP | Nettoyage à 48 heures des seuls documents liés en `forum` / `-id_auteur` ; documents rattachés, liés ailleurs et pièces jointes natives préservés |
 | Vitest | Contexte de contribution : dépôt visuel et source, marqueurs, ordre, refus isolé, soumission retenue ; éditeur sans dépôt pour un anonyme, sans survol positif |
 | Playwright | Membre : dépôt JPG dans un nouveau sujet, `<docN>` et aperçu, prévisualisation puis confirmation ; liaison au seul nouvel `id_forum` |
@@ -406,7 +452,7 @@ de validation ou de modération du forum. L’intégration ne dépend pas d’Es
 | Playwright | Nouvelle image après prévisualisation ; confirmation de l’ancien aperçu : documents absents de son texte non rattachés, nettoyables |
 | Playwright | Deux onglets du même membre : un document de l’un est utilisable dans l’autre ; un autre membre ne peut ni l’afficher ni le rattacher |
 | Playwright | `<docN>` rendu dans l’éditeur, la prévisualisation et le message, sans `phpbb-to-spip` ; `<docN>` d’un document public étranger neutralisé dans la prévisualisation native comme dans le message |
-| Régression | Champ natif et vignettes existantes, messages migrés, envois éditoriaux, collage et coexistence avec Crayons |
+| Régression | Champ natif et vignettes existantes, messages migrés, envois éditoriaux, collage et coexistence avec Crayons ; sur 4.4.31 et 5, la pièce jointe native est déjà abandonnée par SPIP (essai S04) : constater le comportement natif avant et après activation, sans l’imputer au plugin |
 
 Exécuter les parcours sous Chromium, Firefox et WebKit, sur SPIP 4.4.23, 4.4.31 et 5. La recette du site
 Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépendantes.
@@ -420,12 +466,15 @@ Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépenda
   en 4.4.23, bloc vide, `<cadre>` en titre) ; reconnaissance sur le texte brut, quatre champs
   filtrés, garde à l’inclusion. Reste à confirmer par Gilles : un raccourci en code est rattaché ou
   neutralisé comme les autres.
-- **S04** : invariants du cycle de vie, idempotence de l’envoi et du rattachement, coordination
-  du rattachement et du nettoyage sous le verrou par auteur, reprise après panne.
+- **S04** : fait le 28/11 ([résultats](../experiments/2026-11-28-forum-s04/RESULTATS.md)) : états,
+  invariants, idempotence par table d’envois, revérification sous verrou, reprise par la tâche
+  périodique. Constats : exception `joindredocument` nécessaire sur 4.4.31 et 5 ; pièce jointe native
+  cassée sur ces versions.
 - **Q02** : tranchée (formats actifs refusés, `*` borné, 40 mégapixels) ; liste exacte des
   extensions refusées à fixer dans le plan.
-- **Q03** : verrou par auteur sur SQLite et MySQL/MariaDB, expiration en cas de requête
-  interrompue.
+- **Q03** : fait le 28/11 (même essai) : `flock` non bloquant à attente bornée, identique sur SQLite
+  et MySQL, libéré à la mort du processus ; un seul serveur web supposé ; plafond de transferts
+  simultanés retiré (non vérifiable côté serveur).
 - **S03** : exposition réelle de `IMG/` avant et après modération (Q01).
 
 ## Documentation à mettre à jour lors de la réalisation
