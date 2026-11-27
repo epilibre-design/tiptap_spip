@@ -10,6 +10,15 @@ const nouvelId = () => `tts-envoi-${Date.now().toString(36)}-${++compteur}`;
 const marqueurSource = (id) => `<!-- envoi ${id} -->`;
 
 /**
+ * Raccourci à insérer pour une réponse de deposer_document (spec durcissement, O3) : celui du document
+ * créé, docN avec N = id_document ; null pour toute autre réponse.
+ */
+export function raccourciDocument(resultat) {
+	const id = resultat?.id_document;
+	return Number.isInteger(id) && id > 0 && resultat.raccourci === `doc${id}` ? `<doc${id}>` : null;
+}
+
+/**
  * Envois de fichiers collés ou déposés dans une instance (spec 10 §1, §3, §8) : un marqueur par
  * fichier, un appel deposer_document par fichier dans la file des services, puis <docN> à la place du
  * marqueur. Un envoi appartient au mode où le fichier a été collé ou déposé : la bascule de mode est
@@ -101,18 +110,27 @@ export class Envois {
 				progression: (ratio) => envoi.mode === 'visual' && progressionMarqueur(this.editor.view, envoi.id, ratio),
 			});
 			if (signal.aborted) return;
+			const raccourci = raccourciDocument(resultat);
+			if (!raccourci) {
+				this.echouer(envoi, label('envoi_echec'));
+				return;
+			}
 			// marqueur supprimé par le rédacteur : rien d'inséré, pas d'événement
-			if (!this.inserer(envoi, `<${resultat.raccourci}>`)) return;
+			if (!this.inserer(envoi, raccourci)) return;
 			this.emettre('document-insere', { fichier: envoi.fichier, id_document: resultat.id_document, raccourci: resultat.raccourci });
 		} catch (erreur) {
 			if (signal.aborted || erreur?.name === 'AbortError') return;
-			this.retirer(envoi);
-			const message = erreur instanceof ServiceUnavailable || !erreur?.message ? label('envoi_echec') : erreur.message;
-			this.signaler(message);
-			this.emettre('document-erreur', { fichier: envoi.fichier, message });
+			this.echouer(envoi, erreur instanceof ServiceUnavailable || !erreur?.message ? label('envoi_echec') : erreur.message);
 		} finally {
 			if (this.envois.delete(envoi.id)) this.surChangement();
 		}
+	}
+
+	/** Échec d'un envoi : marqueur retiré, message dans la barre d'état, événement document-erreur. */
+	echouer(envoi, message) {
+		this.retirer(envoi);
+		this.signaler(message);
+		this.emettre('document-erreur', { fichier: envoi.fichier, message });
 	}
 
 	/**

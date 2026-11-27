@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { raccourciDocument } from '../../src/editor/envois.js';
 import { instances, tiptap_spip_init } from '../../src/main.js';
 import { ServiceError, ServiceUnavailable } from '../../src/services/cvt.js';
 
@@ -253,5 +254,31 @@ describe('Envois (spec 10 §1, §3)', () => {
 		await tick();
 		expect(parties).toEqual(['Texte']);
 		expect(s.call.mock.calls[0][2].signal.aborted).toBe(true);
+	});
+});
+
+describe('raccourci renvoyé (spec durcissement, O3)', () => {
+	it('raccourciDocument : docN de l’identifiant renvoyé, sinon null', () => {
+		expect(raccourciDocument({ id_document: 7, raccourci: 'doc7' })).toBe('<doc7>');
+		for (const r of [{ id_document: 7, raccourci: 'doc8' }, { id_document: 7, raccourci: 'img7' }, { id_document: 0, raccourci: 'doc0' }, { id_document: -1, raccourci: 'doc-1' }, { id_document: '7', raccourci: 'doc7' }, { raccourci: 'doc7' }, null, undefined]) {
+			expect(raccourciDocument(r)).toBeNull();
+		}
+	});
+
+	it('réponse incohérente : échec, marqueur retiré, document-erreur, aucun <docN>', async () => {
+		const instance = monterInstance('Texte', services({ id_document: 7, raccourci: 'doc8' }));
+		instance.editor.commands.setTextSelection(6);
+		const erreurs = [];
+		const inserees = [];
+		instance.textarea.addEventListener('tiptap-spip:document-erreur', (e) => erreurs.push(e.detail.message));
+		instance.textarea.addEventListener('tiptap-spip:document-insere', (e) => inserees.push(e.detail.raccourci));
+		coller(instance.editor.view.dom, presse({ files: [fichier('', 'image/png')] }));
+		await vi.waitFor(() => expect(instance.envois.enCours()).toBe(0));
+		instance.bridge.flush();
+		expect(instance.textarea.value).toBe('Texte');
+		expect(instance.editor.view.dom.querySelector('[data-tts-envoi]')).toBeNull();
+		expect(inserees).toEqual([]);
+		expect(erreurs).toEqual(['Le fichier n’a pas pu être envoyé (session expirée ou connexion perdue).']);
+		expect(instance.etat.message.textContent).toBe(erreurs[0]);
 	});
 });
