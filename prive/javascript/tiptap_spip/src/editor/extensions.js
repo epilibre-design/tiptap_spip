@@ -28,7 +28,7 @@ import { SpipAnomalies } from './anomalies.js';
 import { coloration, colorationActive } from './coloration.js';
 import { SpipEdition } from './edition.js';
 import { SpipPasteImage } from './marqueurEnvoi.js';
-import { lireModeleHtml } from './collageSur.js';
+import { lireModeleHtml, SpipCollageSur } from './collageSur.js';
 import { apercu, partieAffichee } from './texte.js';
 import { label as libelle } from '../ui/labels.js';
 import { config } from '../config.js';
@@ -810,6 +810,8 @@ function extensionsDuCoeur({ headingLevels, ui, markdown }) {
 		SpipUi.configure({ ui }),
 		creerFournisseurEmoji({ ui }),
 		SpipPasteImage.configure({ ui }),
+		// collage sûr des notes et des multis (spec durcissement, O2)
+		SpipCollageSur,
 	];
 }
 

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { DOMSerializer } from '@tiptap/pm/model';
+import { Extension } from '@tiptap/core';
+import { DOMSerializer, Fragment, Slice } from '@tiptap/pm/model';
 import { createEditor } from '../../src/editor/createEditor.js';
-import { serialize } from '../../src/spip/index.js';
-import { assainirContenu, assainirParties, lireModeleHtml, reconstruireModele, techniquesDe } from '../../src/editor/collageSur.js';
+import { canon, serialize } from '../../src/spip/index.js';
+import { assainirContenu, assainirParties, cleCollageSur, lireModeleHtml, reconstruireModele, techniquesDe } from '../../src/editor/collageSur.js';
 
 const doc999999 = { name: 'doc', id: '999999', params: [], source: '<doc1>' };
 const element = (valeur) => {
@@ -171,5 +172,82 @@ describe('modèle collé depuis du HTML (O2, premier niveau)', () => {
 		coller(htmlDe('[data-tts-model]'));
 		expect(source().match(/<doc3\|left>/g)).toHaveLength(2);
 		expect(source().match(/<doc4>/g)).toHaveLength(2);
+	});
+});
+
+/** Note dont le paragraphe affiche « anodin » mais dont la carte de segments dit autre chose. */
+const noteForgee = () => {
+	const blocs = [{ type: 'paragraph', content: [{ type: 'text', text: 'anodin' }] }];
+	return [{ ...blocs[0], attrs: { spipSep: '', spipSrc: 'injecté <doc999999>', spipGroup: 1, spipHash: canon(blocs) } }];
+};
+
+describe('contenus imbriqués collés (O2, notes et multis)', () => {
+	it('note forgée avec spipSrc et son empreinte : texte enregistré conforme au contenu affiché', () => {
+		monter('Avant');
+		coller(balise('sup', 'data-tts-note', noteForgee(), '1'));
+		expect(source()).toContain('[[anodin]]');
+		expect(source()).not.toContain('injecté');
+	});
+
+	it('bloc de code imbriqué portant openTag : retiré', () => {
+		monter('Avant');
+		coller(balise('sup', 'data-tts-note', [{ type: 'codeBlock', attrs: { openTag: '<doc999999><code>' }, content: [{ type: 'text', text: 'x' }] }], '1'));
+		expect(source()).not.toContain('999999');
+	});
+
+	it('modèle incohérent dans une note : source <doc1>, jamais [[<doc999999>]]', () => {
+		monter('Avant');
+		coller(balise('sup', 'data-tts-note', [{ type: 'paragraph', content: [{ type: 'spipModel', attrs: { model: doc999999 } }] }], '1'));
+		expect(source()).toContain('[[<doc1>]]');
+		expect(source()).not.toContain('999999');
+	});
+
+	it('modèle null dans une note ou un multi : retiré, sans erreur de sérialisation', () => {
+		monter('Avant');
+		coller(balise('sup', 'data-tts-note', [{ type: 'paragraph', content: [{ type: 'text', text: 'n' }, { type: 'spipModel', attrs: { model: null } }] }], '1'));
+		coller(balise('span', 'data-tts-multi', [{ lang: 'fr', content: [{ type: 'text', text: 'm' }, { type: 'spipModel', attrs: { model: null } }] }]));
+		expect(() => source()).not.toThrow();
+		expect(source()).not.toContain('<doc');
+	});
+
+	it('modèle incohérent dans une note elle-même dans un multi', () => {
+		monter('Avant');
+		const note = { type: 'spipNote', attrs: { content: [{ type: 'paragraph', content: [{ type: 'spipModel', attrs: { model: doc999999 } }] }] } };
+		coller(balise('span', 'data-tts-multi', [{ lang: 'fr', content: [{ type: 'text', text: 'm' }, note] }]));
+		expect(source()).toContain('<doc1>');
+		expect(source()).not.toContain('999999');
+	});
+
+	it('attribut rendered: false d’une extension tierce : retiré lui aussi', () => {
+		const Tierce = Extension.create({
+			name: 'tierceCachee',
+			addGlobalAttributes: () => [{ types: ['paragraph'], attributes: { secret: { default: null, rendered: false } } }],
+		});
+		monter('Avant', { tierces: [Tierce] });
+		coller(balise('sup', 'data-tts-note', [{ type: 'paragraph', attrs: { secret: 'x' }, content: [{ type: 'text', text: 'n' }] }], '1'));
+		const note = editor.getJSON().content[0].content.find((n) => n.type === 'spipNote');
+		expect(note.attrs.content[0].attrs?.secret).toBeUndefined();
+	});
+
+	it('copier-coller interne d’une note et d’un multi contenant un modèle : même texte enregistré', () => {
+		monter('a[[note <doc1> fin]] b<multi>[fr]x <doc2>[en]y</multi>');
+		coller(htmlDe('[data-tts-note], [data-tts-multi]'));
+		expect(source().match(/\[\[note <doc1> fin\]\]/g)).toHaveLength(2);
+		expect(source().match(/<doc2>/g)).toHaveLength(2);
+	});
+
+	it('glisser interne à la même vue (view.dragging défini) : tranche laissée intacte', () => {
+		monter('Avant');
+		const plugin = cleCollageSur.get(editor.state);
+		const note = editor.schema.nodes.spipNote.create({ content: noteForgee() });
+		const tranche = new Slice(Fragment.from(note), 0, 0);
+		editor.view.dragging = { slice: tranche, move: true };
+		try {
+			expect(plugin.props.transformPasted(tranche, editor.view)).toBe(tranche);
+		} finally {
+			editor.view.dragging = null;
+		}
+		const assainie = plugin.props.transformPasted(tranche, editor.view);
+		expect(assainie.content.firstChild.attrs.content[0].attrs.spipSrc).toBeUndefined();
 	});
 });

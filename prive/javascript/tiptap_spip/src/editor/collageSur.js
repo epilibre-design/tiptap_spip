@@ -1,3 +1,6 @@
+import { Extension } from '@tiptap/core';
+import { Fragment, Slice } from '@tiptap/pm/model';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { parseModel } from '../spip/models.js';
 
 /**
@@ -79,3 +82,41 @@ export function assainirParties(parties, techniques) {
 		.filter((partie) => partie && typeof partie === 'object')
 		.map((partie) => ({ ...partie, content: assainirContenu(partie.content, techniques) }));
 }
+
+export const cleCollageSur = new PluginKey('spipCollageSur');
+
+/** Nœuds de la tranche : contenus JSON des notes et des multis assainis, le reste inchangé. */
+function assainirFragment(fragment, techniques) {
+	const enfants = [];
+	fragment.forEach((noeud) => {
+		let { attrs } = noeud;
+		if (noeud.type.name === 'spipNote') attrs = { ...attrs, content: assainirContenu(attrs.content, techniques) };
+		else if (noeud.type.name === 'spipMultiInline') attrs = { ...attrs, parts: assainirParties(attrs.parts, techniques) };
+		if (attrs === noeud.attrs && !noeud.content.size) enfants.push(noeud);
+		else enfants.push(noeud.type.create(attrs, assainirFragment(noeud.content, techniques), noeud.marks));
+	});
+	return Fragment.from(enfants);
+}
+
+/**
+ * Collage, dépôt de HTML et glisser depuis un sous-éditeur (transformPasted) : les contenus JSON des
+ * notes et des multis échappent au parseHTML de leurs nœuds. Un glisser interne à la même vue
+ * (view.dragging) vient du document lui-même : laissé intact.
+ */
+export const SpipCollageSur = Extension.create({
+	name: 'spipCollageSur',
+	addProseMirrorPlugins() {
+		const { editor } = this;
+		let techniques = null;
+		return [new Plugin({
+			key: cleCollageSur,
+			props: {
+				transformPasted: (slice, view) => {
+					if (view.dragging) return slice;
+					techniques ??= techniquesDe(editor.extensionManager.attributes);
+					return new Slice(assainirFragment(slice.content, techniques), slice.openStart, slice.openEnd);
+				},
+			},
+		})];
+	},
+});
