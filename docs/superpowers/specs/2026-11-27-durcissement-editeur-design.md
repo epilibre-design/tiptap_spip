@@ -111,12 +111,21 @@ sinon. Elle sert à trois endroits.
 2. **Règles `parseHTML` de `spipModel` et `spipModelBlock`.** Leur `getAttrs` renvoie `false`
    si la reconstruction échoue. L’élément n’est alors pas reconnu comme modèle, et ProseMirror
    conserve son contenu comme texte.
-3. **Contenus JSON des notes et des multis.** Le `parseHTML` des attributs `content` de
-   `spipNote` et `parts` des multis (`jsonAttr`) parcourt le contenu décodé à toute
-   profondeur. Chaque nœud `spipModel` ou `spipModelBlock` y reçoit le modèle reconstruit.
-   Si la reconstruction échoue, le nœud est remplacé par un nœud texte portant sa source, si
-   elle est une chaîne non vide, et retiré sinon. Un `spipModelBlock` sans modèle valide est
-   remplacé par un paragraphe portant ce texte, ou retiré.
+3. **Contenus JSON des notes et des multis.** Une extension `SpipCollageSur` ajoute un
+   plugin ProseMirror dont `transformPasted` parcourt la tranche collée ou déposée. Pour
+   chaque `spipNote` (attribut `content`) et chaque `spipMultiInline` (attribut `parts`, une
+   liste de `{ lang, content }`), il parcourt le contenu JSON à toute profondeur. Chaque nœud
+   `spipModel` ou `spipModelBlock` y reçoit le modèle reconstruit. Si la reconstruction
+   échoue, un `spipModel` est remplacé par un nœud texte portant sa source, si elle est une
+   chaîne non vide, et retiré sinon. Un `spipModelBlock` est remplacé par un paragraphe
+   portant ce texte, ou retiré.
+
+   ProseMirror applique `transformPasted` au collage, au dépôt de HTML externe
+   (`parseFromClipboard`) et au glisser interne (`prosemirror-view`, gestionnaire `drop`).
+   Pendant un glisser interne à la même vue, `view.dragging` est encore défini : la tranche
+   vient du document lui-même et le plugin la laisse intacte. `SpipCollageSur` est chargée
+   par l’éditeur principal (`coreExtensions`) et par les sous-éditeurs de note
+   (`noteExtensions`) et de multi (`partieExtensions`).
 
 En bref :
 
@@ -154,13 +163,14 @@ le HTML de premier niveau. Le parcours décrit plus haut retire donc, à toute p
 attributs que le schéma déclare `rendered: false` pour le type de chaque nœud.
 
 La liste est déduite des extensions de l’éditeur, extensions tierces comprises, et non écrite
-en dur. Tiptap transmet ces extensions dans le contexte de `addAttributes`
-(`getAttributesFromExtensions`). Elle est calculée une fois, au premier contenu lu, avec
-`getAttributesFromExtensions(extensions)`. Les attributs retirés reprennent leur valeur par
-défaut.
+en dur. `SpipCollageSur` la lit dans `this.editor.extensionManager.attributes` : chaque entrée
+donne le type, le nom et `attribute.rendered`. Elle est calculée une fois par éditeur, au
+premier collage. Les attributs retirés reprennent leur valeur par défaut. (Le contexte de
+`addAttributes` ne contient que `name`, `options` et `storage` : il ne permet pas ce calcul.)
 
-Conséquence assumée : après un copier-coller interne, une note ou un multi est réécrit sous
-sa forme normalisée au lieu de sa source exacte. C’est déjà le cas d’un bloc de premier
+Conséquence assumée : après un copier-coller interne, ou un glisser depuis un sous-éditeur,
+une note ou un multi est réécrit sous sa forme normalisée au lieu de sa source exacte. Un
+déplacement à l’intérieur d’une même vue n’est pas concerné. C’est déjà le cas d’un bloc de premier
 niveau copié-collé, dont la carte de segments n’est pas transportée par le HTML.
 
 `serializeModel` n’est pas modifié : sa forme normalisée reste disponible pour les modèles
@@ -192,7 +202,7 @@ Tests Vitest, dans les fichiers existants :
 | même fichier | Glisser d’une instance de l’éditeur vers une autre : pas d’envoi ni de propagation ; état effacé après `drop`, après `dragend` et après un dépôt hors de toute zone, si bien qu’un vrai fichier déposé ensuite est envoyé ; sans glisser interne, comportement actuel inchangé, propagation vers l’ancêtre comprise ; `destroy()` retire tous les écouteurs, et ceux du document avec la dernière instance |
 | `tests/editor/edition.test.js` ou test dédié | HTML collé : modèle cohérent conservé ; champs contredisant la source → modèle reconstruit depuis la source, y compris au travers du `parseHTML` de l’attribut ; `null`, JSON invalide, source absente ou invalide → texte, sans erreur de sérialisation ; copier-coller interne d’un modèle, en ligne et en bloc, sans changement |
 | même fichier | Note et multi collés : modèle imbriqué incohérent reconstruit (pas de `[[<doc999999>]]` pour une source `<doc1>`) ; modèle imbriqué `null` ou invalide retiré ou réduit à sa source, sans erreur de sérialisation ; modèle imbriqué dans une note elle-même dans un multi ; copier-coller interne d’une note et d’un multi contenant un modèle : même contenu affiché et même texte enregistré, à la normalisation près |
-| même fichier | Note forgée avec `spipSrc` et l’empreinte correspondante : texte enregistré conforme au contenu affiché (`[[anodin]]`), sans `<doc999999>` ; idem pour un bloc imbriqué portant `openTag` ; attribut `rendered: false` déclaré par une extension tierce retiré lui aussi |
+| même fichier | Note forgée avec `spipSrc` et l’empreinte correspondante : texte enregistré conforme au contenu affiché (`[[anodin]]`), sans `<doc999999>` ; idem pour un bloc imbriqué portant `openTag` ; attribut `rendered: false` déclaré par une extension tierce retiré lui aussi ; tranche d’un glisser interne à la même vue (`view.dragging` défini) laissée intacte |
 | `tests/editor/envois.test.js` | Réponse `{ id_document: 7, raccourci: 'doc7' }` insérée ; raccourci différent de l’identifiant, raccourci d’un autre modèle, identifiant nul, négatif ou absent → échec, marqueur retiré, `document-erreur` émis, aucun `<docN>` inséré |
 
 Les scripts `essai.mjs` et `apercus.mjs` de l’essai de Codex vérifient l’existence des défauts
@@ -211,6 +221,9 @@ cohérent déclenche toujours son aperçu.
   cible d’un lien dans une note collée). Ils échappent eux aussi à leur `parseHTML`, mais ne
   donnent pas plus que le HTML de premier niveau, où ils sont lus tels quels. Ce lot traite
   les modèles et les attributs techniques ; le reste relève de S13.
+- Le HTML inséré par programme (`setContent`, `insertContent` avec du HTML) : il passe par
+  les règles `parseHTML` des points 1 et 2, mais pas par `transformPasted`. L’éditeur ne
+  l’utilise pas pour charger du contenu ; un futur usage devra appliquer le même parcours.
 - Le contenu chargé directement en JSON, hors HTML et hors contenus imbriqués. L’éditeur lit
   aujourd’hui le texte SPIP ; un futur chargement JSON devra appliquer la même règle.
 
