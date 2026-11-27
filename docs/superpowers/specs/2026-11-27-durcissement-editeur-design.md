@@ -1,8 +1,8 @@
 # Durcissement de l’éditeur : glisser interne, modèles collés, raccourci renvoyé
 
-Statut : spécification validée le 27 novembre 2026, révisée le même jour après la revue de
+Statut : spécification validée le 27 novembre 2026, révisée le même jour après deux revues de
 Codex (lecture de l’attribut `model`, contenus JSON des notes et des multis, propagation vers
-Bigup). Premier de deux lots ; le second est le dépôt de documents dans les forums par les
+Bigup, glissers des sous-éditeurs). Premier de deux lots ; le second est le dépôt de documents dans les forums par les
 membres authentifiés.
 
 ## Décision
@@ -32,25 +32,49 @@ dès que celui-ci en porte, même si `defaultPrevented` est vrai (`bigup.js`, `o
 puis `flow.js`, `onDrop`, dans SPIP 4.4.21). Codex l’a reproduit sous jsdom avec ProseMirror
 et le Flow de SPIP 4.4.21. Un glisser interne laissé remonter serait donc envoyé par Bigup.
 
-**Comportement.** Un glisser interne doit être traité par ProseMirror et par lui seul.
+**Reconnaître un glisser interne à son origine.** `view.dragging` ne suffit pas, pour deux
+raisons.
 
-1. **En capture** (écouteurs actuels, sur la zone d’édition), si `this.editor.view.dragging`
-   est défini, `onSurvol` et `onDepot` ne font rien de leur traitement actuel : ni
-   `preventDefault`, ni `stopPropagation`, ni état de survol, ni envoi. L’événement atteint
-   ainsi ProseMirror. `DepotFichiers` mémorise que cet événement est un glisser interne,
-   car le gestionnaire `drop` de ProseMirror remet `view.dragging` à `null` avant que
-   l’événement ne remonte.
+- Les popovers de note et de multi contiennent leurs propres éditeurs Tiptap
+  (`ui/NotePopover.js`, `ui/MultiPopover.js`), placés dans la même zone d’édition
+  (`ui/popover.js`, `open`). Un glisser parti d’un sous-éditeur renseigne le `view.dragging`
+  de celui-ci, pas celui de l’éditeur principal. Codex l’a reproduit sous jsdom avec la seule
+  garde `this.editor.view.dragging` : le fichier est envoyé et le sous-éditeur ne reçoit pas
+  l’événement.
+- Le gestionnaire `drop` de ProseMirror remet `view.dragging` à `null` avant que l’événement
+  ne remonte.
+
+Un glisser est donc **interne** s’il a commencé dans une zone d’édition Tiptap SPIP de la
+page : éditeur principal, sous-éditeur, aperçu, ou autre instance de l’éditeur. Chaque
+`DepotFichiers` écoute `dragstart` en capture sur sa zone. Il marque alors le glisser en
+cours dans un état partagé par toutes les instances du module. Cet état est effacé :
+
+- en fin de traitement de chaque `drop` (voir plus bas) ;
+- sur `dragend`, écouté en capture sur la zone ;
+- sur `drop` et `dragend`, écoutés en capture sur le document, pour un glisser terminé hors
+  de toute zone d’édition.
+
+Un `dragstart` ne vient jamais d’un fichier du système. Cet état ne peut donc pas masquer un
+vrai dépôt de fichiers.
+
+**Comportement.** Un glisser interne doit être traité par la vue ProseMirror qui le reçoit,
+principale ou sous-éditeur, et par elle seule.
+
+1. **En capture** (écouteurs actuels, sur la zone d’édition), pour un glisser interne,
+   `onSurvol` et `onDepot` ne font rien de leur traitement actuel : ni `preventDefault`, ni
+   `stopPropagation`, ni état de survol, ni envoi. L’événement atteint ainsi la vue ciblée.
 2. **En remontée**, avec de nouveaux écouteurs `dragenter`, `dragover` et `drop` sur la même
-   zone, appelés après ProseMirror : pour un événement mémorisé comme glisser interne,
-   arrêter la propagation (`stopPropagation`). Bigup et toute autre zone englobante ne le
-   voient pas. Si ProseMirror n’a pas annulé l’action par défaut, par exemple pour un dépôt
-   sur la barre d’outils hors de la zone éditable, l’annuler (`preventDefault`) : le
-   navigateur n’ouvre pas le fichier exposé. La mémorisation est ensuite effacée.
+   zone, appelés après la vue ciblée : pour un glisser interne, arrêter la propagation
+   (`stopPropagation`). Bigup et toute autre zone englobante ne le voient pas. Si aucune vue
+   n’a annulé l’action par défaut, par exemple pour un dépôt sur la barre d’outils hors de
+   la zone éditable, l’annuler (`preventDefault`) : le navigateur n’ouvre pas le fichier
+   exposé. Après un `drop`, l’état du glisser est effacé.
 
 La règle s’applique aux deux modes. En mode source, l’éditeur visuel n’a pas de glisser en
 cours et rien ne change. Pour un fichier venu de l’extérieur, le comportement actuel est
 conservé, y compris l’arrêt de la propagation vers une zone de dépôt englobante (Bigup).
-`destroy()` retire aussi les écouteurs de remontée.
+`destroy()` retire aussi les écouteurs de remontée, de `dragstart` et de `dragend`. Les
+écouteurs du document ne sont retirés qu’avec la dernière instance.
 
 La correction est sans risque, que le défaut se produise ou non dans un navigateur donné.
 L’essai navigateur S10 reste nécessaire pour savoir s’il se produisait.
@@ -133,7 +157,8 @@ Tests Vitest, dans les fichiers existants :
 
 | Fichier | Cas |
 | --- | --- |
-| `tests/editor/deposer.test.js` | Glisser interne (`view.dragging` défini) portant `Files` : en capture, ni `preventDefault`, ni `stopPropagation`, ni état de survol, ni envoi ; l’événement atteint ProseMirror ; en remontée, un écouteur placé sur un ancêtre de la zone (comme la zone étendue de Bigup) ne reçoit ni `dragover` ni `drop` ; un dépôt interne hors de la zone éditable est annulé ; sans glisser interne, le comportement actuel est inchangé, propagation vers l’ancêtre comprise ; `destroy()` retire tous les écouteurs |
+| `tests/editor/deposer.test.js` | Glisser interne portant `Files`, parti de l’éditeur principal, puis d’un sous-éditeur de note ou de multi placé dans la zone : en capture, ni `preventDefault`, ni `stopPropagation`, ni état de survol, ni envoi ; l’événement atteint la vue d’origine ; en remontée, un écouteur placé sur un ancêtre de la zone (comme la zone étendue de Bigup) ne reçoit ni `dragover` ni `drop` ; un dépôt interne hors de la zone éditable est annulé |
+| même fichier | Glisser d’une instance de l’éditeur vers une autre : pas d’envoi ni de propagation ; état effacé après `drop`, après `dragend` et après un dépôt hors de toute zone, si bien qu’un vrai fichier déposé ensuite est envoyé ; sans glisser interne, comportement actuel inchangé, propagation vers l’ancêtre comprise ; `destroy()` retire tous les écouteurs, et ceux du document avec la dernière instance |
 | `tests/editor/edition.test.js` ou test dédié | HTML collé : modèle cohérent conservé ; champs contredisant la source → modèle reconstruit depuis la source, y compris au travers du `parseHTML` de l’attribut ; `null`, JSON invalide, source absente ou invalide → texte, sans erreur de sérialisation ; copier-coller interne d’un modèle, en ligne et en bloc, sans changement |
 | même fichier | Note et multi collés : modèle imbriqué incohérent reconstruit (pas de `[[<doc999999>]]` pour une source `<doc1>`) ; modèle imbriqué `null` ou invalide retiré ou réduit à sa source, sans erreur de sérialisation ; modèle imbriqué dans une note elle-même dans un multi ; copier-coller interne d’une note et d’un multi contenant un modèle, sans changement |
 | `tests/editor/envois.test.js` | Réponse `{ id_document: 7, raccourci: 'doc7' }` insérée ; raccourci différent de l’identifiant, raccourci d’un autre modèle, identifiant nul, négatif ou absent → échec, marqueur retiré, `document-erreur` émis, aucun `<docN>` inséré |
