@@ -52,6 +52,19 @@ export function trierDepot(donnees, config) {
 const porteFichiers = (event) => [...(event.dataTransfer?.types ?? [])].includes('Files');
 
 /**
+ * Glisser commencé dans une zone d'édition de la page (spec durcissement, O1) : éditeur principal,
+ * sous-éditeur de note ou de multi, autre instance. Partagé par les instances. view.dragging ne
+ * suffit pas : celui de l'éditeur principal ignore les sous-éditeurs, et ProseMirror le remet à null
+ * avant la remontée du drop. Un dragstart ne vient jamais d'un fichier du système.
+ */
+const glisserEnCours = { interne: false };
+const finGlisser = () => {
+	glisserEnCours.interne = false;
+};
+let instancesActives = 0;
+const REMONTEE = ['dragenter', 'dragover', 'drop'];
+
+/**
  * Glisser-déposer de fichiers sur la zone d'une instance (spec 10 §8). Écouteurs en capture sur le
  * wrapper : ils passent avant ProseMirror, qui ne voit pas un dépôt de fichiers, et arrêtent la
  * propagation : une zone de dépôt englobante (Bigup étend celle de la boîte Documents à #contenu) ne
@@ -60,6 +73,8 @@ const porteFichiers = (event) => [...(event.dataTransfer?.types ?? [])].includes
  * de fichiers est annulé (preventDefault), même refusé : sinon le navigateur ouvrirait le fichier à la
  * place de la page. Le textarea de la zone en fait partie : en mode source, les écouteurs que
  * crayons/upload y pose ne voient pas le glisser, l'éditeur seul traite le dépôt.
+ * Un glisser interne est laissé à la vue ProseMirror ciblée, puis caché en remontée aux zones
+ * englobantes : Bigup traite un drop portant des fichiers même annulé.
  */
 export class DepotFichiers {
 	/**
@@ -70,7 +85,7 @@ export class DepotFichiers {
 	constructor({ wrapper, editor, envois, services, mode, signaler }) {
 		Object.assign(this, { wrapper, editor, envois, services, mode, signaler });
 		this.onSurvol = (event) => {
-			if (!porteFichiers(event)) return;
+			if (glisserEnCours.interne || !porteFichiers(event)) return;
 			event.preventDefault();
 			// les zones de dépôt englobantes (Bigup, boîte Documents : #contenu) ne voient pas un glisser
 			// que l'éditeur prend : leur état de survol resterait affiché, le dépôt ne leur parvenant pas
@@ -83,12 +98,30 @@ export class DepotFichiers {
 			if (!this.wrapper.contains(event.relatedTarget)) this.survol(false);
 		};
 		this.onDepot = (event) => {
-			if (!porteFichiers(event)) return;
+			if (glisserEnCours.interne || !porteFichiers(event)) return;
 			event.preventDefault();
 			event.stopPropagation();
 			this.survol(false);
 			this.deposer(event);
 		};
+		this.onDebutGlisser = () => {
+			glisserEnCours.interne = true;
+		};
+		// remontée, après la vue ciblée : hors de la zone éditable, le navigateur n'ouvre pas le fichier
+		this.onRemontee = (event) => {
+			if (!glisserEnCours.interne) return;
+			event.stopPropagation();
+			if (!event.defaultPrevented) event.preventDefault();
+			if (event.type === 'drop') finGlisser();
+		};
+		wrapper.addEventListener('dragstart', this.onDebutGlisser, true);
+		wrapper.addEventListener('dragend', finGlisser, true);
+		for (const type of REMONTEE) wrapper.addEventListener(type, this.onRemontee);
+		// glisser terminé hors de toute zone d'édition
+		if (instancesActives++ === 0) {
+			document.addEventListener('drop', finGlisser);
+			document.addEventListener('dragend', finGlisser, true);
+		}
 		wrapper.addEventListener('dragenter', this.onSurvol, true);
 		wrapper.addEventListener('dragover', this.onSurvol, true);
 		wrapper.addEventListener('dragleave', this.onSortie, true);
@@ -132,10 +165,20 @@ export class DepotFichiers {
 	}
 
 	destroy() {
+		if (this.detruit) return;
+		this.detruit = true;
 		this.survol(false);
 		this.wrapper.removeEventListener('dragenter', this.onSurvol, true);
 		this.wrapper.removeEventListener('dragover', this.onSurvol, true);
 		this.wrapper.removeEventListener('dragleave', this.onSortie, true);
 		this.wrapper.removeEventListener('drop', this.onDepot, true);
+		this.wrapper.removeEventListener('dragstart', this.onDebutGlisser, true);
+		this.wrapper.removeEventListener('dragend', finGlisser, true);
+		for (const type of REMONTEE) this.wrapper.removeEventListener(type, this.onRemontee);
+		if (--instancesActives === 0) {
+			document.removeEventListener('drop', finGlisser);
+			document.removeEventListener('dragend', finGlisser, true);
+			finGlisser();
+		}
 	}
 }

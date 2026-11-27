@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { corrigerExtension, trierDepot } from '../../src/editor/deposer.js';
+import { createEditor } from '../../src/editor/createEditor.js';
 import { instances, tiptap_spip_init } from '../../src/main.js';
 
 const CONFIG = { images: ['image/png', 'image/jpeg'], extensions: { 'image/jpeg': 'jpg', 'image/png': 'png' }, taille_image: 1000, documents: ['png', 'jpg', 'pdf', 'odt', 'svg'], documents_limite_image: ['png', 'jpg', 'svg'], taille_document: 5000 };
@@ -215,5 +216,129 @@ describe('DepotFichiers (spec 10 §8)', () => {
 		await vi.waitFor(() => expect(instance.envois.enCours()).toBe(0));
 		instance.bridge.flush();
 		expect(instance.textarea.value).toBe('Texte<doc5>');
+	});
+});
+
+describe('glisser interne (spec durcissement, O1)', () => {
+	const debut = (cible) => cible.dispatchEvent(new Event('dragstart', { bubbles: true }));
+	/** Écouteur sur un ancêtre de la zone, comme la zone étendue de Bigup sur #contenu. */
+	const ancetre = () => {
+		const vus = [];
+		for (const type of ['dragenter', 'dragover', 'drop']) document.body.addEventListener(type, () => vus.push(type));
+		return vus;
+	};
+	/** Sous-éditeur placé dans la zone, comme ceux des popovers de note et de multi. */
+	const sousEditeur = (instance) => {
+		const zone = document.createElement('div');
+		instance.wrapper.append(zone);
+		const sous = createEditor({ element: zone, source: 'Note' });
+		sous.view.posAtCoords = () => null;
+		return sous;
+	};
+
+	it('depuis l’éditeur principal : atteint la vue, ni envoi ni survol ni propagation', async () => {
+		const s = services({ id_document: 1, raccourci: 'doc1' });
+		const instance = monterInstance('Texte', s);
+		const vus = ancetre();
+		const recus = [];
+		instance.editor.view.dom.addEventListener('drop', () => recus.push('drop'));
+		debut(instance.editor.view.dom);
+		glisser(instance.editor.view.dom, 'dragover');
+		glisser(instance.editor.view.dom, 'drop', [fichier('a.png', 'image/png')]);
+		await tick();
+		expect(recus).toEqual(['drop']);
+		expect(vus).toEqual([]);
+		expect(instance.wrapper.classList.contains('tts-editor--depot')).toBe(false);
+		expect(s.call).not.toHaveBeenCalled();
+	});
+
+	it('depuis un sous-éditeur de la zone : atteint sa vue, sans envoi ni propagation', async () => {
+		const s = services({ id_document: 1, raccourci: 'doc1' });
+		const instance = monterInstance('Texte', s);
+		const sous = sousEditeur(instance);
+		try {
+			const vus = ancetre();
+			const recus = [];
+			sous.view.dom.addEventListener('dragover', () => recus.push('dragover'));
+			sous.view.dom.addEventListener('drop', () => recus.push('drop'));
+			debut(sous.view.dom);
+			glisser(sous.view.dom, 'dragover');
+			glisser(sous.view.dom, 'drop', [fichier('a.png', 'image/png')]);
+			await tick();
+			expect(recus).toEqual(['dragover', 'drop']);
+			expect(vus).toEqual([]);
+			expect(s.call).not.toHaveBeenCalled();
+		} finally {
+			sous.destroy();
+		}
+	});
+
+	it('dépôt interne hors de la zone éditable : annulé, le navigateur n’ouvre pas le fichier', () => {
+		const s = services();
+		const instance = monterInstance('Texte', s);
+		debut(instance.editor.view.dom);
+		const event = glisser(instance.wrapper, 'drop', [fichier('a.png', 'image/png')]);
+		expect(event.defaultPrevented).toBe(true);
+		expect(s.call).not.toHaveBeenCalled();
+	});
+
+	it('d’une instance à une autre : ni envoi ni propagation', async () => {
+		document.body.innerHTML = '<form><textarea class="inserer_barre_edition" name="a">A</textarea></form><form><textarea class="inserer_barre_edition" name="b">B</textarea></form>';
+		tiptap_spip_init();
+		const [a, b] = [...instances];
+		const s = services({ id_document: 1, raccourci: 'doc1' });
+		a.services = services();
+		b.services = s;
+		b.editor.view.posAtCoords = () => null;
+		const vus = ancetre();
+		debut(a.editor.view.dom);
+		glisser(b.editor.view.dom, 'drop', [fichier('a.png', 'image/png')]);
+		await tick();
+		expect(vus).toEqual([]);
+		expect(s.call).not.toHaveBeenCalled();
+	});
+
+	it('état effacé après drop, dragend ou dépôt hors zone : un vrai fichier est ensuite envoyé', async () => {
+		const s = services({ id_document: 1, raccourci: 'doc1' }, { id_document: 2, raccourci: 'doc2' }, { id_document: 3, raccourci: 'doc3' });
+		const instance = monterInstance('Texte', s);
+		// services chargés à la demande : ils remplaceraient les services simulés pendant la boucle
+		await instance.servicesPrets;
+		instance.services = s;
+		const vue = instance.editor.view.dom;
+		const fin = [
+			() => glisser(vue, 'drop', [fichier('x.png', 'image/png')]),
+			() => vue.dispatchEvent(new Event('dragend', { bubbles: true })),
+			() => glisser(document.body, 'drop', [fichier('x.png', 'image/png')]),
+		];
+		for (const [i, terminer] of fin.entries()) {
+			debut(vue);
+			terminer();
+			glisser(vue, 'drop', [fichier('a.pdf', 'application/pdf')]);
+			await vi.waitFor(() => expect(s.call).toHaveBeenCalledTimes(i + 1));
+		}
+	});
+
+	it('sans glisser interne : comportement inchangé, propagation arrêtée en capture', () => {
+		const instance = monterInstance('Texte', services());
+		const vus = ancetre();
+		expect(glisser(instance.editor.view.dom, 'dragover').defaultPrevented).toBe(true);
+		expect(instance.wrapper.classList.contains('tts-editor--depot')).toBe(true);
+		expect(vus).toEqual([]);
+	});
+
+	it('destroy : écouteurs du document retirés avec la dernière instance seulement', () => {
+		document.body.innerHTML = '<form><textarea class="inserer_barre_edition" name="a">A</textarea></form><form><textarea class="inserer_barre_edition" name="b">B</textarea></form>';
+		tiptap_spip_init();
+		const [a, b] = [...instances];
+		const retraits = vi.spyOn(document, 'removeEventListener');
+		try {
+			a.destroy();
+			expect(retraits.mock.calls.filter(([type]) => type === 'drop')).toHaveLength(0);
+			b.destroy();
+			expect(retraits.mock.calls.filter(([type]) => type === 'drop')).toHaveLength(1);
+			expect(retraits.mock.calls.filter(([type]) => type === 'dragend')).toHaveLength(1);
+		} finally {
+			retraits.mockRestore();
+		}
 	});
 });
