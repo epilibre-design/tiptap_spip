@@ -54,6 +54,18 @@ Une modification ultérieure déclenche `post_edition` sans `post_insertion` pr�
 requête : le prototype ne rattache rien. Le marqueur « message créé dans cette requête » est une
 variable de processus.
 
+### Variantes d’espacement (correction après la relecture de Codex)
+
+Le collecteur de SPIP reconnaît `<doc 123>`, `<img⇥123>`, `<emb↵123>` et `<DOC123>` comme modèles du
+document 123 (`\s*([0-9]*)\s*` dans `Spip\Texte\Collecteur\Modeles`, motif insensible à la casse).
+La première version du prototype sautait le filtre si le texte ne contenait pas un nom de modèle
+**immédiatement** suivi d’un chiffre. Reproduit sur 4.4.23 et 4.4.31 avec un message et une
+prévisualisation qui ne contiennent que ces variantes : documents de l’article et d’un autre membre
+**rendus**, même pour un anonyme. Le test rapide accepte désormais tout `<doc`, `<img` ou `<emb` ; seul
+le collecteur décide. Après correction : ces variantes restent littérales, sauf un document en attente
+du membre en prévisualisation. Les textes de `render` et `previsu` contiennent ces variantes, seules ou
+mêlées à des raccourcis ordinaires. SPIP 5 non relancé pour ce point : même collecteur et même filtre.
+
 ## Constats pour la réalisation
 
 - **`id_forum` dans le traitement.** Une boucle `FORUMS` ne sélectionne que les champs utilisés :
@@ -67,6 +79,8 @@ variable de processus.
   fonction du prototype est appelée, puis écrasée. Le plugin devra déclarer sa dépendance à forum
   (`utilise` ou `necessite`) et S02 vérifier l’ordre obtenu sur SPIP 5 après activation ; l’ajout
   de `utilise` dans `tts_test` sans réactivation n’a pas changé l’ordre de `var/state/plugins.php`.
+- **Aucun test plus étroit que le collecteur (Q05).** Un test rapide ne peut servir qu’à éviter une
+  requête, et doit être plus large que le motif de SPIP.
 - **Code et échappements (Q05).** La reconnaissance commune masque `<code>`, `<cadre>`, `<html>` par
   `echappe_html(…, true)` avant le collecteur `Spip\Texte\Collecteur\Modeles`, puis les rétablit.
   Un raccourci en code n’est ni rattaché ni modifié par le filtre.

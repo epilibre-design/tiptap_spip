@@ -61,7 +61,9 @@ if ($phase === 'setup') {
 	// D1 : lié au message M1 ; D2, D5, D6 : en attente de X ; D3 : lié à l'article seul ; D4 : en attente de Y
 	$liens = [['D2', 'forum', -X], ['D3', 'article', $article], ['D4', 'forum', -Y], ['D5', 'forum', -X], ['D6', 'forum', -X]];
 	$d = $docs;
-	$texte_m1 = "A <doc{$d['D1']}> B <img{$d['D1']}|left> C <doc{$d['D3']}> D <doc{$d['D2']}> E <code><doc{$d['D3']}></code> F <emb{$d['D3']}>";
+	// variantes reconnues par le collecteur de SPIP : espace, tabulation, retour à la ligne, majuscules
+	$texte_m1 = "A <doc{$d['D1']}> B <img{$d['D1']}|left> C <doc{$d['D3']}> D <doc{$d['D2']}> E <code><doc{$d['D3']}></code> F <emb{$d['D3']}>"
+		. " G <doc {$d['D3']}> H <img\t{$d['D3']}> I <emb\n{$d['D3']}> J <DOC{$d['D3']}> K <doc {$d['D1']}>";
 	$m1 = (int) sql_insertq('spip_forum', ['titre' => "TTS S02 $s", 'texte' => $texte_m1, 'objet' => 'article', 'id_objet' => $article, 'statut' => 'publie', 'date_heure' => date('Y-m-d H:i:s')]);
 	sql_updateq('spip_forum', ['id_thread' => $m1], 'id_forum=' . $m1);
 	$liens[] = ['D1', 'forum', $m1];
@@ -82,7 +84,7 @@ $sauver = static function () use (&$f, $fixturePath) {
 $constat = static function (string $html, array $noms) use ($f, $d): array {
 	$r = [];
 	foreach ($noms as $nom) {
-		$r[$nom] = ['image' => str_contains($html, $f['fichiers'][$nom]), 'litteral' => (bool) preg_match('/(?:&lt;|&amp;lt;|<)(?:doc|img|emb)' . $d[$nom] . '\b/', $html)];
+		$r[$nom] = ['image' => str_contains($html, $f['fichiers'][$nom]), 'litteral' => preg_match_all('/(?:&lt;|&amp;lt;|<)(?:doc|img|emb)\s*' . $d[$nom] . '\b/i', $html)];
 	}
 	return $r;
 };
@@ -103,7 +105,14 @@ if ($phase === 'render') {
 	// M1 enregistré : seul D1 (lié à M1) doit être rendu ; D3 (article), D2 (attente de X) neutralisés
 	$GLOBALS['visiteur_session'] = ['id_auteur' => X, 'statut' => '6forum'];
 	$html = $rendre_boucle($f['m1']);
-	$sortie(['message' => $constat($html, ['D1', 'D2', 'D3'])]);
+	// M2 : uniquement des variantes avec espace (le test rapide ne peut pas s'appuyer sur un autre raccourci)
+	if (empty($f['m2'])) {
+		$f['m2'] = (int) sql_insertq('spip_forum', ['titre' => 'TTS S02 variantes', 'texte' => "A <doc {$d['D3']}> B <img\t{$d['D4']}> C <emb\n{$d['D3']}>", 'objet' => 'article', 'id_objet' => $f['article'], 'statut' => 'publie', 'date_heure' => date('Y-m-d H:i:s')]);
+		$f['forums'][] = $f['m2'];
+		$sauver();
+	}
+	$html2 = $rendre_boucle($f['m2']);
+	$sortie(['message' => $constat($html, ['D1', 'D2', 'D3']), 'message_variantes_seules' => $constat($html2, ['D3', 'D4'])]);
 	exit;
 }
 
@@ -111,12 +120,15 @@ if ($phase === 'previsu') {
 	include_spip('public/assembler');
 	include_spip('public/parametrer');
 	include_spip('formulaires/forum');
-	$texte = "P <doc{$d['D2']}> Q <doc{$d['D3']}> R <doc{$d['D4']}> S <code><doc{$d['D2']}></code> T <img{$d['D5']}>";
+	$texte = "P <doc{$d['D2']}> Q <doc{$d['D3']}> R <doc{$d['D4']}> S <code><doc{$d['D2']}></code> T <img{$d['D5']}>"
+		. " U <doc {$d['D3']}> V <img\t{$d['D4']}> W <emb\n{$d['D3']}> Z <doc {$d['D5']}>";
 	$r = [];
 	foreach (['membre_X' => ['id_auteur' => X, 'statut' => '6forum'], 'anonyme' => []] as $qui => $session) {
 		$GLOBALS['visiteur_session'] = $session;
 		$html = inclure_previsu($texte, 'TTS S02', '', '', [], [], 'article', $f['article'], 0);
 		$r[$qui] = $constat($html, ['D2', 'D3', 'D4', 'D5']);
+		$seules = inclure_previsu("U <doc {$d['D3']}> V <img\t{$d['D4']}> W <emb\n{$d['D3']}> Z <doc {$d['D5']}>", 'TTS S02', '', '', [], [], 'article', $f['article'], 0);
+		$r[$qui . '_variantes_seules'] = $constat($seules, ['D3', 'D4', 'D5']);
 	}
 	$sortie(['previsu' => $r]);
 	exit;

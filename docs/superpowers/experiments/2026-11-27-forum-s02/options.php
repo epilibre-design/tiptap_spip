@@ -77,7 +77,9 @@ function tts_s02_filtrer($texte, ?array $ligne) {
 	if (!is_string($texte) || $texte === '') {
 		return $texte;
 	}
-	if (!preg_match('/<(?:doc|img|emb)\d/i', $texte)) {
+	// test rapide plus large que le collecteur (`<doc 123>`, tabulation, retour à la ligne, majuscules) :
+	// il ne sert qu'à éviter la requête, le collecteur décide
+	if (!preg_match('/<(?:doc|img|emb)/i', $texte)) {
 		return $texte;
 	}
 	if ($ligne === null) {

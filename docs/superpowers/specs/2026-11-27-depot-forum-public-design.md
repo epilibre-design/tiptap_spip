@@ -295,8 +295,27 @@ comme les autres.
 Les extensions effectives du forum, y compris `*`, priment sur le type MIME du navigateur et sur la
 liste de Tiptap. Un PNG est refusé si seul `jpg` est autorisé. Ces formats sont recoupés avec ceux
 que Médias accepte, avec la normalisation de SPIP (`.jpeg` vers `.jpg`) et les limites PHP et
-Médias. Le client ne peut pas élargir la liste. Le cas de `*` et des formats actifs (SVG, HTML)
-reste à arbitrer dans Q02.
+Médias. Le client ne peut pas élargir la liste.
+
+Décisions de Gilles pour Q02 (28/11), appliquées par le service de contribution :
+
+- **Formats actifs refusés** : SVG, HTML (`html`, `htm`, `xhtml`), XML et JavaScript ne sont jamais
+  acceptés d’un membre, même si le forum les autorise et que `safehtml` est actif.
+- **`*` borné** : `*` désigne les types envoyables du site (`spip_types_documents`, `upload='oui'`),
+  moins ces formats actifs ; il n’ajoute jamais un type que Médias refuse. La liste exacte des
+  extensions refusées est fixée dans le plan, avec ses tests.
+- **Type réel de toute image** : le contrôle porte sur **toutes les images que Médias reconnaît**,
+  pas seulement sur PNG, JPEG, GIF et WebP. Avant Médias, le service lit le type réel comme lui
+  (`getimagesize()` puis `decoder_type_image()` : `gif`, `jpg`, `png`, `psd`, `bmp`, `tif`, `webp`,
+  `swf`…) ; si ce type existe, il doit être égal à l’extension corrigée (`corriger_extension()`),
+  y compris pour un fichier déposable seulement comme document. Sinon le fichier est refusé : Médias
+  le renommerait selon son type réel et contournerait les formats du forum (audit S02). Le contrôle
+  actuel du plugin (`tiptap_spip_controler_document()`) ne couvre que les quatre types de
+  `TIPTAP_SPIP_IMAGES_TYPES` : un vrai TIFF nommé `image.bmp` y passe (reproduit par Codex).
+- **Borne de pixels** : toute image reconnue ainsi, de plus de **40 mégapixels** (largeur × hauteur
+  lues sur le fichier reçu), est refusée avant Médias, sans réglage, qu’elle soit déposée comme image
+  ou comme document. Les constantes `_IMG_MAX_WIDTH`, `_IMG_MAX_HEIGHT` et `_IMG_MAX_SIZE` du site
+  s’appliquent en plus et peuvent être plus strictes.
 
 ## Pièces jointes et vignettes du squelette
 
@@ -331,12 +350,12 @@ de validation ou de modération du forum. L’intégration ne dépend pas d’Es
 | --- | --- |
 | PHP | Capacité : anonyme refusé ; membre accepté sur un forum ouvert ; forum fermé, sur abonnement non satisfait, sans format ou sans Médias refusé ; aucun droit d’édition exigé |
 | PHP | Contexte signé, session et clé native vérifiés à l’envoi et à l’aperçu ; jeton falsifié, expiré ou d’un autre membre refusé ; déconnexion après ouverture du formulaire refusée |
-| PHP | Type réel, extension, taille et dimensions ; un PNG ne contourne pas un forum limité à JPG |
+| PHP | Type réel, extension, taille et dimensions ; un PNG ne contourne pas un forum limité à JPG ; un vrai TIFF nommé `.bmp` refusé, comme toute image dont le type réel diffère de l’extension ; SVG, HTML, XML et JS refusés même autorisés par le forum ; `*` limité aux types envoyables ; image de plus de 40 mégapixels refusée avant Médias, déposée comme image ou comme document |
 | PHP | Quotas par membre : 10 fichiers / 20 Mio en attente, 50 / 100 Mio sur 24 h, 10 par minute, 2 simultanés ; requêtes parallèles à la dernière place refusées avant copie dans `IMG/` ; rejeu idempotent sans double document |
 | PHP | Aperçu : document en attente du membre accordé ; document d’un autre membre, document existant, identifiant inexistant et autre modèle refusés avec la même réponse, sans calcul ; avec et sans `creer_htaccess` |
 | PHP | Rattachement : seuls les `<docN>`, `<imgN>` et `<embN>` du texte enregistré et en attente pour l’auteur, liés en `vu=oui` au nouvel `id_forum` ; raccourci en code ou échappé ignoré ; document d’un autre membre non rattaché ; confirmation répétée sans effet |
 | PHP | Filtre au rendu : dans la prévisualisation native, raccourci d’un document qui n’est pas en attente du membre affiché tel quel, sans calcul du modèle ; dans un message, raccourci d’un document non lié à ce message, anonyme compris, affiché tel quel ; documents liés rendus ; texte enregistré inchangé |
-| PHP | Reconnaissance commune : `doc`, `img` et `emb` traités de même par l’aperçu, le rattachement et la neutralisation ; raccourcis en code ou échappés ignorés par les trois |
+| PHP | Reconnaissance commune : `doc`, `img` et `emb` traités de même par l’aperçu, le rattachement et le filtre, y compris `<doc 123>`, tabulation, retour à la ligne et majuscules ; raccourcis en code ou échappés ignorés par les trois |
 | PHP | Nettoyage concurrent d’un rattachement : document rattaché jamais supprimé ; rattachement et envoi répétés sans effet |
 | PHP | Nettoyage à 48 heures des seuls documents liés en `forum` / `-id_auteur` ; documents rattachés, liés ailleurs et pièces jointes natives préservés |
 | Vitest | Contexte de contribution : dépôt visuel et source, marqueurs, ordre, refus isolé, soumission retenue ; éditeur sans dépôt pour un anonyme, sans survol positif |
@@ -357,13 +376,17 @@ Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépenda
 
 - **S02** : fait ([résultats](../experiments/2026-11-27-forum-s02/RESULTATS.md)) : filtre, rattachement,
   ordre des plugins (lecture), coût, audit Médias. Reste à constater l’ordre sur SPIP 5 à la recette.
-- **Q05** : reconnaissance commune de `doc`, `img` et `emb` pour l’aperçu, le rattachement et le
-  filtre ; prototypée avec `echappe_html(…, true)` et `Spip\Texte\Collecteur\Modeles`, tests à
-  écrire (paramètres, liens, échappements autres que `<code>`).
+- **Q05**, préalable explicite au plan : reconnaissance commune de `doc`, `img` et `emb` pour
+  l’aperçu, le rattachement et le filtre, **décidée par le collecteur de SPIP seul** ; aucun test
+  rapide plus étroit que lui (`<doc 123>`, tabulation, retour à la ligne et majuscules sont des
+  modèles : un test « chiffre juste après le nom » les laissait passer, relevé par Codex). Prototypée
+  avec `echappe_html(…, true)` et `Spip\Texte\Collecteur\Modeles` ; tests à écrire (variantes
+  d’espacement et de casse, paramètres, liens, identifiant passé en paramètre, échappements autres
+  que `<code>`).
 - **S04** : invariants du cycle de vie, idempotence de l’envoi et du rattachement, coordination
   du rattachement et du nettoyage sous le verrou par auteur, reprise après panne.
-- **Q02** : formats acceptés avec `*`, SVG et HTML (nettoyés seulement si `safehtml` est actif), et
-  borne de pixels : Médias n’en impose aucune par défaut (`_IMG_MAX_WIDTH`/`_IMG_MAX_HEIGHT`).
+- **Q02** : tranchée (formats actifs refusés, `*` borné, 40 mégapixels) ; liste exacte des
+  extensions refusées à fixer dans le plan.
 - **Q03** : verrou par auteur sur SQLite et MySQL/MariaDB, expiration en cas de requête
   interrompue.
 - **S03** : exposition réelle de `IMG/` avant et après modération (Q01).
