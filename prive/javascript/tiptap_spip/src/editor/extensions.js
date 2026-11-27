@@ -29,6 +29,7 @@ import { coloration, colorationActive } from './coloration.js';
 import { SpipEdition } from './edition.js';
 import { SpipPasteImage } from './marqueurEnvoi.js';
 import { lireModeleHtml, SpipCollageSur } from './collageSur.js';
+import { SpipGlisserInterne } from './glisserInterne.js';
 import { apercu, partieAffichee } from './texte.js';
 import { label as libelle } from '../ui/labels.js';
 import { config } from '../config.js';
@@ -827,6 +828,8 @@ function extensionsDuCoeur({ headingLevels, ui, markdown }) {
 		SpipPasteImage.configure({ ui }),
 		// collage sûr des notes et des multis (spec durcissement, O2)
 		SpipCollageSur,
+		// glisser limité à ce que le modèle sait déplacer (suivi S10)
+		SpipGlisserInterne,
 	];
 }
 

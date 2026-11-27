@@ -28520,6 +28520,36 @@ var SpipCollageSur = Extension.create({
   }
 });
 
+// src/editor/glisserInterne.js
+function glisserPermis(view, event) {
+  const point = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  if (!point) return false;
+  const { selection } = view.state;
+  const fin = selection instanceof NodeSelection ? selection.to - 1 : selection.to;
+  if (!selection.empty && point.pos >= selection.from && point.pos <= fin) {
+    return !(selection instanceof NodeSelection) || Boolean(selection.node.type.spec.draggable);
+  }
+  const noeud = point.inside >= 0 ? view.state.doc.nodeAt(point.inside) : null;
+  return Boolean(noeud?.type.spec.draggable);
+}
+var SpipGlisserInterne = Extension.create({
+  name: "spipGlisserInterne",
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      key: new PluginKey("spipGlisserInterne"),
+      props: {
+        handleDOMEvents: {
+          dragstart: (view, event) => {
+            if (glisserPermis(view, event)) return false;
+            event.preventDefault();
+            return true;
+          }
+        }
+      }
+    })];
+  }
+});
+
 // src/editor/extensions.js
 var hidden = (fallback = null, keepOnSplit = true) => ({ default: fallback, rendered: false, keepOnSplit, parseHTML: () => null });
 var TOP_BLOCKS = [
@@ -29163,7 +29193,9 @@ function extensionsDuCoeur({ headingLevels, ui: ui2, markdown }) {
     creerFournisseurEmoji({ ui: ui2 }),
     SpipPasteImage.configure({ ui: ui2 }),
     // collage sûr des notes et des multis (spec durcissement, O2)
-    SpipCollageSur
+    SpipCollageSur,
+    // glisser limité à ce que le modèle sait déplacer (suivi S10)
+    SpipGlisserInterne
   ];
 }
 var NoteDocument = SpipDocument.extend({ content: "(paragraph | bulletList | orderedList | spipModelBlock)+" });
@@ -29599,6 +29631,7 @@ var DepotFichiers = class {
       this.deposer(event);
     };
     this.onDebutGlisser = (event) => {
+      if (event.defaultPrevented) return;
       const origine = event.target?.nodeType === Node.ELEMENT_NODE ? event.target : event.target?.parentElement;
       if (origine?.closest(".ProseMirror")) glisserEnCours.interne = true;
     };
@@ -29609,7 +29642,7 @@ var DepotFichiers = class {
       event.stopPropagation();
       if (!event.defaultPrevented) event.preventDefault();
     };
-    wrapper.addEventListener("dragstart", this.onDebutGlisser, true);
+    wrapper.addEventListener("dragstart", this.onDebutGlisser);
     wrapper.addEventListener("dragend", finGlisser, true);
     for (const type of REMONTEE) wrapper.addEventListener(type, this.onRemontee);
     if (instancesActives++ === 0) {
@@ -29662,7 +29695,7 @@ var DepotFichiers = class {
     this.wrapper.removeEventListener("dragover", this.onSurvol, true);
     this.wrapper.removeEventListener("dragleave", this.onSortie, true);
     this.wrapper.removeEventListener("drop", this.onDepot, true);
-    this.wrapper.removeEventListener("dragstart", this.onDebutGlisser, true);
+    this.wrapper.removeEventListener("dragstart", this.onDebutGlisser);
     this.wrapper.removeEventListener("dragend", finGlisser, true);
     for (const type of REMONTEE) this.wrapper.removeEventListener(type, this.onRemontee);
     if (--instancesActives === 0) {

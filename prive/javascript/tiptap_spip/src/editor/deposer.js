@@ -105,7 +105,9 @@ export class DepotFichiers {
 			this.survol(false);
 			this.deposer(event);
 		};
+		// remontée, après les vues : un glisser qu'elles annulent (SpipGlisserInterne) n'a pas de dragend
 		this.onDebutGlisser = (event) => {
+			if (event.defaultPrevented) return;
 			const origine = event.target?.nodeType === Node.ELEMENT_NODE ? event.target : event.target?.parentElement;
 			if (origine?.closest('.ProseMirror')) glisserEnCours.interne = true;
 		};
@@ -118,7 +120,7 @@ export class DepotFichiers {
 			event.stopPropagation();
 			if (!event.defaultPrevented) event.preventDefault();
 		};
-		wrapper.addEventListener('dragstart', this.onDebutGlisser, true);
+		wrapper.addEventListener('dragstart', this.onDebutGlisser);
 		wrapper.addEventListener('dragend', finGlisser, true);
 		for (const type of REMONTEE) wrapper.addEventListener(type, this.onRemontee);
 		// glisser terminé hors de toute zone d'édition
@@ -176,7 +178,7 @@ export class DepotFichiers {
 		this.wrapper.removeEventListener('dragover', this.onSurvol, true);
 		this.wrapper.removeEventListener('dragleave', this.onSortie, true);
 		this.wrapper.removeEventListener('drop', this.onDepot, true);
-		this.wrapper.removeEventListener('dragstart', this.onDebutGlisser, true);
+		this.wrapper.removeEventListener('dragstart', this.onDebutGlisser);
 		this.wrapper.removeEventListener('dragend', finGlisser, true);
 		for (const type of REMONTEE) this.wrapper.removeEventListener(type, this.onRemontee);
 		if (--instancesActives === 0) {

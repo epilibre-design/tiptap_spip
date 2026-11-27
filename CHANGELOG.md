@@ -8,7 +8,9 @@
   plus lus depuis le HTML collé.
 - Glisser-déposer : un glisser commencé dans l’éditeur, un sous-éditeur de note ou de multi ou
   une autre instance n’est plus traité comme un dépôt de fichier, ni transmis à la zone de dépôt
-  de la boîte Documents. Le glisser de texte du mode source reste natif.
+  de la boîte Documents. Le glisser de texte du mode source reste natif. Seuls la sélection et
+  les modèles en bloc se glissent : le glisser natif d’une image ou d’un lien d’un aperçu, d’un
+  modèle en ligne ou d’un lien sans sélection est annulé.
 - Dépôt de documents : seul le raccourci du document créé est inséré ; une réponse incohérente du
   serveur est traitée comme un échec d’envoi.
 

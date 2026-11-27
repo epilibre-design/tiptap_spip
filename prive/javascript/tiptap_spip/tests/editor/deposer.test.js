@@ -220,6 +220,7 @@ describe('DepotFichiers (spec 10 §8)', () => {
 });
 
 describe('glisser interne (spec durcissement, O1)', () => {
+	// non annulable : glisser permis par l'éditeur (cf. glisserInterne.test.js pour la règle)
 	const debut = (cible) => cible.dispatchEvent(new Event('dragstart', { bubbles: true }));
 	/** Écouteur sur un ancêtre de la zone, comme la zone étendue de Bigup sur #contenu. */
 	const ancetre = () => {
@@ -350,6 +351,19 @@ describe('glisser interne (spec durcissement, O1)', () => {
 		b.toggleMode({ focus: false });
 		debut(a.editor.view.dom);
 		expect(glisserTexte(b.textarea, 'drop').defaultPrevented).toBe(false);
+	});
+
+	it('dragstart annulé par l’éditeur (glisser hors du modèle) : pas d’état interne, un vrai fichier est ensuite envoyé', async () => {
+		const s = services({ id_document: 1, raccourci: 'doc1' });
+		const instance = monterInstance('Texte', s);
+		await instance.servicesPrets;
+		instance.services = s;
+		// posAtCoords → null (monterInstance) : SpipGlisserInterne annule ce glisser, aucun dragend ne suivra
+		const depart = new Event('dragstart', { bubbles: true, cancelable: true });
+		instance.editor.view.dom.dispatchEvent(depart);
+		expect(depart.defaultPrevented).toBe(true);
+		glisser(instance.editor.view.dom, 'drop', [fichier('a.pdf', 'application/pdf')]);
+		await vi.waitFor(() => expect(s.call).toHaveBeenCalledTimes(1));
 	});
 
 	it('destroy : écouteurs du document retirés avec la dernière instance seulement', () => {
