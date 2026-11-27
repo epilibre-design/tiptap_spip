@@ -66,7 +66,9 @@ Exclus :
 - **Anonymes.** Même sur un forum qui leur est ouvert, l’éditeur ne propose pas le dépôt et le
   service le refuse. Leur formulaire reste celui d’aujourd’hui.
 - **Confidentialité des fichiers avant modération** (Q01). La fonctionnalité conserve la politique
-  d’accès de `IMG/` ; un document en attente n’est pas protégé par ce seul statut.
+  d’accès de `IMG/` ; un document en attente n’est pas protégé par ce seul statut. Ce que cela veut
+  dire en pratique est mesuré par S03 (section « Exposition des fichiers ») ; deux mesures de
+  réduction y sont proposées, à décider par Gilles.
 - **Invalidation automatique de la confirmation** (voir Livraison).
 
 ## Disponibilité et autorisations
@@ -228,7 +230,8 @@ le confirme sur 4.4.21, 4.4.23, 4.4.31 et 5.0-dev : texte vide en `post_insertio
 2. garder ceux qui sont en attente pour l’auteur du message (`forum` / `-id_auteur`) ;
 3. les lier au nouvel `id_forum` avec `vu=oui`, par `objet_associer`, puis supprimer leur liaison
    `-id_auteur` ;
-4. synchroniser le statut des documents avec celui du message, notamment en modération a priori ;
+4. synchroniser le statut des documents avec celui du message, notamment en modération a priori :
+   `objet_associer()` ne le fait pas (un document rattaché à un message publié reste `prop`, S03) ;
    ne jamais les lier à l’article support ni au message parent.
 
 Les documents en attente absents du texte restent en attente, pour un autre message ou pour le
@@ -362,7 +365,9 @@ en `forum` / `-id_auteur` :
 
 1. elle **reprend** ceux qu’un message de l’auteur désigne (voir « Reprise ») ;
 2. elle **supprime**, par l’API Médias, ceux dont la date `maj` a plus de **48 heures**, après avoir
-   revérifié leurs liaisons sous le verrou (S04) ;
+   revérifié leurs liaisons sous le verrou (S04) ; la tâche n’a pas de session, et
+   `action_supprimer_document_dist()` exige `autoriser('supprimer', 'document')` : exception limitée
+   au document supprimé, comme pour la création (S03) ;
 3. elle retire de la table d’envois de l’auteur les entrées dont le document n’existe plus.
 
 Elle ne supprime jamais un document lié ailleurs, une pièce jointe native ou un document migré, ni
@@ -372,6 +377,36 @@ autres.
 Si des documents ont été nettoyés alors que leur raccourci est encore dans un texte en cours, le
 texte est conservé ; à la publication, ces raccourcis ne sont pas rattachés et sont neutralisés
 comme les autres.
+
+## Exposition des fichiers (S03, Q01)
+
+Mesuré sur Apache avec les `.htaccess` de SPIP, en visiteur anonyme
+([essai S03](../experiments/2026-11-28-forum-s03/RESULTATS.md)) :
+
+- **par défaut** (`creer_htaccess` absent ou `non`), tout fichier déposé est servi dès l’envoi, en
+  attente, en modération ou refusé, à une adresse qui reprend le nom du fichier envoyé, donc
+  devinable ;
+- **avec `creer_htaccess=oui`**, l’accès direct est refusé, mais l’autorisation de voir un document
+  de forum ne regarde que l’existence du message, pas son statut : l’adresse signée d’un document de
+  message proposé ou refusé est générée pour tout visiteur, et vaut sans expiration pour quiconque la
+  connaît ;
+- **les vignettes réduites** (`local/cache-vignettes/`) ne sont protégées dans aucun mode et
+  survivent à la suppression du document ;
+- **avec `creer_htaccess=oui`, le membre ne voit pas sa propre image en attente** dans la
+  prévisualisation (aucune adresse générée pour un document lié en `-id_auteur`, même à son auteur).
+
+La proposition garde la politique native (Q01). Deux mesures de réduction, sans nouvelle politique
+d’accès, sont **proposées et à décider par Gilles** :
+
+1. **nom de fichier non devinable** : le service passe à Médias un nom suffixé d’un aléa
+   (`photo-3f9c1a7e.png` pour `photo.png`) ; le titre n’est pas concerné ;
+2. **purge des vignettes** : le nettoyage, et la suppression d’un document de forum, effacent aussi
+   ses réductions de `local/cache-vignettes/` (même nom de base, suffixe de hachage).
+
+Le fonctionnement sur un site à `creer_htaccess=oui` (Accès restreint) est **hors de la 1.7.0** sauf
+décision contraire : l’aperçu du membre y demanderait d’autoriser, pour lui seul, la vue de ses
+documents en attente, ce qui fabriquerait une adresse signée valable pour tous. La documentation le
+signale.
 
 ## Formats
 
@@ -442,7 +477,8 @@ de validation ou de modération du forum. L’intégration ne dépend pas d’Es
 | PHP | Garde à l’inclusion : blocs vides qui recollent un raccourci (`<do<html></html>cN>`), U+200B, document permis dont le titre contient `<docN>` : aucun document non permis calculé ni affiché, avec et sans le filtre sur le texte |
 | PHP | Reconnaissance commune : les 34 cas de l’essai Q05 rejoués en tests (`<doc 123>`, tabulation, retour à la ligne, majuscules, paramètres, `id=` et `id_document=`, liens, notes, `<multi>`, blocs de code, accents graves, plus de 8 000 caractères) ; mêmes résultats pour l’aperçu, le rattachement et le filtre |
 | PHP | Nettoyage concurrent d’un rattachement : document rattaché jamais supprimé ; rattachement et envoi répétés sans effet ; reprise : message créé sans rattachement (verrou occupé, panne simulée), documents rattachés par la tâche au plus ancien message de l’auteur qui les désigne |
-| PHP | Nettoyage à 48 heures des seuls documents liés en `forum` / `-id_auteur` ; documents rattachés, liés ailleurs et pièces jointes natives préservés |
+| PHP | Nettoyage à 48 heures des seuls documents liés en `forum` / `-id_auteur` ; documents rattachés, liés ailleurs et pièces jointes natives préservés ; suppression sous exception limitée au document |
+| HTTP | Si Gilles retient les mesures de S03 : adresse du fichier non dérivable du nom envoyé ; après nettoyage, fichier et vignettes réduites en 404, sur Apache avec et sans `creer_htaccess` |
 | Vitest | Contexte de contribution : dépôt visuel et source, marqueurs, ordre, refus isolé, soumission retenue ; éditeur sans dépôt pour un anonyme, sans survol positif |
 | Playwright | Membre : dépôt JPG dans un nouveau sujet, `<docN>` et aperçu, prévisualisation puis confirmation ; liaison au seul nouvel `id_forum` |
 | Playwright | Même parcours en réponse, en mode source et avec soumission AJAX ; forum sur abonnement |
@@ -475,14 +511,19 @@ Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépenda
 - **Q03** : fait le 28/11 (même essai) : `flock` non bloquant à attente bornée, identique sur SQLite
   et MySQL, libéré à la mort du processus ; un seul serveur web supposé ; plafond de transferts
   simultanés retiré (non vérifiable côté serveur).
-- **S03** : exposition réelle de `IMG/` avant et après modération (Q01).
+- **S03** : fait le 28/11 ([résultats](../experiments/2026-11-28-forum-s03/RESULTATS.md)) : fichiers
+  publics par défaut à une adresse devinable ; avec `creer_htaccess=oui`, adresse signée générée pour
+  tous dès que le message existe, aperçu du membre sans image ; vignettes jamais protégées.
+  **Q01 reste à décider par Gilles** : politique native conservée, avec ou sans nom aléatoire et purge
+  des vignettes (section « Exposition des fichiers »).
 
 ## Documentation à mettre à jour lors de la réalisation
 
 - [Images et documents](../../site/utiliser/images-documents.md) : insertion dans le texte des
   forums pour les membres, différence avec « Ajouter un document ».
 - [Configuration](../../site/configurer.md) : disponibilité selon le forum, membres seulement,
-  portée de `coller_images`.
+  portée de `coller_images` ; fichiers déposés publics par adresse dès l’envoi, comme toute pièce
+  jointe de SPIP, et site à `creer_htaccess=oui` non pris en charge (S03).
 - [Spécification des dépôts](../../specs/10-coller-images.md) : contexte de contribution, documents
   en attente du membre, règle d’aperçu.
 - Documentation d’intégration du site : filtrage `{vu=non}` des vignettes.
