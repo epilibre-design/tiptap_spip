@@ -1,5 +1,10 @@
 ## [Non publié]
 
+### Modifié
+
+- Le bouton Emoji utilise `emotion-add-line` de Remix Icon 4.8.0, comme les autres icônes
+  de la barre. L’ancien SVG Microsoft et sa notice dédiée sont retirés.
+
 ## [1.6.0] - 2026-11-26
 
 ### Ajouté

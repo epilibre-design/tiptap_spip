@@ -215,7 +215,7 @@ test.describe('inline emoji', () => {
 test('bouton de barre : sélection remplacée, SVG décoratif, historique et curseur', async ({ page }) => {
 	await page.evaluate(() => [...window.__tts.instances][0].editor.commands.setTextSelection({ from: 1, to: 3 }));
 	const bouton = page.locator('.tts-toolbar .tts-outil--emoji');
-	await expect(bouton.locator('svg.svg-add-emoji')).toHaveAttribute('aria-hidden', 'true');
+	await expect(bouton.locator('svg')).toHaveAttribute('aria-hidden', 'true');
 	await bouton.click(); await expect(recherche(page)).toBeFocused(); await recherche(page).fill('heart');
 	await panneau(page).getByRole('option', { name: /^❤️, red heart,/ }).click(); await expect(panneau(page)).toHaveCount(0);
 	await page.keyboard.type('x');

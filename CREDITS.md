@@ -25,8 +25,9 @@ recopiées dans `prive/javascript/tiptap_spip.LICENSES.txt`, que `scripts/build.
 
 - [Tiptap](https://tiptap.dev) (Tiptap GmbH) et [ProseMirror](https://prosemirror.net) (Marijn Haverbeke),
   avec `orderedmap`, `rope-sequence` et `w3c-keyname` : licence MIT.
-- [Remix Icon](https://remixicon.com) 4.8.0 (Remix Design) : licence Apache-2.0. Les 34 icônes de la
-  barre d'outils sont recopiées dans `src/ui/icones.js` par `scripts/icones.mjs`. Le paquet est fixé à cette
+- [Remix Icon](https://remixicon.com) 4.8.0 (Remix Design) : licence Apache-2.0. Les icônes de la
+  barre d'outils, dont `emotion-add-line` pour les emojis, sont recopiées dans `src/ui/icones.js`
+  par `scripts/icones.mjs`. Le paquet est fixé à cette
   version : à partir de 4.9.0, Remix Icon est distribué sous la Remix Icon License v1.0, plus restrictive.
   Le README de la 4.8.0 ajoutait à la licence Apache-2.0 une demande, « these icons are not for sale » ;
   l'éditeur a reconnu l'ambiguïté de ces anciens termes en annonçant le changement de licence. tiptap_spip ne
@@ -37,10 +38,6 @@ recopiées dans `prive/javascript/tiptap_spip.LICENSES.txt`, que `scripts/build.
   (Nolan Lawson et contributeurs) : Apache-2.0. Le JSON anglais est distribué sans transformation,
   séparément du bundle ; licences recopiées par le build. Le build retire deux espaces de fin
   de ligne dans des déclarations CSS du picker, sans effet sur le rendu (26 novembre 2026).
-- [Emoji Add](https://www.svgrepo.com/svg/309597/emoji-add), Microsoft,
-  [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) : MIT.
-  SVG original `src/ui/svg-add-emoji.svg`, notice `src/ui/svg-add-emoji.LICENSE` ; le générateur
-  conserve la géométrie, hérite la couleur et retire les métadonnées et identifiants répétés.
 
 ## Données de test
 
