@@ -2,6 +2,20 @@
 
 Statut : proposition de spécifications. Aucune implémentation dans cette livraison.
 
+## Livraison et volume
+
+Cette fonctionnalité constitue une **version mineure dédiée**, cible proposée **1.7.0** après
+la 1.6.0. Elle ajoute un registre SQL de documents en attente avec déclaration, installation
+et mise à niveau du schéma, des compteurs persistants, une tâche de nettoyage, un contexte CVT
+public signé, un aperçu limité et le rattachement au nouveau message. Ce n’est pas une simple
+redirection vers l’envoi natif. La réalisation reste à planifier après validation des specs.
+
+Le premier lot couvre le dépôt avec insertion, ses protections, le cycle de vie des documents
+et l’intégration du rendu. **L’invalidation générale d’une confirmation après modification du
+texte ou des pièces jointes est reportée à un second lot**, sans être un prérequis au premier.
+Le premier conserve le fonctionnement natif : après modification, le visiteur doit cliquer
+de nouveau sur « Prévisualiser » ; confirmer l’ancien aperçu publie le contenu de cet aperçu.
+
 ## Comportement demandé
 
 Quand le formulaire public de forum autorise les pièces jointes, Tiptap doit permettre de
@@ -62,6 +76,60 @@ brouillon courant. Il ne rend pas accessibles aux visiteurs les services génér
 les modèles arbitraires, ni les droits `modifier`, `creer` ou `joindredocument` d’un autre objet.
 Ne pas élargir globalement ces autorisations pour faire fonctionner le dépôt.
 
+## Bornes des envois publics et antispam
+
+Les contrôles s’appliquent à tous les contributeurs utilisant le service public, y compris
+les anonymes. Ils sont obligatoires côté serveur, sans nouvelle case ni formulaire de réglage.
+Les limites Médias et PHP par fichier continuent de s’appliquer en plus des plafonds ci-dessous.
+
+| Portée | Valeur par défaut proposée |
+| --- | --- |
+| Un brouillon, tous ses envois cumulés | 10 fichiers et 20 Mio, soit 20 × 1024 × 1024 octets |
+| Une session, tous ses brouillons sur 24 heures glissantes | 50 fichiers et 100 Mio |
+| Une session, transferts simultanés | 2 au maximum |
+| Une session, créations acceptées sur une minute glissante | 10 au maximum |
+| Une session, tentatives d’envoi sur une minute glissante | 30 au maximum, refus compris |
+| Une adresse IP, tentatives sur 10 minutes glissantes | 120 au maximum, même avec de nouvelles sessions |
+| Une adresse IP, volume accepté sur 24 heures glissantes | 500 Mio au maximum |
+
+Le plafond par brouillon compte également les fichiers retirés du texte. Les budgets de session
+et d’IP comprennent les documents en attente et ceux déjà rattachés pendant la fenêtre : publier,
+abandonner, nettoyer un brouillon ou créer un nouveau brouillon ne remet pas ces budgets à zéro.
+Un nouvel identifiant de session ne contourne pas les plafonds IP. Les compteurs IP utilisent
+une empreinte secrète avec expiration, sans créer un historique permanent des adresses.
+
+Les réservations de nombre, de volume et de concurrence sont atomiques avant la création du
+document et sa copie dans `IMG/`, afin que deux requêtes parallèles ne dépassent pas les plafonds.
+Compter les octets réellement reçus ; ne pas se fier à un nombre fourni par le navigateur.
+Une répétition idempotente réussie ne réserve ni fichier ni volume une seconde fois, mais reste
+une tentative pour le contrôle de rythme. Libérer les réservations d’un envoi échoué ; conserver
+son coût dans le compteur de tentatives. Un dépassement refuse l’envoi sans document ni marqueur
+persistant et indique s’il faut attendre ou réduire le dépôt. Les fichiers temporaires reçus
+par PHP sont supprimés par la voie normale ; ils ne sont pas copiés dans `IMG/` après refus.
+
+L’autorisation de contribuer ne remplace pas l’antispam. **Avant toute création de document**,
+le service vérifie le contexte signé et sa session, la clé native de dépôt et le piège à robots
+du formulaire de forum. Un piège rempli, une clé invalide ou un forum devenu inaccessible
+entraîne un refus, même si les quotas ne sont pas atteints.
+
+Si NoSPAM est actif, enregistrer automatiquement le formulaire CVT d’envoi public dans
+`nospam_lister_formulaires`. Ses pipelines de réception et de vérification doivent donc contrôler
+son propre jeton, ses champs leurres et les noms de champs chiffrés avant `traiter()`.
+Ne pas réutiliser un jeton destiné au formulaire `forum` sous un autre nom de formulaire.
+Les erreurs NoSPAM interdisent la copie et la création du document ; elles ne sont pas ignorées
+au motif que le service est appelé en AJAX. Vérifier cette intégration avec une version NoSPAM
+compatible avec le SPIP testé ; NoSPAM ne devient pas une dépendance obligatoire du plugin.
+Vérifier également le verdict NoSPAM sur l’IP avant le dépôt : une IP bloquée ou suspecte
+ne doit pas obtenir un envoi libre au seul motif que les contrôles de contenu du forum sont
+reportés. Un contrôle complémentaire requis par NoSPAM ne vaut pas accord implicite ; conserver
+son refus tant qu’il n’est pas satisfait par son mécanisme normal, sans le valider automatiquement.
+
+Ne pas appeler artificiellement le `verifier()` complet du forum pour téléverser un fichier :
+il peut exiger un texte complet et déclencher une prévisualisation. La validation du contenu,
+les décisions de spam et la modération du **message** restent exécutées dans le vrai cycle du
+forum lors de sa soumission. Elles ne protègent pas rétroactivement un fichier déjà envoyé :
+les quotas et vérifications propres au service restent nécessaires sans NoSPAM comme avec lui.
+
 ## Parcours dans l’éditeur
 
 1. Au survol d’un éditeur disponible, afficher « Déposer les fichiers » et l’effet de copie.
@@ -73,8 +141,9 @@ Ne pas élargir globalement ces autorisations pour faire fonctionner le dépôt.
    les modifications du texte, comme dans les envois éditoriaux existants.
 4. Après succès, remplacer chaque marqueur par `<docN>` et rendre l’aperçu du document.
    Un échec retire son marqueur, affiche l’erreur et ne laisse aucun raccourci fictif.
-5. « Prévisualiser » et « Envoyer » attendent la fin des envois, puis reprennent exactement
-   l’action demandée. L’abandon explicite des envois retire les marqueurs et conserve le texte.
+5. Les boutons « Prévisualiser » et « Envoyer » du formulaire d’édition attendent la fin des
+   envois, puis reprennent exactement l’action demandée. L’abandon explicite des envois retire
+   les marqueurs et conserve le texte. L’ancien formulaire de confirmation garde son contenu natif.
 6. Lors de la publication effective, rattacher les documents intégrés au nouvel `id_forum`,
    sans les envoyer une seconde fois et sans les rattacher à l’article support ou au parent.
 
@@ -98,8 +167,10 @@ page ont des brouillons distincts, même pour un visiteur connecté identique.
 Conserver un registre persistant côté serveur associant chaque document en attente à son
 brouillon, sa session, son contexte, sa date d’activité et son éventuel message définitif.
 Les identifiants reçus du navigateur ne sont jamais la preuve de cette appartenance. Le choix
-exact du stockage et de son schéma est laissé au plan de réalisation ; ce registre doit permettre
-la reprise après AJAX, la consommation unique et le nettoyage sans dépendre d’un onglet ouvert.
+de son schéma est laissé au plan de réalisation. Il s’agit d’une nouvelle table SQL dédiée,
+déclarée par le plugin et accompagnée de son installation et de ses mises à niveau. Ce registre
+doit permettre la reprise après AJAX, la consommation unique et le nettoyage sans dépendre
+d’un onglet ouvert. Les compteurs de quotas ont eux aussi un stockage persistant et atomique.
 
 Le document est créé par les API Médias, en mode `document`, avec ses contrôles de type réel,
 taille et dimensions. Avant publication il reste en attente, sans liaison à un article ou à
@@ -120,10 +191,12 @@ Le formulaire d’édition **et le formulaire distinct de confirmation** transpo
 signée du même brouillon. La prévisualisation SPIP et les aperçus Tiptap doivent afficher les
 `<docN>` autorisés du brouillon sans exiger qu’un `id_forum` définitif existe déjà.
 
-Après prévisualisation, un ajout ou retrait de document intégré, une modification du texte ou
-un changement de pièce jointe rend la confirmation précédente obsolète. Choix proposé :
-désactiver cette confirmation et inviter à prévisualiser de nouveau, sans soumission automatique.
-Ne pas laisser le visiteur confirmer une ancienne copie du texte qui omettrait le dernier dépôt.
+Dans le premier lot, la confirmation conserve la copie du contenu prévisualisé par SPIP.
+Après un nouveau dépôt ou une modification, une nouvelle prévisualisation est nécessaire
+pour publier ces changements. Si le visiteur confirme malgré tout l’ancien aperçu, rattacher
+seulement les documents référencés dans cette copie effectivement enregistrée ; les nouveaux
+documents omis restent en attente puis sont nettoyés. Ne pas les transformer en pièces jointes.
+L’invalidation automatique de la confirmation et son invitation dédiée relèvent du second lot.
 
 Avant création, vérifier le contexte courant et les documents en attente effectivement
 référencés comme modèles dans le contenu final. Ne pas traiter comme insertion un identifiant
@@ -220,10 +293,16 @@ Garder les API de configuration compatibles SPIP 4/5 (`lire_config()`), sans ré
 d’abonnement, d’antispam, de validation ou de modération du forum. Ne pas accorder aux contributeurs
 les services éditoriaux ordinaires. L’intégration publique ne dépend pas du squelette Escal.
 
-Versions de référence disponibles localement : SPIP 4.2.16, 4.4.31 et 5.0.0-beta ; marqueurs
-`ecrire/inc_version.php` en 4.x et `ecrire/src/SpipVersion.php::VERSION` en 5.0. Le rendu des
-modèles publics diffère selon la version : le plan doit identifier l’adaptation nécessaire
-pour chacune, et les tests vérifier son résultat sans désactiver les protections générales.
+L’[essai jetable de rendu](../experiments/2026-11-27-forum-doc/RESULTATS.md) a été exécuté sur
+SPIP 4.2.16, 4.4.31 et 5.0.0-beta, avant le plan. Le rendu public `#TEXTE` et la prévisualisation
+native affichent l’image en 4.2 sans adaptation ; en 4.4.31 et 5, ils l’affichent lorsque `doc`
+est autorisé pour le contexte `forum`, et le laissent littéral par défaut. Un document en
+attente non lié est également rendu avec cette politique ; `safehtml` reste actif.
+La réalisation doit intégrer l’autorisation par le pipeline prévu par SPIP en 4.4/5, sans
+constante à poser sur le site ; aucune nouvelle autorisation n’est nécessaire en 4.2 testé.
+Cet essai valide la faisabilité du rendu, pas les futurs contrôles d’envoi ou d’appartenance.
+Les marqueurs de version sont `ecrire/inc_version.php` en 4.x et
+`ecrire/src/SpipVersion.php::VERSION` en 5.0.
 Escal local cible SPIP 4.x ; la recette SPIP 5 utilise un squelette compatible.
 
 ## Critères de recette
@@ -233,6 +312,9 @@ Escal local cible SPIP 4.x ; la recette SPIP 5 utilise un squelette compatible.
 | PHP | Capacité déduite du contexte natif ; listes explicites, `*`, formats vides, contribution ou clé refusée ; aucun droit d’édition exigé du visiteur |
 | PHP | Session, contexte et brouillon vérifiés sur envoi, aperçu et confirmation ; token falsifié, expiré ou provenant d’un autre visiteur refusé |
 | PHP | Contrôle réel de type, extension, taille et dimensions ; un PNG ne contourne pas un forum limité à JPG |
+| PHP | Limites à 10 fichiers et 20 Mio par brouillon ; quotas session et IP partagés entre brouillons ; suppression et publication ne remettent pas les compteurs à zéro |
+| PHP | Dépassement, rafale et requêtes parallèles refusés avant copie dans `IMG/` ; réservations atomiques ; rejeu idempotent sans double décompte de volume |
+| PHP | Clé native invalide et piège à robots rempli refusés avant création ; NoSPAM actif : jeton absent, falsifié ou expiré, champ leurre rempli et IP refusée/suspecte bloquent le dépôt ; dépôt valide accepté sans texte de message final |
 | PHP | Registre des documents en attente, identifiant d’envoi idempotent, consommation et nettoyage à 48 heures ; documents liés et pièces jointes natives préservés |
 | Vitest | Dépôt visuel et source : marqueurs suivis, remplacement par `<docN>`, position et ordre, sélection conservée, un événement par étape et par fichier |
 | Vitest | Plusieurs fichiers dont un refusé : fichiers valides insérés dans l’ordre, erreur isolée ; champ natif et pièce jointe courante intacts |
@@ -242,7 +324,7 @@ Escal local cible SPIP 4.x ; la recette SPIP 5 utilise un squelette compatible.
 | Playwright | Même parcours en réponse, avec visiteur connecté sur abonnement, en mode source et avec soumission AJAX |
 | Playwright | Modération a priori : message et documents liés dans l’état attendu, aucun rattachement à un article publié pour contourner l’attente |
 | Playwright | Dépôts multiples dans le texte et pièce jointe native simultanée : documents intégrés visibles dans le texte, pièce jointe séparée visible en vignette, sans double affichage sur le site |
-| Playwright | Nouvelle image ou retrait après prévisualisation : ancienne confirmation invalidée ; nouvelle prévisualisation publie le contenu à jour |
+| Playwright | Nouvelle image après prévisualisation : une nouvelle prévisualisation publie le contenu à jour ; confirmer l’ancien aperçu ne rattache pas les documents absents de son texte, qui restent nettoyables |
 | Playwright | Erreur de saisie, prévisualisations répétées et rechargement AJAX : brouillon conservé, aucun doublon ; deux onglets ou formulaires ne consomment pas les documents de l’autre |
 | Playwright | Retrait avant envoi, abandon, expiration, interruption réseau et nouvel essai : texte préservé, nettoyage des seuls documents inutilisés |
 | Playwright | `<docN>` rendu comme image dans l’éditeur, la prévisualisation et le message final sans `phpbb-to-spip`, avec conservation des modèles déjà autorisés par le site |
@@ -251,6 +333,10 @@ Escal local cible SPIP 4.x ; la recette SPIP 5 utilise un squelette compatible.
 Exécuter les parcours de référence sous Chromium, Firefox et WebKit, sur les environnements
 SPIP 4.2, 4.4 et 5 du projet. La recette du site Escal vérifie les sujets et les réponses,
 la distinction `vu` et le rendu des pièces jointes indépendantes.
+
+Le second lot ajoutera ses tests propres d’invalidation après modification du texte, ajout
+ou retrait de document intégré, changement de pièce jointe native, et isolation entre
+formulaires. Ils ne sont pas des critères de livraison du premier lot.
 
 ## Documentation à mettre à jour lors de la réalisation
 
