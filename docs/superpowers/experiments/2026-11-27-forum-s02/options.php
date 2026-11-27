@@ -77,6 +77,9 @@ function tts_s02_filtrer($texte, ?array $ligne) {
 	if (!is_string($texte) || $texte === '') {
 		return $texte;
 	}
+	if (!preg_match('/<(?:doc|img|emb)\d/i', $texte)) {
+		return $texte;
+	}
 	if ($ligne === null) {
 		$id_auteur = (int) ($GLOBALS['visiteur_session']['id_auteur'] ?? 0);
 		$permis = $id_auteur > 0 ? tts_s02_lies('forum', -$id_auteur) : [];

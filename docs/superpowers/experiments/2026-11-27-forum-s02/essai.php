@@ -143,6 +143,41 @@ if ($phase === 'insert') {
 	exit;
 }
 
+if ($phase === 'cout') {
+	// fil de 200 messages, un sur deux avec <docD1> ; messages supprimés à la fin de la phase
+	$ids = [];
+	for ($i = 0; $i < 200; $i++) {
+		$texte = $i % 2 ? "Message $i <doc{$d['D1']}> fin" : "Message $i sans modèle, avec du *texte* et un [lien->https://example.org].";
+		$ids[] = $id = (int) sql_insertq('spip_forum', ['titre' => "TTS S02 coût $i", 'texte' => $texte, 'objet' => 'article', 'id_objet' => $f['article'], 'statut' => 'publie', 'date_heure' => date('Y-m-d H:i:s')]);
+		if ($i % 2) {
+			// D1 lié à chaque message qui le cite : même rendu avec ou sans filtre
+			sql_insertq('spip_documents_liens', ['id_document' => $d['D1'], 'objet' => 'forum', 'id_objet' => $id, 'vu' => 'oui']);
+		}
+	}
+	$f['forums'] = array_merge($f['forums'], $ids);
+	$sauver();
+	$fond = 'tts_s02_' . $f['s'] . '_cout_' . bin2hex(random_bytes(3));
+	file_put_contents("$root/$fond.html", '#CACHE{0}<BOUCLE_m(FORUMS){id_objet}{objet=article}{statut==.*}{par id_forum}>#TEXTE</BOUCLE_m>');
+	$f['fonds'][] = $fond;
+	$sauver();
+	include_spip('public/assembler');
+	recuperer_fond($fond, ['id_objet' => $f['article']]); // compilation hors mesure
+	$mesures = [];
+	for ($n = 0; $n < 5; $n++) {
+		$t = microtime(true);
+		recuperer_fond($fond, ['id_objet' => $f['article']]);
+		$mesures[] = round((microtime(true) - $t) * 1000, 1);
+	}
+	$filtres = count(array_filter($GLOBALS['tts_s02_journal'], static fn ($e) => $e['quoi'] === 'filtre'));
+	$GLOBALS['tts_s02_journal'] = [];
+	foreach ($ids as $id) {
+		sql_delete('spip_forum', 'id_forum=' . $id);
+		sql_delete('spip_documents_liens', ["objet='forum'", 'id_objet=' . $id]);
+	}
+	$sortie(['messages' => count($ids), 'appels_filtre' => $filtres, 'ms' => $mesures, 'mediane_ms' => (function ($m) { sort($m); return $m[2]; })($mesures)]);
+	exit;
+}
+
 if ($phase === 'cleanup') {
 	foreach ($f['docs'] as $nom => $id) {
 		sql_delete('spip_documents_liens', 'id_document=' . (int) $id);

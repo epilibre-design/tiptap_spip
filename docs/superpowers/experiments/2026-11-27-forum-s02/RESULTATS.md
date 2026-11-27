@@ -72,10 +72,54 @@ variable de processus.
   Un raccourci en code n’est ni rattaché ni modifié par le filtre.
 - **Réutilisation.** Un document rattaché à un message n’est plus en attente : le citer dans un
   autre message le laisse littéral, même pour son auteur. C’est la règle « par message » appliquée
-  au rendu ; à confirmer comme comportement voulu.
+  au rendu ; comportement voulu (Gilles, 27/11).
 - **SPIP 5 et pipelines dynamiques.** SPIP 5 ignore `$GLOBALS['spip_pipeline']` complété par un
   fichier d’options (`DynamicPipelineDeclarationDetector`) : un vrai plugin est nécessaire, ce que
   le plugin Tiptap est déjà.
+
+## Compléments de S02
+
+### Ordre des plugins (lecture du code)
+
+SPIP 5 ordonne les plugins avec le même `plugin_trier()` que SPIP 4.4 (`ecrire/inc/plugin.php`,
+appelé par `SpipLeague\Component\PluginManager\Discovery\PluginOrderResolver`) : un plugin qui
+déclare `utilise nom="forum"` est classé après forum quand forum est actif. L’ordre n’est
+recalculé qu’à l’activation ou à l’actualisation des plugins : ajouter `utilise` au `paquet.xml` de
+`tts_test` et reconstruire les caches (`cache:warmup`) n’a pas changé `var/state/plugins.php`.
+Supprimer ce fichier pour le régénérer n’est **pas** une méthode : la régénération n’a gardé que
+les plugins de la distribution ; l’état sauvegardé a été restauré à l’identique (`cmp`). La
+vérification de bout en bout se fera à la recette, après activation du plugin modifié. Sur SPIP 5,
+un écouteur natif (`AsPipelineListener`) offre aussi une priorité (toutes à 0 aujourd’hui,
+`bin/spip pipeline:listeners`).
+
+### Coût du filtre
+
+Phase `cout` sur 4.4.31 : un fil de 200 messages, dont 100 citent un document **lié** à chacun
+d’eux (même rendu avec ou sans filtre), boucle `FORUMS` complète, médiane de 5 rendus après
+compilation. Le filtre ne requête les liaisons que si le texte contient `<doc`, `<img` ou `<emb`
+suivi d’un chiffre (une requête indexée sur `id_objet` par message concerné).
+
+| Paire | Sans filtre (ms) | Avec filtre (ms) |
+| --- | --- | --- |
+| 1 | 190,9 | 199,4 |
+| 2 | 217,7 | 238,2 |
+| 3 | 193,3 | 197,6 |
+| 4 | 197,3 | 192,1 |
+| 5 | 195,5 | 206,1 |
+
+L’écart (de −3 % à +9 %) reste du même ordre que la variation entre exécutions. Mesure en CLI,
+SQLite, sans cache de page ; une mesure sur MySQL/MariaDB reste à faire si le site cible l’utilise.
+
+### Audit Médias (lecture, 4.4.23, 4.4.31, 5.0-dev)
+
+| Contrôle | Comportement de Médias | Conséquence pour le dépôt en forum |
+| --- | --- | --- |
+| Type | Par l’extension, dans `spip_types_documents` avec `upload='oui'` (`verifier_upload_autorise()`) ; extension inconnue : **mise en zip** si `zip` est envoyable | Le service refuse avant Médias toute extension hors des formats du forum ∩ envoyables ; jamais de mise en zip implicite |
+| Contenu d’image | Si le type réel diffère de l’extension, Médias **renomme** le fichier avec le type réel (un `.jpg` contenant un PNG devient `.png`) | Un forum limité à `jpg` serait contourné : le contrôle actuel du plugin (`finfo` concordant avec l’extension, `tiptap_spip_controler_document()`) doit rester avant Médias |
+| Nettoyage | `sanitizer_document()` : SVG et HTML nettoyés par `safehtml` (`sanitizer/svg.php`, `sanitizer/html.php`) ; autres formats non traités | SVG et HTML acceptables seulement si `safehtml` est actif ; sinon les refuser (Q02) |
+| Poids | `_IMG_MAX_SIZE` (images) ou `_DOC_MAX_SIZE` (autres), en Ko, **non définies par défaut** | Seules les limites PHP s’appliquent par défaut ; les quotas du membre bornent le volume |
+| Dimensions | `_IMG_MAX_WIDTH`/`_IMG_MAX_HEIGHT`, **non définies par défaut**, ignorées pour SVG | Aucune borne de pixels par défaut : risque de coût de traitement (vignettes) ; borne à arbitrer (Q02) |
+| Formats `*` du forum | `forum_documents_acceptes()` rend toutes les clés de `$GLOBALS['tables_mime']`, sans tenir compte de `upload='oui'` | Recouper avec les types envoyables ; `*` n’élargit pas la liste de Médias |
 
 ## Méthode
 
@@ -102,6 +146,8 @@ TTS_S02_FILTRE=0 TTS_S02_SELECT=0 php8.4 "$e" /src/jetables/v4.4.31 "$s/caches" 
 php8.4 "$e" /src/jetables/v4.4.31 "$s/caches" render "$s/f.json"
 php8.4 "$e" /src/jetables/v4.4.31 "$s/caches" previsu "$s/f.json"
 php8.4 "$e" /src/jetables/v4.4.31 "$s/caches" insert "$s/f.json"
+TTS_S02_FILTRE=0 php8.4 "$e" /src/jetables/v4.4.31 "$s/caches" cout "$s/f.json"  # 200 messages, supprimés en fin de phase
+php8.4 "$e" /src/jetables/v4.4.31 "$s/caches" cout "$s/f.json"
 php8.4 "$e" /src/jetables/v4.4.31 "$s/caches" cleanup "$s/f.json"
 ```
 

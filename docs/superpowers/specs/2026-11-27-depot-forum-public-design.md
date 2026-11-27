@@ -265,13 +265,15 @@ et 5.0-dev, avec les deux formes du traitement natif. Conditions de réalisation
 - le traitement passe `isset($SP) ? ($Pile[$SP] ?? []) : null` : la ligne de la boucle, ou `null`
   dans `appliquer_traitement_champ()`, c’est-à-dire la prévisualisation ;
 - forum **affecte** ce traitement dans `declarer_tables_interfaces` : le pipeline du plugin doit
-  passer après. `paquet.xml` déclare `utilise nom="forum"` ; l’ordre obtenu après activation est à
-  vérifier sur SPIP 5, où `tiptap_spip` est aujourd’hui chargé avant `forum`.
+  passer après. `paquet.xml` déclare `utilise nom="forum"` : `plugin_trier()`, commun à 4.4 et 5,
+  classe alors le plugin après forum à l’activation ; à constater à la recette sur SPIP 5, où
+  `tiptap_spip` est aujourd’hui chargé avant `forum`.
 
-Le coût des requêtes de liaison reste à mesurer.
+Le filtre ne requête les liaisons que pour un texte contenant un modèle de document ; sur un fil de
+200 messages, son coût reste dans la variation entre rendus (essai S02).
 
-Conséquence de la règle : un document rattaché à un message n’est plus en attente. Le citer dans
-un autre message le laisse littéral, même pour son auteur.
+Conséquence de la règle, **voulue** (Gilles, 27/11) : un document rattaché à un message n’est plus
+en attente. Le citer dans un autre message le laisse littéral, même pour son auteur.
 
 Les autres modèles autorisés par le site et l’interdiction des modèles dangereux sont conservés.
 Les traitements `safehtml` restent actifs. Le rendu des messages enregistrés ne disparaît pas si le
@@ -353,15 +355,15 @@ Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépenda
 
 ## Travaux préalables au plan
 
-- **S02** : essai du filtre et du rattachement fait ([résultats](../experiments/2026-11-27-forum-s02/RESULTATS.md)) ;
-  restent l’ordre des plugins sur SPIP 5 après activation, le coût des requêtes et l’audit Médias
-  (types, tailles, dimensions).
+- **S02** : fait ([résultats](../experiments/2026-11-27-forum-s02/RESULTATS.md)) : filtre, rattachement,
+  ordre des plugins (lecture), coût, audit Médias. Reste à constater l’ordre sur SPIP 5 à la recette.
 - **Q05** : reconnaissance commune de `doc`, `img` et `emb` pour l’aperçu, le rattachement et le
   filtre ; prototypée avec `echappe_html(…, true)` et `Spip\Texte\Collecteur\Modeles`, tests à
   écrire (paramètres, liens, échappements autres que `<code>`).
 - **S04** : invariants du cycle de vie, idempotence de l’envoi et du rattachement, coordination
   du rattachement et du nettoyage sous le verrou par auteur, reprise après panne.
-- **Q02** : formats acceptés avec `*` et contenus actifs.
+- **Q02** : formats acceptés avec `*`, SVG et HTML (nettoyés seulement si `safehtml` est actif), et
+  borne de pixels : Médias n’en impose aucune par défaut (`_IMG_MAX_WIDTH`/`_IMG_MAX_HEIGHT`).
 - **Q03** : verrou par auteur sur SQLite et MySQL/MariaDB, expiration en cas de requête
   interrompue.
 - **S03** : exposition réelle de `IMG/` avant et après modération (Q01).
