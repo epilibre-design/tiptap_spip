@@ -55,7 +55,8 @@ const porteFichiers = (event) => [...(event.dataTransfer?.types ?? [])].includes
  * Glisser commencé dans une zone d'édition de la page (spec durcissement, O1) : éditeur principal,
  * sous-éditeur de note ou de multi, autre instance. Partagé par les instances. view.dragging ne
  * suffit pas : celui de l'éditeur principal ignore les sous-éditeurs, et ProseMirror le remet à null
- * avant la remontée du drop. Un dragstart ne vient jamais d'un fichier du système.
+ * avant la remontée du drop. Un dragstart ne vient jamais d'un fichier du système. Le textarea du mode
+ * source n'est pas une zone d'édition ProseMirror : son glisser de texte reste natif.
  */
 const glisserEnCours = { interne: false };
 const finGlisser = () => {
@@ -104,15 +105,18 @@ export class DepotFichiers {
 			this.survol(false);
 			this.deposer(event);
 		};
-		this.onDebutGlisser = () => {
-			glisserEnCours.interne = true;
+		this.onDebutGlisser = (event) => {
+			const origine = event.target?.nodeType === Node.ELEMENT_NODE ? event.target : event.target?.parentElement;
+			if (origine?.closest('.ProseMirror')) glisserEnCours.interne = true;
 		};
-		// remontée, après la vue ciblée : hors de la zone éditable, le navigateur n'ouvre pas le fichier
+		// remontée, après la vue ciblée : hors de la zone éditable, le navigateur n'ouvre pas le fichier.
+		// Sans Files (texte seul), rien à cacher ni à annuler : un textarea en mode source le reçoit
 		this.onRemontee = (event) => {
 			if (!glisserEnCours.interne) return;
+			if (event.type === 'drop') finGlisser();
+			if (!porteFichiers(event)) return;
 			event.stopPropagation();
 			if (!event.defaultPrevented) event.preventDefault();
-			if (event.type === 'drop') finGlisser();
 		};
 		wrapper.addEventListener('dragstart', this.onDebutGlisser, true);
 		wrapper.addEventListener('dragend', finGlisser, true);

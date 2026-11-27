@@ -326,6 +326,32 @@ describe('glisser interne (spec durcissement, O1)', () => {
 		expect(vus).toEqual([]);
 	});
 
+	/** Glisser de texte seul : le dataTransfer ne porte pas Files. */
+	const glisserTexte = (cible, type) => {
+		const event = new Event(type, { bubbles: true, cancelable: true });
+		Object.defineProperty(event, 'dataTransfer', { value: { types: ['text/plain'], files: [], dropEffect: 'none', getData: () => 'mot' } });
+		cible.dispatchEvent(event);
+		return event;
+	};
+
+	it('texte glissé dans le textarea en mode source : déplacement natif préservé', () => {
+		const instance = monterInstance('Texte', services(), { mode: 'source' });
+		const vus = ancetre();
+		debut(instance.textarea);
+		expect(glisserTexte(instance.textarea, 'dragover').defaultPrevented).toBe(false);
+		expect(glisserTexte(instance.textarea, 'drop').defaultPrevented).toBe(false);
+		expect(vus).toEqual(['dragover', 'drop']);
+	});
+
+	it('texte glissé de l’éditeur vers le textarea d’une autre instance en mode source : non annulé', () => {
+		document.body.innerHTML = '<form><textarea class="inserer_barre_edition" name="a">A</textarea></form><form><textarea class="inserer_barre_edition" name="b">B</textarea></form>';
+		tiptap_spip_init();
+		const [a, b] = [...instances];
+		b.toggleMode({ focus: false });
+		debut(a.editor.view.dom);
+		expect(glisserTexte(b.textarea, 'drop').defaultPrevented).toBe(false);
+	});
+
 	it('destroy : écouteurs du document retirés avec la dernière instance seulement', () => {
 		document.body.innerHTML = '<form><textarea class="inserer_barre_edition" name="a">A</textarea></form><form><textarea class="inserer_barre_edition" name="b">B</textarea></form>';
 		tiptap_spip_init();
