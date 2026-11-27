@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DOMSerializer } from '@tiptap/pm/model';
+import { createEditor } from '../../src/editor/createEditor.js';
+import { serialize } from '../../src/spip/index.js';
 import { assainirContenu, assainirParties, lireModeleHtml, reconstruireModele, techniquesDe } from '../../src/editor/collageSur.js';
 
 const doc999999 = { name: 'doc', id: '999999', params: [], source: '<doc1>' };
@@ -94,5 +97,79 @@ describe('assainirContenu', () => {
 		expect(assainirContenu([null, 3, { text: 'sans type' }, { type: 'text', text: 'ok' }], TECHNIQUES)).toEqual([{ type: 'text', text: 'ok' }]);
 		expect(assainirParties(null, TECHNIQUES)).toEqual([]);
 		expect(assainirParties([null, { lang: 'fr' }], TECHNIQUES)).toEqual([{ lang: 'fr', content: [] }]);
+	});
+});
+
+let editor;
+afterEach(() => {
+	editor?.destroy();
+	editor = null;
+	document.body.innerHTML = '';
+});
+
+const monter = (source, options = {}) => {
+	document.body.innerHTML = '<div></div>';
+	editor = createEditor({ element: document.body.firstChild, source, ...options });
+	return editor;
+};
+/** Colle `html` en fin de document, comme un collage du navigateur (jsdom n'a pas ClipboardEvent). */
+const coller = (html) => {
+	editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+	editor.view.pasteHTML(html, new Event('paste'));
+};
+const balise = (tag, attribut, valeur, texte = 'contenu externe') => {
+	const el = document.createElement(tag);
+	el.setAttribute(attribut, typeof valeur === 'string' ? valeur : JSON.stringify(valeur));
+	el.textContent = texte;
+	return el.outerHTML;
+};
+const source = () => serialize(editor.getJSON());
+/**
+ * HTML des éléments du document qui correspondent à `selecteur`, produit comme pour le
+ * presse-papiers (DOMSerializer, sans les NodeViews).
+ */
+const htmlDe = (selecteur) => {
+	const div = document.createElement('div');
+	div.append(DOMSerializer.fromSchema(editor.schema).serializeFragment(editor.state.doc.content));
+	return [...div.querySelectorAll(selecteur)].map((el) => el.outerHTML).join('');
+};
+
+describe('modèle collé depuis du HTML (O2, premier niveau)', () => {
+	it('cohérent : conservé', () => {
+		monter('Avant');
+		coller(balise('span', 'data-tts-model', { name: 'doc', id: '999999', params: [], source: '<doc999999>' }));
+		expect(source()).toContain('<doc999999>');
+	});
+
+	it('champs contredisant la source : la source fait foi, malgré le parseHTML de l’attribut', () => {
+		monter('Avant');
+		coller(balise('span', 'data-tts-model', doc999999));
+		expect(source()).toContain('<doc1>');
+		expect(source()).not.toContain('999999');
+	});
+
+	it('en bloc : même règle', () => {
+		monter('Avant');
+		coller(balise('div', 'data-tts-model', doc999999));
+		expect(source()).toContain('<doc1>');
+		expect(source()).not.toContain('999999');
+	});
+
+	it('null, JSON invalide, source absente ou invalide : texte, sans erreur de sérialisation', () => {
+		for (const valeur of ['null', '{pas du json', '{}', JSON.stringify({ source: 'pas un modèle' })]) {
+			monter('Avant');
+			coller(balise('span', 'data-tts-model', valeur));
+			expect(source()).toContain('contenu externe');
+			expect(source()).not.toContain('<doc');
+			editor.destroy();
+			editor = null;
+		}
+	});
+
+	it('copier-coller interne d’un modèle, en ligne et en bloc : inchangé', () => {
+		monter('a <doc3|left> b\n\n<doc4>\n\nfin');
+		coller(htmlDe('[data-tts-model]'));
+		expect(source().match(/<doc3\|left>/g)).toHaveLength(2);
+		expect(source().match(/<doc4>/g)).toHaveLength(2);
 	});
 });

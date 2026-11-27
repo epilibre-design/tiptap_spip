@@ -28,6 +28,7 @@ import { SpipAnomalies } from './anomalies.js';
 import { coloration, colorationActive } from './coloration.js';
 import { SpipEdition } from './edition.js';
 import { SpipPasteImage } from './marqueurEnvoi.js';
+import { lireModeleHtml } from './collageSur.js';
 import { apercu, partieAffichee } from './texte.js';
 import { label as libelle } from '../ui/labels.js';
 import { config } from '../config.js';
@@ -328,17 +329,15 @@ const SpipAnchor = Node.create({
 	renderHTML: ({ node, HTMLAttributes }) => ['span', { ...HTMLAttributes, class: 'tts-anchor' }, `#${node.attrs.name}`],
 });
 
-/** Attribut model (spec 03 §4), transporté en JSON dans le HTML pour le copier-coller interne. */
+/**
+ * Attribut model (spec 03 §4), transporté en JSON dans le HTML pour le copier-coller interne. La
+ * source fait foi (spec durcissement, O2) : contrôlé ici, car Tiptap applique ce parseHTML après le
+ * getAttrs de la règle et l'écraserait.
+ */
 const modelAttributes = () => ({
 	model: {
 		default: null,
-		parseHTML: (el) => {
-			try {
-				return JSON.parse(el.getAttribute('data-tts-model'));
-			} catch {
-				return null;
-			}
-		},
+		parseHTML: lireModeleHtml,
 		renderHTML: (a) => ({ 'data-tts-model': JSON.stringify(a.model) }),
 	},
 });
@@ -351,7 +350,8 @@ const SpipModel = Node.create({
 	atom: true,
 	selectable: true,
 	addAttributes: modelAttributes,
-	parseHTML: () => [{ tag: 'span[data-tts-model]' }],
+	// sans source valide : pas un modèle, ProseMirror garde le texte
+	parseHTML: () => [{ tag: 'span[data-tts-model]', getAttrs: (el) => (lireModeleHtml(el) ? {} : false) }],
 	renderHTML: ({ node, HTMLAttributes }) => ['span', { ...HTMLAttributes, ...ariaModele(node.attrs.model), class: 'tts-model' }, node.attrs.model?.source ?? ''],
 });
 
@@ -363,7 +363,7 @@ const SpipModelBlock = Node.create({
 	selectable: true,
 	draggable: true,
 	addAttributes: modelAttributes,
-	parseHTML: () => [{ tag: 'div[data-tts-model]' }],
+	parseHTML: () => [{ tag: 'div[data-tts-model]', getAttrs: (el) => (lireModeleHtml(el) ? {} : false) }],
 	renderHTML: ({ node, HTMLAttributes }) => ['div', { ...HTMLAttributes, ...ariaModele(node.attrs.model), class: 'tts-model tts-model-block' }, node.attrs.model?.source ?? ''],
 });
 
