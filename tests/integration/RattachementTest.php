@@ -101,6 +101,32 @@ final class RattachementTest extends SiteTestCase {
 		$this->assertSame(['forum:' . $id], $this->liens($p));
 	}
 
+	/**
+	 * Refus de toute liaison d'un document à un message (forum, id positif), le temps de $faire :
+	 * déclencheur SQLite temporaire, propre à la connexion du test.
+	 */
+	private function sansLiaisonAuMessage(callable $faire) {
+		$pdo = $GLOBALS['connexions'][0]['link'] ?? null;
+		if (!$pdo instanceof PDO || $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'sqlite') {
+			$this->markTestSkipped('site jetable SQLite requis');
+		}
+		$pdo->exec("CREATE TEMP TRIGGER tts_refus_liaison BEFORE INSERT ON spip_documents_liens WHEN NEW.objet = 'forum' AND NEW.id_objet > 0 BEGIN SELECT RAISE(ABORT, 'tts'); END");
+		try {
+			return $faire();
+		} finally {
+			$pdo->exec('DROP TRIGGER IF EXISTS tts_refus_liaison');
+		}
+	}
+
+	public function testEchecDeLiaisonDocumentGardeEnAttente(): void {
+		$p = $this->deposer($this->membre);
+		$id = $this->message($this->article, $this->membre, "<doc$p>");
+		$this->assertSame([], $this->sansLiaisonAuMessage(fn () => tiptap_spip_forum_rattacher($id, $this->membre, "<doc$p>", 0.5)), 'aucun rattachement annoncé');
+		$this->assertSame(['forum:' . (-$this->membre)], $this->liens($p), 'liaison d’attente conservée');
+		$this->assertSame([$p], tiptap_spip_forum_rattacher($id, $this->membre, "<doc$p>", 0.5), 'rattaché une fois la liaison possible');
+		$this->assertSame(['forum:' . $id], $this->liens($p));
+	}
+
 	public function testVerrouOccupeMessageCreeDocumentsEnAttente(): void {
 		$p = $this->deposer($this->membre);
 		$verrou = tiptap_spip_forum_verrou($this->membre, 0.0);

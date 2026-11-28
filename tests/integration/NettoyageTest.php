@@ -85,6 +85,34 @@ final class NettoyageTest extends SiteTestCase {
 		$this->assertSame(['forum:' . $message], $this->liens($p));
 	}
 
+	/**
+	 * Refus de toute liaison d'un document à un message (forum, id positif), le temps de $faire :
+	 * déclencheur SQLite temporaire, propre à la connexion du test.
+	 */
+	private function sansLiaisonAuMessage(callable $faire) {
+		$pdo = $GLOBALS['connexions'][0]['link'] ?? null;
+		if (!$pdo instanceof PDO || $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'sqlite') {
+			$this->markTestSkipped('site jetable SQLite requis');
+		}
+		$pdo->exec("CREATE TEMP TRIGGER tts_refus_liaison BEFORE INSERT ON spip_documents_liens WHEN NEW.objet = 'forum' AND NEW.id_objet > 0 BEGIN SELECT RAISE(ABORT, 'tts'); END");
+		try {
+			return $faire();
+		} finally {
+			$pdo->exec('DROP TRIGGER IF EXISTS tts_refus_liaison');
+		}
+	}
+
+	public function testEchecDeLiaisonALaRepriseDocumentGardeEnAttente(): void {
+		$p = $this->deposer();
+		$this->vieillir($p, 3600);
+		$message = $this->message($this->article, $this->membre, "<doc$p>", 'publie', ['date_heure' => date('Y-m-d H:i:s', time() - 60)]);
+		$r = $this->sansLiaisonAuMessage(fn () => tiptap_spip_forum_entretenir($this->membre, time()));
+		$this->assertSame([], $r['repris']);
+		$this->assertSame(['forum:' . (-$this->membre)], $this->liens($p));
+		$this->assertSame([$p], tiptap_spip_forum_entretenir($this->membre, time())['repris']);
+		$this->assertSame(['forum:' . $message], $this->liens($p));
+	}
+
 	public function testTableDEnvoisEpuree(): void {
 		$p = $this->deposer();
 		$this->vieillir($p, 49 * 3600);

@@ -202,14 +202,23 @@ function tiptap_spip_forum_creer(array $fichier, int $id_auteur, string $envoi, 
 
 /**
  * Rattache un document en attente à un message : liaison vu=oui, retrait de -id_auteur, statut
- * recalculé par Médias (objet_associer() ne le fait pas). Sous le verrou du membre.
+ * recalculé par Médias (objet_associer() ne le fait pas). Sous le verrou du membre. La liaison
+ * d'attente n'est retirée qu'une fois la liaison au message lue en base : sinon le document, lié à
+ * rien, échapperait à la reprise et au nettoyage. objet_associer() rend 0 aussi pour un lien déjà
+ * présent : la base seule décide.
+ *
+ * @return bool  liaison au message confirmée
  */
-function tiptap_spip_forum_lier(int $id_document, int $id_forum, int $id_auteur): void {
+function tiptap_spip_forum_lier(int $id_document, int $id_forum, int $id_auteur): bool {
 	include_spip('action/editer_liens');
 	include_spip('action/editer_document');
 	objet_associer(['document' => $id_document], ['forum' => $id_forum], ['vu' => 'oui']);
+	if (!sql_countsel('spip_documents_liens', ['id_document=' . $id_document, "objet='forum'", 'id_objet=' . $id_forum])) {
+		return false;
+	}
 	sql_delete('spip_documents_liens', ['id_document=' . $id_document, "objet='forum'", 'id_objet=' . (-$id_auteur)]);
 	document_instituer($id_document);
+	return true;
 }
 
 /**
@@ -228,11 +237,13 @@ function tiptap_spip_forum_rattacher(int $id_forum, int $id_auteur, string $text
 		return null;
 	}
 	try {
-		$ids = array_values(array_intersect($designes, tiptap_spip_forum_en_attente_ids($id_auteur)));
-		foreach ($ids as $id_document) {
-			tiptap_spip_forum_lier($id_document, $id_forum, $id_auteur);
+		$rattaches = [];
+		foreach (array_intersect($designes, tiptap_spip_forum_en_attente_ids($id_auteur)) as $id_document) {
+			if (tiptap_spip_forum_lier($id_document, $id_forum, $id_auteur)) {
+				$rattaches[] = $id_document;
+			}
 		}
-		return $ids;
+		return $rattaches;
 	} finally {
 		tiptap_spip_forum_liberer($verrou);
 	}
@@ -309,8 +320,10 @@ function tiptap_spip_forum_entretenir(int $id_auteur, int $maintenant): ?array {
 			foreach ($attente as $id_document => $d) {
 				foreach ($messages as $m) {
 					if ($m['date_heure'] >= $d['date'] && in_array($id_document, tiptap_spip_forum_documents((string) $m['texte']), true)) {
-						tiptap_spip_forum_lier($id_document, (int) $m['id_forum'], $id_auteur);
-						$repris[] = $id_document;
+						// échec : le document reste en attente, repris à la prochaine passe
+						if (tiptap_spip_forum_lier($id_document, (int) $m['id_forum'], $id_auteur)) {
+							$repris[] = $id_document;
+						}
 						continue 2;
 					}
 				}
