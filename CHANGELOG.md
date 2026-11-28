@@ -1,4 +1,9 @@
-## [1.7.0] - 2026-11-28
+## [2.0.0-beta] - 2026-11-28
+
+### Rupture de compatibilité
+
+- Le plugin demande désormais SPIP 4.4.23 au moins (jusqu’à SPIP 5) : SPIP 4.2, 4.3 et les versions
+  de SPIP 4.4 antérieures à 4.4.23 ne sont plus prises en charge.
 
 ### Ajouté
 
@@ -30,7 +35,6 @@
 
 - Le bouton Emoji utilise `emotion-add-line` de Remix Icon 4.8.0, comme les autres icônes
   de la barre. L’ancien SVG Microsoft et sa notice dédiée sont retirés.
-- Compatibilité minimale relevée à SPIP 4.4.23.
 
 ## [1.6.0] - 2026-11-26
 

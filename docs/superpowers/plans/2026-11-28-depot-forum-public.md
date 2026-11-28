@@ -1,4 +1,4 @@
-# Dépôt de documents dans les forums publics (1.7.0) — plan de réalisation
+# Dépôt de documents dans les forums publics (2.0.0) — plan de réalisation
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -31,10 +31,10 @@ PHPUnit 12.5, JavaScript ES modules, Vitest 3.2.4 (jsdom), Playwright 1.61.
 ## Global Constraints
 
 - Compatibilité du plugin : **`[4.4.23;5.*]`** dans `paquet.xml` (actuellement `[4.2.0;5.*]`).
-- Version cible : **1.7.0**. Ni table SQL ni réglage ajoutés.
+- Version cible : **2.0.0**, publiée d’abord en 2.0.0-beta (décision de Gilles du 28 novembre 2026 : la compatibilité minimale relevée est une rupture). Ni table SQL ni réglage ajoutés.
 - Membres connectés seulement (`id_auteur > 0`, tout statut) ; anonymes : ni dépôt dans l’éditeur ni
   service, champ natif « Ajouter un document » inchangé.
-- Dépôt **indisponible si la méta `creer_htaccess` vaut `oui`** (exclusion provisoire de la 1.7.0).
+- Dépôt **indisponible si la méta `creer_htaccess` vaut `oui`** (exclusion provisoire de la 2.0.0).
 - Fichiers déposés accessibles par leur adresse avant modération (conséquence acceptée par Gilles) :
   ne rien ajouter qui le contredise, ne rien promettre de plus dans la documentation.
 - Quotas par membre, sans réglage : **10 fichiers et 20 Mio en attente ; 50 fichiers et 100 Mio sur
@@ -1429,7 +1429,7 @@ function tiptap_spip_forum_disponible(string $objet, int $id_objet, int $id_foru
 	if (tiptap_spip_config()['public'] !== 'oui' || !test_plugin_actif('medias') || !test_plugin_actif('forum')) {
 		return false;
 	}
-	// exclusion provisoire de la 1.7.0 (S03) : l'aperçu du membre fabriquerait une adresse signée valable pour tous
+	// exclusion provisoire de la 2.0.0 (S03) : l'aperçu du membre fabriquerait une adresse signée valable pour tous
 	if (($GLOBALS['meta']['creer_htaccess'] ?? '') === 'oui') {
 		return false;
 	}
@@ -3903,8 +3903,8 @@ Ajouter, dans le style de chaque page :
 
 - [ ] **Step 3: Version et journal**
 
-Dans `paquet.xml`, `version="1.6.0"` devient `version="1.7.0"`. Ajouter en tête de `CHANGELOG.md`
-une entrée 1.7.0 au format des précédentes : dépôt dans le texte des forums publics pour les
+Dans `paquet.xml`, `version="1.6.0"` devient `version="2.0.0-beta"`. Ajouter en tête de `CHANGELOG.md`
+une entrée 2.0.0-beta au format des précédentes : dépôt dans le texte des forums publics pour les
 membres ; `doc`, `img` et `emb` affichés dans les forums pour les seuls documents du message ;
 compatibilité minimale SPIP 4.4.23 ; tâche horaire de nettoyage.
 

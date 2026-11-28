@@ -1,6 +1,6 @@
 # Installer le plugin
 
-Le plugin fonctionne avec **SPIP 4.2, 4.3, 4.4 et 5**. Un accès de webmestre est nécessaire pour l’installer et l’activer.
+Le plugin fonctionne avec **SPIP 4.4 (à partir de 4.4.23) et 5**. Un accès de webmestre est nécessaire pour l’installer et l’activer.
 
 ## Installation standard
 

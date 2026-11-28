@@ -57,7 +57,7 @@ function tiptap_spip_forum_disponible(string $objet, int $id_objet, int $id_foru
 	if (tiptap_spip_config()['public'] !== 'oui' || !test_plugin_actif('medias') || !test_plugin_actif('forum')) {
 		return false;
 	}
-	// exclusion provisoire de la 1.7.0 (S03) : l'aperçu du membre fabriquerait une adresse signée valable pour tous
+	// exclusion provisoire de la 2.0.0 (S03) : l'aperçu du membre fabriquerait une adresse signée valable pour tous
 	if (($GLOBALS['meta']['creer_htaccess'] ?? '') === 'oui') {
 		return false;
 	}

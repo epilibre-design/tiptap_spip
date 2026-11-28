@@ -248,7 +248,7 @@ et par l'e2e.
 - Suppression du document quand le rédacteur retire `<docN>` : non, comme dans SPIP (le document reste dans
   la boîte « Documents »).
 
-### Contexte de contribution (forums publics, version 1.7.0)
+### Contexte de contribution (forums publics, version 2.0.0)
 
 Le dépôt dans le texte des forums publics est décrit par
 [la proposition du lot 2](../superpowers/specs/2026-11-27-depot-forum-public-design.md). Il réutilise

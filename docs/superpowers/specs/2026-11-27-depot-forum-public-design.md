@@ -27,7 +27,7 @@ plan ») :
 | Antispam | NoSPAM, piège à robots, verdict IP avant dépôt | Hors périmètre ; le contexte CVT signé lié à la session et la clé native de dépôt restent contrôlés |
 | Aperçu (Q07) | Règle à écrire | Seuls les documents en attente du membre, sous `doc`, `img` ou `emb` |
 | Rendu public | Autoriser `doc` dans le contexte `forum` | Autoriser `doc`, `img` et `emb`, avec un **filtre au rendu** sur tous les champs du contexte `forum` (texte, notes, titre, nom du site) et une **garde à l’inclusion** des modèles de document, qui neutralisent les documents étrangers au message ou, en prévisualisation, au membre ; texte enregistré non modifié |
-| Compatibilité | SPIP 4.2, 4.4 et 5 | **SPIP 4.4.23 et 5** : la 1.7.0 relève la compatibilité minimale du plugin, plutôt que du code propre aux versions anciennes (décision de Gilles ; 4.4.23 établie par S02) |
+| Compatibilité | SPIP 4.2, 4.4 et 5 | **SPIP 4.4.23 et 5** : la 2.0.0 relève la compatibilité minimale du plugin, plutôt que du code propre aux versions anciennes (décision de Gilles ; 4.4.23 établie par S02) |
 
 Les autres choix de la proposition initiale sont conservés : envoi anticipé, rattachement au
 nouveau message, distinction `vu=oui` / `vu=non`, configuration du forum comme référence,
@@ -35,7 +35,7 @@ confirmation native de l’aperçu, adaptation des boucles d’Escal.
 
 ## Livraison
 
-Version mineure dédiée, cible **1.7.0** après la 1.6.0. Elle ajoute un contexte de services de
+Version majeure, cible **2.0.0** après la 1.6.0 (publiée d’abord en 2.0.0-beta), car la compatibilité minimale relevée est une rupture. Elle ajoute un contexte de services de
 contribution, le rattachement au nouveau message, une tâche de nettoyage, des quotas par membre,
 une règle d’aperçu propre au forum et la politique de rendu de `doc` dans les forums. Elle
 n’ajoute ni table SQL ni réglage. Elle **relève la compatibilité du plugin à SPIP 4.4.23**
@@ -93,7 +93,7 @@ Le dépôt est disponible si toutes ces conditions sont réunies :
    d’abonnement et de modération) ;
 4. `forum_documents_acceptes()` renvoie au moins un format ;
 5. le plugin Médias est actif ;
-6. la méta `creer_htaccess` ne vaut pas `oui` (exclusion provisoire de la 1.7.0, section
+6. la méta `creer_htaccess` ne vaut pas `oui` (exclusion provisoire de la 2.0.0, section
    « Exposition des fichiers »).
 
 Le serveur calcule cette capacité depuis le contexte CVT réel et la revérifie **à chaque envoi et
@@ -420,7 +420,7 @@ de réduction, sans nouvelle politique d’accès, sont **retenues** :
 2. **purge des vignettes** : le nettoyage, et la suppression d’un document de forum, effacent aussi
    ses réductions de `local/cache-vignettes/` (même nom de base, suffixe de hachage).
 
-Le fonctionnement sur un site à `creer_htaccess=oui` (Accès restreint) est **hors de la 1.7.0**
+Le fonctionnement sur un site à `creer_htaccess=oui` (Accès restreint) est **hors de la 2.0.0**
 (décision de Gilles, provisoire) : l’aperçu du membre y demanderait d’autoriser, pour lui seul, la vue
 de ses documents en attente, ce qui fabriquerait une adresse signée valable pour tous. Le dépôt y est
 indisponible (condition 6 de « Disponibilité »), le champ natif reste inchangé, et la documentation
