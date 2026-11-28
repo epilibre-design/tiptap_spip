@@ -36,6 +36,12 @@ To create or edit a table, see [Tables](tableaux.md).
 Place the cursor in a paragraph or select several paragraphs, then click **Quote**. Click it
 again to remove the quotation.
 
+**Short quotation**. With the
+[Citations bien balisées](https://contrib.spip.net/Citations-bien-balisees) plugin, select a few
+words in a paragraph and click **Quote**: they are wrapped in `<quote>…</quote>` and displayed
+between quotation marks. With the cursor inside a short quotation, **Quote** removes it. A short
+quotation fits on one line: a note of several paragraphs is not accepted inside it.
+
 **Poetry** preserves the line breaks in a passage. Select the paragraphs and click **Poetry**;
 click it again to return to ordinary text.
 

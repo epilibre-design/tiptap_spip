@@ -36,6 +36,13 @@ Pour créer ou modifier un tableau, consultez la page [Tableaux](tableaux.md).
 Placez le curseur dans un paragraphe ou sélectionnez plusieurs paragraphes, puis cliquez sur
 **Citation**. Cliquez de nouveau pour retirer la citation.
 
+**Citation courte**. Avec le plugin
+[Citations bien balisées](https://contrib.spip.net/Citations-bien-balisees), sélectionnez
+quelques mots dans un paragraphe puis cliquez sur **Citation** : ils sont entourés de
+`<quote>…</quote>` et s’affichent entre guillemets. Le curseur placé dans une citation courte,
+**Citation** la retire. Une citation courte tient sur une ligne : une note de plusieurs
+paragraphes n’y est pas acceptée.
+
 **Poésie** conserve les retours à la ligne d’un passage. Sélectionnez les paragraphes concernés,
 puis cliquez sur **Poésie** ; cliquez de nouveau pour revenir au texte courant.
 

@@ -1,3 +1,11 @@
+## [Non publié]
+
+### Ajouté
+
+- Citations courtes avec le plugin Citations bien balisées : `<quote>…</quote>` au fil du texte
+  s’affiche entre guillemets dans l’éditeur, et le bouton **Citation** entoure la sélection d’une
+  citation courte (sans sélection, il crée toujours une citation de bloc).
+
 ## [2.0.0-beta] - 2026-11-28
 
 ### Rupture de compatibilité

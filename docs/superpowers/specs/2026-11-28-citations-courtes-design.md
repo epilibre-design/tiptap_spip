@@ -1,7 +1,8 @@
 # Citations courtes (`<quote>` en ligne)
 
-Statut : design validé par le demandeur, révisé après la relecture de Codex (ordre des marks,
-relecture de `<br />`, contenus multilignes refusés, collage HTML, imbrication, bouton), à planifier. Ticket :
+Statut : implémentée (branche `feat/citations-courtes`), après validation par le demandeur et
+relecture de Codex (ordre des marks, relecture de `<br />`, contenus multilignes refusés, collage
+HTML, imbrication, bouton). Ticket :
 [tiptap_spip#21](https://git.spip.net/spip-contrib-extensions/tiptap_spip/-/work_items/21).
 
 ## Besoin
@@ -174,6 +175,20 @@ Option active :
   majuscules) restent signalés comme aujourd'hui.
 
 Sans l'option, rien ne change.
+
+## Précisions de l'implémentation
+
+- La lecture est activée par la règle d'écriture de `spipQuote` (`renderSpip`, déclarée seulement
+  avec l'option) : `citationsLues()` dans `src/spip/citations.js`. Les analyses imbriquées en
+  héritent comme de toute règle.
+- Les balises sont analysées dans leur contexte : texte d'un lien, d'une note. Le plugin, lui, voit
+  la ligne entière ; une divergence (citation qui chevauche un lien ou une note) laisse les balises
+  brutes, donc l'anomalie actuelle.
+- Une note insérée au milieu d'une citation courte prend la mark, pour ne pas couper la citation
+  en deux.
+- Retours à la ligne admis : seulement ceux de `<html>` et des backticks (oracle, cas 8 et 14).
+- Limite connue : les popovers de modèle et de fragment brut se ferment même quand le filtre de
+  refus rejette la modification ; la saisie est alors perdue (le message de refus s'affiche).
 
 ## Tests
 

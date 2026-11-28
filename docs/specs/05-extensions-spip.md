@@ -287,6 +287,27 @@ Lot L4.2 :
 | `<br>` HTML | `hardBreak` sérialisé `\n_ ` (normalisation dans les blocs modifiés uniquement) |
 | HTML inline inconnu (`<span style>`) | `spipRawInline` |
 
+### Citations courtes (citations_bb)
+
+Avec le plugin citations_bien_balisees (`citations_bb`, option `citations` de la configuration),
+`<quote>…</quote>` sur une ligne est une citation courte : mark `spipQuote`, rendue `<q class="spip">`
+(spec de design `docs/superpowers/specs/2026-11-28-citations-courtes-design.md`).
+
+- Lecture : l'extension ne déclare son écriture SPIP (`renderSpip`) qu'avec l'option ; la présence de
+  cette règle active la lecture, y compris dans les analyses imbriquées (note, lien). Le parseur
+  rejoue les trois passes non gourmandes du plugin (`/<quote>(.*?)<\/quote>/`) sur chaque ligne :
+  la citation la plus extérieure porte la mark, les `<quote>` intérieurs convertis restent bruts sans
+  anomalie ; une ligne où une ouverture resterait (profondeur 4) n'est pas lue.
+- Ligne : seuls les retours à la ligne de `<html>` et des backticks ne coupent pas la citation
+  (`<code>` et `<cadre>` multilignes sont rendus en bloc, `<math>` n'est pas protégé à ce stade).
+- Écriture : `<quote>…</quote>` ; un `hardBreak` dans la citation s'écrit `<br />`, relu en
+  `hardBreak`.
+- Refus : une modification qui rendrait une citation multiligne (note de plusieurs paragraphes,
+  modèle multiligne, collage) est refusée avec le message `citation_multiligne`. Un remplacement
+  complet du document n'est pas filtré.
+- API : la mark s'écrit `<quote>…</quote>` même sans le plugin ; un JSON qui la contient sur un site
+  sans citations_bb est de la responsabilité de l'appelant (SPIP rendrait un bloc).
+
 ---
 
 ## 8. Au-delà du core : HTML simple
