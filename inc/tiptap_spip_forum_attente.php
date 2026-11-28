@@ -237,3 +237,102 @@ function tiptap_spip_forum_rattacher(int $id_forum, int $id_auteur, string $text
 		tiptap_spip_forum_liberer($verrou);
 	}
 }
+
+/** Document en attente supprimé après 48 heures sans modification (maj). */
+const TIPTAP_SPIP_FORUM_ATTENTE_DUREE = 48 * 3600;
+
+/**
+ * Suppression par Médias, sous une exception limitée au document : la tâche n'a pas de session, et
+ * action_supprimer_document_dist() exige autoriser('supprimer', 'document') (essai S03).
+ */
+function tiptap_spip_forum_supprimer(int $id_document): bool {
+	include_spip('inc/autoriser');
+	$supprimer = charger_fonction('supprimer_document', 'action');
+	autoriser_exception('supprimer', 'document', $id_document);
+	try {
+		return (bool) $supprimer($id_document);
+	} finally {
+		autoriser_exception('supprimer', 'document', $id_document, false);
+	}
+}
+
+/**
+ * Réductions d'un document de forum supprimé (local/cache-vignettes/, même nom de base suivi d'un
+ * hachage) : elles survivent sinon à la suppression (essai S03). Seuls les fichiers nommés par le
+ * service sont concernés : leur aléa rend le nom de base unique.
+ */
+function tiptap_spip_forum_purger_vignettes(string $fichier): int {
+	$base = pathinfo($fichier, PATHINFO_FILENAME);
+	if (!preg_match('/-[0-9a-f]{16}$/', $base)) {
+		return 0;
+	}
+	$n = 0;
+	$racine = _DIR_VAR . 'cache-vignettes/';
+	foreach (array_merge(glob($racine . $base . '-*') ?: [], glob($racine . '*/' . $base . '-*') ?: []) as $vignette) {
+		if (is_file($vignette) && @unlink($vignette)) {
+			$n++;
+		}
+	}
+	return $n;
+}
+
+/** @return int[] membres qui ont des documents en attente ou une table d'envois */
+function tiptap_spip_forum_auteurs_a_entretenir(): array {
+	$ids = array_map(static fn ($l) => -(int) $l['id_objet'], sql_allfetsel('DISTINCT id_objet', 'spip_documents_liens', ["objet='forum'", 'id_objet<0']));
+	foreach (glob(tiptap_spip_forum_dossier() . 'envois-*.json') ?: [] as $fichier) {
+		if (preg_match('/envois-(\d+)\.json$/', $fichier, $m)) {
+			$ids[] = (int) $m[1];
+		}
+	}
+	return array_values(array_unique(array_filter($ids, static fn ($id) => $id > 0)));
+}
+
+/**
+ * Entretien d'un membre, sous son verrou : reprise des documents qu'un de ses messages désigne
+ * (rattachés au plus ancien message créé après eux), suppression de ceux restés plus de 48 heures
+ * sans modification, puis épuration de la table d'envois.
+ *
+ * @return ?array{repris: int[], supprimes: int[]}  null si le verrou n'est pas obtenu
+ */
+function tiptap_spip_forum_entretenir(int $id_auteur, int $maintenant): ?array {
+	$verrou = tiptap_spip_forum_verrou($id_auteur, TIPTAP_SPIP_FORUM_VERROU_RATTACHEMENT);
+	if (!$verrou) {
+		return null;
+	}
+	try {
+		$repris = [];
+		$supprimes = [];
+		$attente = tiptap_spip_forum_en_attente($id_auteur);
+		if ($attente) {
+			$premier = min(array_column($attente, 'date'));
+			$messages = sql_allfetsel('id_forum, texte, date_heure', 'spip_forum', ['id_auteur=' . $id_auteur, 'date_heure>=' . sql_quote($premier)], '', 'date_heure, id_forum');
+			foreach ($attente as $id_document => $d) {
+				foreach ($messages as $m) {
+					if ($m['date_heure'] >= $d['date'] && in_array($id_document, tiptap_spip_forum_documents((string) $m['texte']), true)) {
+						tiptap_spip_forum_lier($id_document, (int) $m['id_forum'], $id_auteur);
+						$repris[] = $id_document;
+						continue 2;
+					}
+				}
+			}
+			// liaisons relues sous le verrou : un document rattaché depuis la sélection n'est plus là
+			$limite = date('Y-m-d H:i:s', $maintenant - TIPTAP_SPIP_FORUM_ATTENTE_DUREE);
+			foreach (tiptap_spip_forum_en_attente($id_auteur) as $id_document => $d) {
+				if ($d['maj'] < $limite && tiptap_spip_forum_supprimer($id_document)) {
+					$supprimes[] = $id_document;
+				}
+			}
+		}
+		$envois = tiptap_spip_forum_envois($id_auteur);
+		if ($envois) {
+			$existants = array_map('intval', array_column(sql_allfetsel('id_document', 'spip_documents', sql_in('id_document', array_values($envois))), 'id_document'));
+			$gardes = array_filter($envois, static fn ($id) => in_array($id, $existants, true));
+			if (count($gardes) !== count($envois)) {
+				tiptap_spip_forum_envois($id_auteur, $gardes);
+			}
+		}
+		return ['repris' => $repris, 'supprimes' => $supprimes];
+	} finally {
+		tiptap_spip_forum_liberer($verrou);
+	}
+}

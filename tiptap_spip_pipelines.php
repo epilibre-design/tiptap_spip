@@ -271,5 +271,16 @@ function tiptap_spip_post_edition($flux) {
 			}
 		}
 	}
+	// document supprimé (par la tâche ou par un administrateur) : ses réductions aussi
+	if (($flux['args']['action'] ?? '') === 'supprimer_document' && is_array($flux['args']['document'] ?? null)) {
+		include_spip('inc/tiptap_spip_forum_attente');
+		tiptap_spip_forum_purger_vignettes((string) ($flux['args']['document']['fichier'] ?? ''));
+	}
 	return $flux;
+}
+
+/** Tâche horaire du dépôt en forum. */
+function tiptap_spip_taches_generales_cron($taches) {
+	$taches['tiptap_spip_forum_nettoyer'] = 3600;
+	return $taches;
 }

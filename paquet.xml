@@ -41,6 +41,7 @@
 	<pipeline nom="recuperer_fond" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="post_insertion" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="post_edition" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="taches_generales_cron" inclure="tiptap_spip_pipelines.php" />
 	<!-- pipeline propre : contextes des formulaires qui embarquent l'éditeur -->
 	<pipeline nom="tiptap_spip_contextes" action="" />
 	<!-- pipeline propre : barres d'outils de l'éditeur -->
