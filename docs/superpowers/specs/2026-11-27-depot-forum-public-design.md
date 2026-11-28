@@ -6,13 +6,16 @@ décisions de Gilles du 27 novembre 2026, puis des essais S02, Q05, S04, Q03 et 
 novembre). Aucune implémentation dans cette livraison. Le
 [durcissement de l’éditeur](2026-11-27-durcissement-editeur-design.md) (lot 1) est réalisé.
 
-**Décisions attendues de Gilles avant le plan** (détail dans « Travaux préalables au plan ») :
+**Décisions de Gilles du 28 novembre 2026**, après les essais (détail dans « Travaux préalables au
+plan ») :
 
 1. Q05 : un raccourci cité dans un bloc de code est rattaché ou neutralisé comme les autres ;
-2. Q01 : politique native de `IMG/` conservée, avec ou sans nom de fichier aléatoire et purge des
-   vignettes ; site à `creer_htaccess=oui` hors 1.7.0 ;
-3. retrait du plafond de « 2 transferts simultanés », non vérifiable côté serveur (Q03) ;
-4. signalement en amont de la pièce jointe native cassée sur SPIP 4.4.31 et 5 (S04).
+2. Q01 : politique native de `IMG/` conservée, avec les deux mesures proposées (nom de fichier non
+   devinable, purge des vignettes) ; dépôt indisponible, provisoirement, sur un site à
+   `creer_htaccess=oui`. **Conséquence acceptée** : les fichiers déposés sont accessibles par leur
+   adresse avant la modération du message ;
+3. pas de plafond serveur de « 2 transferts simultanés », non vérifiable (Q03) ;
+4. la régression de la pièce jointe native sur SPIP 4.4.31 et 5 est signalée en amont (S04).
 
 ## Ce que la révision change
 
@@ -75,9 +78,9 @@ Exclus :
 - **Anonymes.** Même sur un forum qui leur est ouvert, l’éditeur ne propose pas le dépôt et le
   service le refuse. Leur formulaire reste celui d’aujourd’hui.
 - **Confidentialité des fichiers avant modération** (Q01). La fonctionnalité conserve la politique
-  d’accès de `IMG/` ; un document en attente n’est pas protégé par ce seul statut. Ce que cela veut
-  dire en pratique est mesuré par S03 (section « Exposition des fichiers ») ; deux mesures de
-  réduction y sont proposées, à décider par Gilles.
+  d’accès de `IMG/` ; un document en attente ou en modération n’est pas protégé par ce statut, et son
+  fichier est accessible à qui connaît son adresse (conséquence acceptée par Gilles le 28/11). Deux
+  mesures de réduction s’appliquent (section « Exposition des fichiers »).
 - **Invalidation automatique de la confirmation** (voir Livraison).
 
 ## Disponibilité et autorisations
@@ -89,7 +92,9 @@ Le dépôt est disponible si toutes ces conditions sont réunies :
 3. le forum est accessible à ce membre pour ce support et ce parent (règles natives d’accès,
    d’abonnement et de modération) ;
 4. `forum_documents_acceptes()` renvoie au moins un format ;
-5. le plugin Médias est actif.
+5. le plugin Médias est actif ;
+6. la méta `creer_htaccess` ne vaut pas `oui` (exclusion provisoire de la 1.7.0, section
+   « Exposition des fichiers »).
 
 Le serveur calcule cette capacité depuis le contexte CVT réel et la revérifie **à chaque envoi et
 à chaque aperçu**. La présence d’un champ HTML ne vaut pas autorisation. La configuration du forum
@@ -112,7 +117,7 @@ donc `autoriser_exception('joindredocument', 'forum', -id_auteur)` autour du **s
 `ajouter_documents`, après tous ses propres contrôles, et la retire dans un `finally`. Aucune
 autorisation n’est élargie au-delà de cet appel. La même vérification casse la **pièce jointe native**
 du forum sur ces versions : le message est créé, la pièce jointe abandonnée sans message (essai S04,
-régression de SPIP indépendante du plugin, à signaler en amont). C’est la
+régression de SPIP indépendante du plugin, signalée en amont). C’est la
 convention de la boîte « Documents » pour un objet nouveau, déjà utilisée par
 `tiptap_spip_depot_id_lien()`. Cette liaison est la seule preuve d’appartenance ; un identifiant
 reçu du navigateur n’en est jamais une.
@@ -295,8 +300,8 @@ Le texte n’est **pas** masqué avant lecture : `propre()`, `typo()` et les plu
 mêmes blocs (`typo()` ne protège pas `<cadre>`, `propre()` transforme les accents graves en code), et
 un masquage propre au plugin laissait passer un `<cadre><docN></cadre>` dans un titre (Q05). Un
 raccourci cité dans un bloc de code est donc traité comme les autres : rattaché s’il est en attente
-pour l’auteur, neutralisé sinon ; le rendu l’affiche de toute façon tel quel. **Décision de la
-révision du 28/11, à confirmer par Gilles** : elle remplace la règle « raccourcis en code ignorés ».
+pour l’auteur, neutralisé sinon ; le rendu l’affiche de toute façon tel quel. **Décision de Gilles
+du 28/11** : elle remplace la règle « raccourcis en code ignorés ».
 
 ## Rendu public de `doc` dans les forums
 
@@ -406,18 +411,20 @@ Mesuré sur Apache avec les `.htaccess` de SPIP, en visiteur anonyme
 - **avec `creer_htaccess=oui`, le membre ne voit pas sa propre image en attente** dans la
   prévisualisation (aucune adresse générée pour un document lié en `-id_auteur`, même à son auteur).
 
-La proposition garde la politique native (Q01). Deux mesures de réduction, sans nouvelle politique
-d’accès, sont **proposées et à décider par Gilles** :
+La proposition garde la politique native (Q01) : un fichier déposé est accessible par son adresse
+dès l’envoi, avant la modération du message, conséquence acceptée par Gilles (28/11). Deux mesures
+de réduction, sans nouvelle politique d’accès, sont **retenues** :
 
 1. **nom de fichier non devinable** : le service passe à Médias un nom suffixé d’un aléa
    (`photo-3f9c1a7e.png` pour `photo.png`) ; le titre n’est pas concerné ;
 2. **purge des vignettes** : le nettoyage, et la suppression d’un document de forum, effacent aussi
    ses réductions de `local/cache-vignettes/` (même nom de base, suffixe de hachage).
 
-Le fonctionnement sur un site à `creer_htaccess=oui` (Accès restreint) est **hors de la 1.7.0** sauf
-décision contraire : l’aperçu du membre y demanderait d’autoriser, pour lui seul, la vue de ses
-documents en attente, ce qui fabriquerait une adresse signée valable pour tous. La documentation le
-signale.
+Le fonctionnement sur un site à `creer_htaccess=oui` (Accès restreint) est **hors de la 1.7.0**
+(décision de Gilles, provisoire) : l’aperçu du membre y demanderait d’autoriser, pour lui seul, la vue
+de ses documents en attente, ce qui fabriquerait une adresse signée valable pour tous. Le dépôt y est
+indisponible (condition 6 de « Disponibilité »), le champ natif reste inchangé, et la documentation
+le signale.
 
 ## Formats
 
@@ -489,7 +496,8 @@ de validation ou de modération du forum. L’intégration ne dépend pas d’Es
 | PHP | Reconnaissance commune : les 34 cas de l’essai Q05 rejoués en tests (`<doc 123>`, tabulation, retour à la ligne, majuscules, paramètres, `id=` et `id_document=`, liens, notes, `<multi>`, blocs de code, accents graves, plus de 8 000 caractères) ; mêmes résultats pour l’aperçu, le rattachement et le filtre |
 | PHP | Nettoyage concurrent d’un rattachement : document rattaché jamais supprimé ; rattachement et envoi répétés sans effet ; reprise : message créé sans rattachement (verrou occupé, panne simulée), documents rattachés par la tâche au plus ancien message de l’auteur qui les désigne |
 | PHP | Nettoyage à 48 heures des seuls documents liés en `forum` / `-id_auteur` ; documents rattachés, liés ailleurs et pièces jointes natives préservés ; suppression sous exception limitée au document |
-| HTTP | Si Gilles retient les mesures de S03 : adresse du fichier non dérivable du nom envoyé ; après nettoyage, fichier et vignettes réduites en 404, sur Apache avec et sans `creer_htaccess` |
+| HTTP | Mesures de S03 : adresse du fichier non dérivable du nom envoyé ; après nettoyage, fichier et vignettes réduites en 404, sur Apache sans `creer_htaccess` |
+| PHP | `creer_htaccess=oui` : dépôt indisponible, envoi et aperçu refusés, éditeur sans dépôt, champ natif inchangé |
 | Vitest | Contexte de contribution : dépôt visuel et source, marqueurs, ordre, refus isolé, soumission retenue ; éditeur sans dépôt pour un anonyme, sans survol positif |
 | Playwright | Membre : dépôt JPG dans un nouveau sujet, `<docN>` et aperçu, prévisualisation puis confirmation ; liaison au seul nouvel `id_forum` |
 | Playwright | Même parcours en réponse, en mode source et avec soumission AJAX ; forum sur abonnement |
@@ -511,8 +519,8 @@ Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépenda
 - **Q05** : fait le 28/11 ([résultats](../experiments/2026-11-27-forum-s02/RESULTATS.md#q05--reconnaissance-commune-contournements-et-garde-à-linclusion-2811)).
   Cinq contournements du prototype trouvés et corrigés (titre et nom du site, paramètre `id`, U+200B
   en 4.4.23, bloc vide, `<cadre>` en titre) ; reconnaissance sur le texte brut, quatre champs
-  filtrés, garde à l’inclusion. Reste à confirmer par Gilles : un raccourci en code est rattaché ou
-  neutralisé comme les autres.
+  filtrés, garde à l’inclusion. Un raccourci en code est rattaché ou neutralisé comme les autres
+  (décision de Gilles, 28/11).
 - **S04** : fait le 28/11 ([résultats](../experiments/2026-11-28-forum-s04/RESULTATS.md)) : états,
   invariants, idempotence par table d’envois, revérification sous verrou, reprise par la tâche
   périodique. Constats : exception `joindredocument` nécessaire sur 4.4.31 et 5 ; pièce jointe native
@@ -525,16 +533,17 @@ Escal vérifie sujets, réponses, distinction `vu` et pièces jointes indépenda
 - **S03** : fait le 28/11 ([résultats](../experiments/2026-11-28-forum-s03/RESULTATS.md)) : fichiers
   publics par défaut à une adresse devinable ; avec `creer_htaccess=oui`, adresse signée générée pour
   tous dès que le message existe, aperçu du membre sans image ; vignettes jamais protégées.
-  **Q01 reste à décider par Gilles** : politique native conservée, avec ou sans nom aléatoire et purge
-  des vignettes (section « Exposition des fichiers »).
+  **Q01 tranchée** (28/11) : politique native conservée, fichiers accessibles avant modération,
+  nom non devinable et purge des vignettes, dépôt indisponible avec `creer_htaccess=oui`.
 
 ## Documentation à mettre à jour lors de la réalisation
 
 - [Images et documents](../../site/utiliser/images-documents.md) : insertion dans le texte des
   forums pour les membres, différence avec « Ajouter un document ».
 - [Configuration](../../site/configurer.md) : disponibilité selon le forum, membres seulement,
-  portée de `coller_images` ; fichiers déposés publics par adresse dès l’envoi, comme toute pièce
-  jointe de SPIP, et site à `creer_htaccess=oui` non pris en charge (S03).
+  portée de `coller_images` ; fichiers déposés accessibles par adresse dès l’envoi, avant
+  modération, comme toute pièce jointe de SPIP ; dépôt indisponible sur un site à
+  `creer_htaccess=oui` (S03).
 - [Spécification des dépôts](../../specs/10-coller-images.md) : contexte de contribution, documents
   en attente du membre, règle d’aperçu.
 - Documentation d’intégration du site : filtrage `{vu=non}` des vignettes.
