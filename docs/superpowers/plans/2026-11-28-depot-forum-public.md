@@ -198,6 +198,11 @@ $_SERVER['REMOTE_ADDR'] ??= '127.0.0.1';
 $_SERVER['HTTP_HOST'] ??= 'localhost';
 $_SERVER['HTTP_USER_AGENT'] ??= 'tts-integration';
 tiptap_spip_charger_spip((string) realpath($site));
+// SPIP 5 : _request() et set_request() lisent la requête courante, absente en CLI ; les tests des
+// formulaires CVT posent leurs paramètres dans une requête POST empilée ici
+if (class_exists('Spip') && method_exists('Spip', 'request') && \Spip::request() === null) {
+	\Spip::service('request_stack')->push(\Symfony\Component\HttpFoundation\Request::create('/', 'POST'));
+}
 // SPIP 5 : inc/session vide $GLOBALS['visiteur_session'] à son premier chargement (essai S02) ;
 // le charger avant toute session de test
 foreach (['inc/session', 'base/abstract_sql', 'inc/charsets', 'inc/filtres', 'inc/autoriser', 'inc/documents', 'inc/config', 'action/editer_liens', 'public/assembler', 'inc/tiptap_spip_config'] as $fichier) {
