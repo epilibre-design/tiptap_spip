@@ -1,6 +1,7 @@
 import { parseAbbr, serializeAbbr } from './abbr.js';
 import { lireRegle } from './aides.js';
 import { parseGlossary, serializeGlossary } from './glossary.js';
+import { CITATION, citationsLues, conversionsDuPlugin, sautsVisibles } from './citations.js';
 import { canon, mergeText, node, raw, sortMarks, text } from './json.js';
 import { parseLinkAtts } from './links.js';
 import { parseModel } from './models.js';
@@ -116,6 +117,8 @@ function noteNode({ name, content, lead, trail }) {
 function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
 	const reEntity = link ? RE_LINK_ENTITY : RE_ENTITY;
 	const entities = link ? LINK_ENTITIES : ENTITIES;
+	// citations courtes du plugin citations_bb (citations.js) : balises lues seulement avec lui
+	const citations = citationsLues();
 	const tokens = [];
 	const regionAt = new Map(regions.map((r) => [r.start, r]));
 	let buf = '';
@@ -210,6 +213,13 @@ function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
 		} else if (c === '<' && (m = rest.match(/^<(\/?)(strong|i|del|sup|sub)>/))) {
 			push({ t: m[1] ? 'close' : 'open', mark: MARK_TAGS[m[2]], src: m[0] });
 			i += m[0].length;
+		} else if (citations && c === '<' && (m = rest.match(/^<(\/?)quote>/))) {
+			push({ t: m[1] ? 'close' : 'open', mark: CITATION, src: m[0], pos: i });
+			i += m[0].length;
+		} else if (citations && !uneLigne && rest.startsWith('<br />')) {
+			// saut de ligne d'une citation courte, sinon brut (lireCitations)
+			push({ t: 'raw', v: '<br />', br: true });
+			i += 6;
 		} else if (uneLigne && rest.startsWith('<br />') && !(tokens.length === 0 && buf === '') && /\S/.test(rest.slice(6))) {
 			// saut de ligne d'un contenu d'une seule ligne (cellule, intertitre), écrit <br /> par le
 			// sérialiseur ; au bord du contenu, il reste brut (un saut de bord ne s'écrit pas)
@@ -239,7 +249,40 @@ function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
 		}
 	}
 	flush();
-	return tokens;
+	return citations ? lireCitations(tokens, source, regions) : tokens;
+}
+
+/**
+ * Balises <quote> que le plugin convertit (conversionsDuPlugin, ligne par ligne) : la citation la
+ * plus extérieure devient une mark, les <q> imbriqués et les balises non converties restent
+ * brutes. Une ligne où une ouverture resterait n'est pas lue. Un <br /> dans une citation est un
+ * saut de ligne (écrit ainsi pour qu'elle tienne sur une ligne).
+ */
+function lireCitations(tokens, source, regions) {
+	const sauts = sautsVisibles(source, regions);
+	const ligne = (pos) => sauts.filter((s) => s < pos).length;
+	const parLigne = new Map();
+	for (const tk of tokens) {
+		if (tk.mark !== CITATION) continue;
+		const l = ligne(tk.pos);
+		if (!parLigne.has(l)) parLigne.set(l, []);
+		parLigne.get(l).push(tk);
+	}
+	const roles = new Map();
+	for (const balises of parLigne.values()) {
+		const r = conversionsDuPlugin(balises.map((tk) => tk.t));
+		balises.forEach((tk, k) => roles.set(tk, r ? r[k] : 'reste'));
+	}
+	let dedans = false;
+	return tokens.map((tk) => {
+		if (tk.mark === CITATION) {
+			const role = roles.get(tk);
+			if (role === 'ouvre') dedans = true;
+			if (role === 'ferme') dedans = false;
+			return role === 'ouvre' || role === 'ferme' ? tk : { t: 'raw', v: tk.src };
+		}
+		return tk.br && dedans ? { t: 'br', syntax: 'manual' } : tk;
+	});
 }
 
 /**

@@ -1,4 +1,5 @@
 import { lireRegle } from './aides.js';
+import { OUVRANTE, citationsLues, conversionsDuPlugin, sautsVisibles } from './citations.js';
 import { parseInline } from './inline.js';
 import { lireIntertitre, niveauHtmlLu } from './intertitres.js';
 import { node, text } from './json.js';
@@ -27,7 +28,7 @@ export function blocksOf(src, msk, regions) {
 		if (verbatim) return verbatim;
 		// \r seul (fins de ligne Mac OS 9, non gérées) : saut de ligne pour SPIP, pas pour le découpage
 		if (/\r(?!\n)/.test(msk)) throw new Fallback();
-		return containerBlock(src, msk) ?? tableBlock(src, msk, regions) ?? runBlocks(src, msk, regions);
+		return containerBlock(src, msk, regions) ?? tableBlock(src, msk, regions) ?? runBlocks(src, msk, regions);
 	} catch {
 		return [node('spipRaw', { source: src })];
 	}
@@ -102,7 +103,18 @@ function multiBlock(src, masked) {
 	return [node('spipMultiBlock', null, parts)];
 }
 
-function containerBlock(src, msk) {
+/**
+ * Le <quote> de tête du segment est-il une citation courte (plugin citations_bb, citations.js) ?
+ * Le plugin le convertit en <q> avant que SPIP ne voie un bloc : le segment est un paragraphe.
+ */
+function citationEnTete(src, msk, regions) {
+	if (!citationsLues() || !msk.startsWith(OUVRANTE)) return false;
+	const fin = sautsVisibles(src, regions)[0] ?? src.length;
+	const balises = [...msk.slice(0, fin).matchAll(/<(\/?)quote>/g)].map((m) => (m[1] ? 'close' : 'open'));
+	return conversionsDuPlugin(balises)?.[0] === 'ouvre';
+}
+
+function containerBlock(src, msk, regions) {
 	let m;
 	// contenu où les balises du conteneur ne s'équilibrent pas (</div> en trop, <div> non refermé) :
 	// réécrit, il fermerait le conteneur plus tôt ou plus tard
@@ -114,7 +126,7 @@ function containerBlock(src, msk) {
 		}
 		if (profondeur !== 0) throw new Fallback();
 	};
-	if ((m = msk.match(/^<quote>([\s\S]*)<\/quote>$/i))) {
+	if ((m = msk.match(/^<quote>([\s\S]*)<\/quote>$/i)) && !citationEnTete(src, msk, regions)) {
 		ferme(m[1], 'quote');
 		return [node('blockquote', null, parseContent(src.slice(7, 7 + m[1].length)))];
 	}
