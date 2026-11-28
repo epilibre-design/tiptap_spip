@@ -1116,15 +1116,20 @@ include_spip('inc/tiptap_spip_forum_rendu');
 
 ```bash
 for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
+	# SPIP 5 : le conteneur compilé (pipelines) n'est pas reconstruit par « activer »
+	rm -f "$s"/tmp/cache/boot/container.prod.php*
 	SPIP_ROOT=$s php8.4 tests/e2e/site.php activer tiptap_spip
 	rm -rf "$s"/tmp/cache/skel "$s"/var/cache/skel 2>/dev/null
 	TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter RenduTest
 done
 ```
 
-Expected: `OK` trois fois. Si `testTraitementsDesForumsReecrits` échoue sur SPIP 5 seulement, le
-plugin est chargé avant forum (Task 1, Step 8) : **s’arrêter et le signaler** ; ne pas contourner
-par un ordre de chargement forcé sans décision.
+Expected: `OK` trois fois. Si `testTraitementsDesForumsReecrits` échoue sur SPIP 5 seulement,
+vérifier d’abord que `tmp/cache/boot/container.prod.php` contient
+`tiptap_spip_declarer_tables_interfaces` (constat du 28 novembre 2026 : conteneur antérieur aux
+nouveaux pipelines, non reconstruit par `activer`). S’il le contient, le plugin est chargé avant
+forum (Task 1, Step 8) : **s’arrêter et le signaler** ; ne pas contourner par un ordre de chargement
+forcé sans décision.
 
 - [ ] **Step 6: Lancer toute la suite unitaire**
 
@@ -2227,6 +2232,8 @@ Dans `paquet.xml`, ajouter avec les autres pipelines :
 
 ```bash
 for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
+	# SPIP 5 : le conteneur compilé (pipelines) n'est pas reconstruit par « activer »
+	rm -f "$s"/tmp/cache/boot/container.prod.php*
 	SPIP_ROOT=$s php8.4 tests/e2e/site.php activer tiptap_spip
 	TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter RattachementTest
 done
@@ -2561,6 +2568,8 @@ Dans `paquet.xml`, ajouter :
 
 ```bash
 for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
+	# SPIP 5 : le conteneur compilé (pipelines) n'est pas reconstruit par « activer »
+	rm -f "$s"/tmp/cache/boot/container.prod.php*
 	SPIP_ROOT=$s php8.4 tests/e2e/site.php activer tiptap_spip
 	TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml
 done
