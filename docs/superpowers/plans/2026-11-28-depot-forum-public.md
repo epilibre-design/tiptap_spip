@@ -407,10 +407,12 @@ le dépôt, ou si un plugin est inactif, **s’arrêter** : le site n’est pas 
 - [ ] **Step 8: Vérifier l’ordre des plugins (SPIP 5)**
 
 ```bash
-cd /src/jetables/v5.0-dev && php8.4 -r 'require "vendor/autoload.php"; $p = include "var/state/plugins.php"; print_r(array_keys(is_array($p) ? $p : []));'
+cd /src/jetables/v5.0-dev && php8.4 -r 'require "vendor/autoload.php"; $p = include "var/state/plugins.php"; print_r($p["paths"]);'
 ```
 
-Expected : `FORUM` (ou `forum`) **avant** `TIPTAP_SPIP`. Sinon noter le constat pour la Task 3, dont
+`var/state/plugins.php` rend `signature` et `paths` : l’ordre de chargement est celui de `paths`.
+Expected : `plugins-dist/spip/forum/` **avant** `plugins/tiptap_spip/` (constaté le 28 novembre
+2026). Sinon noter le constat pour la Task 3, dont
 le test « traitements réécrits » le vérifie de toute façon.
 
 - [ ] **Step 9: Lancer les tests unitaires existants**
@@ -518,9 +520,23 @@ final class ReconnaissanceTest extends SiteTestCase {
 
 	#[DataProvider('cas')]
 	public function testNeutralisationCoherenteAvecLaReconnaissance(string $texte, array $attendus): void {
-		// rien de permis : plus aucun document désigné ; tout permis : texte inchangé
+		// rien de permis : plus aucun document désigné ; tout permis : mêmes documents, et texte
+		// inchangé sauf les occurrences qui ne désignent rien (paramètre id), toujours neutralisées
 		$this->assertSame([], tiptap_spip_forum_documents(tiptap_spip_forum_neutraliser($texte, [])));
-		$this->assertSame($texte, tiptap_spip_forum_neutraliser($texte, $attendus));
+		$neutralise = tiptap_spip_forum_neutraliser($texte, $attendus);
+		$this->assertSame($attendus, tiptap_spip_forum_documents($neutralise));
+		if (in_array($this->dataName(), ['id_en_parametre', 'id_en_parametre_seul', 'id_en_parametre_court', 'id_majuscule'], true)) {
+			$this->assertNotSame($texte, $neutralise);
+		} else {
+			$this->assertSame($texte, $neutralise);
+		}
+	}
+
+	public function testNeutralisationDesModelesImbriques(): void {
+		// neutraliser l'occurrence extérieure ne doit pas découvrir l'intérieure
+		$this->assertSame("<\u{200b}doc11|<\u{200b}doc33>>", tiptap_spip_forum_neutraliser('<doc11|<doc33>>', []));
+		$this->assertSame("<\u{200b}doc11|<doc22>>", tiptap_spip_forum_neutraliser('<doc11|<doc22>>', [22]));
+		$this->assertSame([], tiptap_spip_forum_documents(tiptap_spip_forum_neutraliser('<doc1|<doc2|<doc3>>>', [])));
 	}
 
 	public function testNeutralisationParMarque(): void {
@@ -622,13 +638,21 @@ function tiptap_spip_forum_neutraliser(string $texte, array $permis): string {
 	if ($texte === '' || !preg_match('/<(?:doc|img|emb)/i', $texte)) {
 		return $texte;
 	}
-	return (new \Spip\Texte\Collecteur\Modeles())->remplacer($texte, static function (string $brut, array $occurrence) use ($permis): ?string {
+	$collecteur = new \Spip\Texte\Collecteur\Modeles();
+	$marquer = static function (string $brut, array $occurrence) use ($permis): ?string {
 		if (!in_array(strtolower((string) $occurrence['type']), TIPTAP_SPIP_FORUM_MODELES, true)) {
 			return null;
 		}
 		$id = tiptap_spip_forum_designe($occurrence);
 		return $id !== null && in_array($id, $permis, true) ? null : "<\u{200b}" . substr($brut, 1);
-	});
+	};
+	// jusqu'au point fixe : neutraliser <doc1|<doc2>> découvre <doc2> ; chaque passage marque au
+	// moins un « < » de plus, la boucle se termine
+	do {
+		$avant = $texte;
+		$texte = $collecteur->remplacer($texte, $marquer);
+	} while ($texte !== $avant);
+	return $texte;
 }
 
 /** Document désigné si $modele est exactement une occurrence de modèle de document, sinon null. */
