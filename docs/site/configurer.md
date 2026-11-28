@@ -41,6 +41,9 @@ l’édition des objets. Les formats acceptés sont ceux du forum, à l’except
 peuvent contenir du code : SVG, HTML, XML et JavaScript ne sont jamais acceptés d’un membre. Une
 image de plus de 40 mégapixels est refusée.
 
+Le plugin autorise lui-même les modèles `doc`, `img` et `emb` dans les forums, pour les seuls
+documents du message : aucun réglage des modèles n’est nécessaire.
+
 Chaque membre est limité, sans réglage :
 
 | Portée | Limite |
