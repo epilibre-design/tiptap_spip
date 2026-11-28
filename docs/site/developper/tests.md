@@ -17,7 +17,7 @@ Les tests Vitest n’ont pas besoin d’un site SPIP. L’équivalence de rendu 
 
 ## Préparer un site pour Playwright
 
-Installez SPIP dans un répertoire distinct, avec une base SQLite et un compte administrateur, puis terminez son installation dans le navigateur. Utilisez une version compatible avec le plugin (SPIP 4.2, 4.4 ou 5). Le répertoire doit contenir `ecrire/` et `plugins/` ; le serveur de test doit pouvoir écrire dans la base et les répertoires de cache. Les tests modifient ce site et y laissent leurs articles.
+Installez SPIP dans un répertoire distinct, avec une base SQLite et un compte administrateur, puis terminez son installation dans le navigateur. Utilisez une version compatible avec le plugin (SPIP 4.4.23 ou ultérieure, ou SPIP 5). Le répertoire doit contenir `ecrire/` et `plugins/` ; le serveur de test doit pouvoir écrire dans la base et les répertoires de cache. Les tests modifient ce site et y laissent leurs articles.
 
 Depuis la racine du dépôt, reliez le plugin et son compagnon de test au site :
 
@@ -38,7 +38,7 @@ PHP_CLI_SERVER_WORKERS=4 php -d opcache.revalidate_freq=0 \
   -S 127.0.0.1:18931 -t "$TTS_SITE"
 ```
 
-Choisissez un port libre et gardez le serveur actif. `PHP_CLI_SERVER_WORKERS=4` évite un blocage lors du premier rendu public de SPIP 4.2. `opcache.revalidate_freq=0` permet au serveur de voir immédiatement les pipelines après l’activation d’un plugin par le pilote.
+Choisissez un port libre et gardez le serveur actif. `PHP_CLI_SERVER_WORKERS=4` permet au serveur de traiter plusieurs requêtes à la fois. `opcache.revalidate_freq=0` permet au serveur de voir immédiatement les pipelines après l’activation d’un plugin par le pilote.
 
 Dans un second terminal, depuis le même dépôt :
 
@@ -58,7 +58,7 @@ npm run e2e
 npm run e2e -- --project=chromium tests/e2e/hotes.e2e.js
 ```
 
-`TTS_SITE` désigne la racine du site installé ; `TTS_URL` est l’adresse **du même site** servi par PHP. Pour SPIP 4.2, utilisez si nécessaire `TTS_PHP=php8.3` pour le pilote, et démarrez aussi le serveur avec un PHP compatible. Si `TTS_SITE` ou `TTS_URL` manque, la plupart des tests E2E sont sautés : vérifiez le résumé Playwright avant d’interpréter le résultat.
+`TTS_SITE` désigne la racine du site installé ; `TTS_URL` est l’adresse **du même site** servi par PHP. `TTS_PHP` choisit si nécessaire le binaire PHP du pilote. Si `TTS_SITE` ou `TTS_URL` manque, la plupart des tests E2E sont sautés : vérifiez le résumé Playwright avant d’interpréter le résultat.
 
 ## Ce qui se passe pendant un test E2E
 

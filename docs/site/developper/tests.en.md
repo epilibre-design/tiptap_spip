@@ -17,7 +17,7 @@ Vitest does not need a SPIP site. Rendering equivalence and Playwright do. The v
 
 ## Prepare a site for Playwright
 
-Install SPIP in a separate directory with a SQLite database and an administrator account, then finish its setup in the browser. Use a compatible version (SPIP 4.2, 4.4 or 5). The directory must contain `ecrire/` and `plugins/`; the test server must be able to write to the database and cache directories. Tests modify this site and leave test articles behind.
+Install SPIP in a separate directory with a SQLite database and an administrator account, then finish its setup in the browser. Use a compatible version (SPIP 4.4.23 or later, or SPIP 5). The directory must contain `ecrire/` and `plugins/`; the test server must be able to write to the database and cache directories. Tests modify this site and leave test articles behind.
 
 From the repository root, link the plugin and its test companion into the site:
 
@@ -38,7 +38,7 @@ PHP_CLI_SERVER_WORKERS=4 php -d opcache.revalidate_freq=0 \
   -S 127.0.0.1:18931 -t "$TTS_SITE"
 ```
 
-Choose a free port and keep the server running. `PHP_CLI_SERVER_WORKERS=4` avoids a stall during SPIP 4.2's first public render. `opcache.revalidate_freq=0` lets the server see newly activated plugin pipelines immediately.
+Choose a free port and keep the server running. `PHP_CLI_SERVER_WORKERS=4` lets the server handle several requests at once. `opcache.revalidate_freq=0` lets the server see newly activated plugin pipelines immediately.
 
 In a second terminal, from the same repository:
 
@@ -58,7 +58,7 @@ npm run e2e
 npm run e2e -- --project=chromium tests/e2e/hotes.e2e.js
 ```
 
-`TTS_SITE` is the installed site's root; `TTS_URL` is the address where PHP serves **that same site**. For SPIP 4.2, set `TTS_PHP=php8.3` for the driver if needed, and start the server with a compatible PHP version too. If `TTS_SITE` or `TTS_URL` is missing, most E2E tests are skipped: check the Playwright summary before interpreting the result.
+`TTS_SITE` is the installed site's root; `TTS_URL` is the address where PHP serves **that same site**. `TTS_PHP` selects the PHP binary for the driver if needed. If `TTS_SITE` or `TTS_URL` is missing, most E2E tests are skipped: check the Playwright summary before interpreting the result.
 
 ## What an E2E test does
 

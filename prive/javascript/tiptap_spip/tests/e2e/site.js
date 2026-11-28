@@ -34,6 +34,12 @@ export const configurer = (cle, valeur) => php(['config', cle, valeur]);
 export const effacerConfig = (cle) => php(['effacer_config', cle]);
 export const lireConfig = (cle) => php(['lire_config', cle]);
 export const documents = (objet, id) => JSON.parse(php(['documents', objet, String(id)]));
+export const forum = (id, accepter = 'pos', formats = 'jpg,png,gif') => php(['forum', String(id), accepter, formats]);
+export const messages = (id) => JSON.parse(php(['messages', String(id)]));
+export const enAttente = (idAuteur) => JSON.parse(php(['en_attente', String(idAuteur)]));
+export const imageBase64 = (format = 'png') => php(['image', format]);
+export const statutForum = (id, statut) => php(['statut_forum', String(id), statut]);
+export const restaurerForum = () => php(['forum_restaurer']);
 
 /** Fins de ligne telles que le navigateur les soumet. */
 export const crlf = (s) => s.replace(/\r?\n/g, '\r\n');

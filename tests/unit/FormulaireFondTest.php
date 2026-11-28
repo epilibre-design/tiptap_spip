@@ -135,4 +135,31 @@ final class FormulaireFondTest extends TestCase
 			$this->assertSame($flux, tiptap_spip_formulaire_fond($flux), $form);
 		}
 	}
+
+	public function testContexteDeContributionTransmisAuxServicesEtBarreDeclaree(): void {
+		$recus = [];
+		$GLOBALS['_test_fonds']['inclure/tiptap_spip_services'] = static function (array $c) use (&$recus) {
+			$recus[] = $c;
+			return '<div class="tts-services" hidden data-tts-instance=""><form></form></div>';
+		};
+		$GLOBALS['_test_pipelines']['tiptap_spip_contextes'] = static fn (array $c) => $c + [
+			'contribuer' => static fn (array $args) => ['objet' => 'article', 'id_objet' => 7, 'champs' => ['texte'], 'contribution' => 'forum', 'id_parent' => 3, 'id_auteur' => 12, 'barre' => 'forum'],
+		];
+		$data = tiptap_spip_formulaire_fond(self::fluxCvt('contribuer', [], '<form action="x"><textarea name="texte"></textarea></form>'))['data'];
+
+		$this->assertSame([['objet' => 'article', 'id_objet' => 7, 'champ' => 'texte', 'contribution' => 'forum', 'id_parent' => 3, 'id_auteur' => 12]], $recus);
+		$this->assertStringContainsString('<textarea data-tts-toolbar="forum" name="texte">', $data);
+	}
+
+	public function testContexteEditorialSansContribution(): void {
+		$recus = [];
+		$GLOBALS['_test_fonds']['inclure/tiptap_spip_services'] = static function (array $c) use (&$recus) {
+			$recus[] = $c;
+			return '<div class="tts-services" hidden data-tts-instance=""><form></form></div>';
+		};
+		$GLOBALS['_test_config']['tiptap_spip'] = ['champs' => ['article' => ['texte']]];
+		tiptap_spip_formulaire_fond(self::flux('editer_article', ['type' => 'article', 'id' => 12]));
+
+		$this->assertSame([['objet' => 'article', 'id_objet' => 12, 'champ' => 'texte', 'contribution' => '', 'id_parent' => 0, 'id_auteur' => 0]], $recus);
+	}
 }

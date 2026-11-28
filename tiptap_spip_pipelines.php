@@ -9,6 +9,7 @@ if (!defined('_ECRIRE_INC_VERSION')) {
 }
 
 include_spip('inc/tiptap_spip_config');
+include_spip('inc/tiptap_spip_forum_rendu');
 
 /**
  * Feuilles de style et module de lancement de l'éditeur, à insérer dans le <head>.
@@ -92,6 +93,22 @@ function tiptap_spip_contextes(): array {
 	$contextes = [
 		// réglages d'identité du site : descriptif du site, sans objet
 		'configurer_identite' => static fn () => ['objet' => '', 'id_objet' => 0, 'champs' => ['descriptif_site']],
+		// forums publics (spec dépôt en forum) : membre connecté, dépôt disponible ; arguments de
+		// #FORMULAIRE_FORUM : objet, id_objet, id_forum (parent)
+		'forum' => static function (array $args): ?array {
+			$id_auteur = (int) ($GLOBALS['visiteur_session']['id_auteur'] ?? 0);
+			$objet = (string) ($args[0] ?? '');
+			$id_objet = (int) ($args[1] ?? 0);
+			$id_forum = (int) ($args[2] ?? 0);
+			if ($id_auteur <= 0) {
+				return null;
+			}
+			include_spip('inc/tiptap_spip_forum');
+			if (!tiptap_spip_forum_disponible($objet, $id_objet, $id_forum)) {
+				return null;
+			}
+			return ['objet' => $objet, 'id_objet' => $id_objet, 'champs' => ['texte'], 'contribution' => 'forum', 'id_parent' => $id_forum, 'id_auteur' => $id_auteur, 'barre' => 'forum'];
+		},
 	];
 	return pipeline('tiptap_spip_contextes', $contextes) ?: $contextes;
 }
@@ -103,9 +120,13 @@ function tiptap_spip_contextes(): array {
  * Un formulaire d'objet n'est pris en charge que pour un objet éditable ; ses champs sont ceux de la
  * configuration, éventuellement aucun.
  *
- * @return array{objet: string, id_objet: int, champs: string[], marquer: bool}|null  marquer : poser
- *         data-tts-toolbar sur les textareas des champs (le lancement JS ne les reconnaît pas seul) ;
- *         sinon (formulaires d'objet), data-tts-champs sur le formulaire : seuls ces champs sont équipés
+ * contribution : contexte de contribution du formulaire de services (spec dépôt en forum), vide pour
+ * l'édition d'un objet ; barre : barre d'outils posée par marquer.
+ *
+ * @return array{objet: string, id_objet: int, champs: string[], marquer: bool, contribution: string, id_parent: int, id_auteur: int, barre: string}|null
+ *         marquer : poser data-tts-toolbar sur les textareas des champs (le lancement JS ne les
+ *         reconnaît pas seul) ; sinon (formulaires d'objet), data-tts-champs sur le formulaire :
+ *         seuls ces champs sont équipés
  */
 function tiptap_spip_contexte_formulaire(string $form, array $args, array $contexte): ?array {
 	if (str_starts_with($form, 'editer_')) {
@@ -116,7 +137,7 @@ function tiptap_spip_contexte_formulaire(string $form, array $args, array $conte
 			return null;
 		}
 		$id_objet = intval($args['id'] ?? $args[0] ?? 0);
-		return ['objet' => $objet, 'id_objet' => max(0, $id_objet), 'champs' => $champs, 'marquer' => false];
+		return ['objet' => $objet, 'id_objet' => max(0, $id_objet), 'champs' => $champs, 'marquer' => false, 'contribution' => '', 'id_parent' => 0, 'id_auteur' => 0, 'barre' => 'minimale'];
 	}
 	$declares = tiptap_spip_contextes();
 	if (!isset($declares[$form]) || !is_callable($declares[$form])) {
@@ -131,6 +152,10 @@ function tiptap_spip_contexte_formulaire(string $form, array $args, array $conte
 		'id_objet' => max(0, intval($c['id_objet'] ?? 0)),
 		'champs' => array_values(array_map('strval', $c['champs'])),
 		'marquer' => true,
+		'contribution' => (string) ($c['contribution'] ?? ''),
+		'id_parent' => max(0, intval($c['id_parent'] ?? 0)),
+		'id_auteur' => max(0, intval($c['id_auteur'] ?? 0)),
+		'barre' => preg_match('/^\w+$/', (string) ($c['barre'] ?? '')) ? (string) $c['barre'] : 'minimale',
 	];
 }
 
@@ -155,6 +180,9 @@ function tiptap_spip_formulaire_fond($flux) {
 			'objet' => $c['objet'],
 			'id_objet' => $c['id_objet'],
 			'champ' => $champ,
+			'contribution' => $c['contribution'],
+			'id_parent' => $c['id_parent'],
+			'id_auteur' => $c['id_auteur'],
 		]);
 	}
 	// formulaire d'objet : le lancement JS n'équipe que les champs configurés
@@ -171,7 +199,7 @@ function tiptap_spip_formulaire_fond($flux) {
 		foreach ($c['champs'] as $champ) {
 			$data = preg_replace(
 				'/<textarea\b(?![^>]*\bdata-tts-toolbar=)(?=[^>]*\bname=([\'"])' . preg_quote($champ, '/') . '\1)/i',
-				'<textarea data-tts-toolbar="minimale"',
+				'<textarea data-tts-toolbar="' . $c['barre'] . '"',
 				$data
 			);
 		}
@@ -193,4 +221,93 @@ function autoriser_tiptapspipmodele_previsualiser_dist($faire, $type, $id, $qui,
 	return test_espace_prive()
 		? (($qui['statut'] ?? '') === '0minirezo' || ($qui['statut'] ?? '') === '1comite')
 		: (($qui['statut'] ?? '') === '0minirezo' && empty($qui['restreint']));
+}
+
+/**
+ * Traitements des champs de forums (TEXTE, NOTES, TITRE, NOM_SITE) : filtre et nettoyage autour de
+ * interdit_html(%s), forme commune à SPIP 4.4.23, 4.4.31 et 5 (spec dépôt en forum). forum affecte
+ * ces traitements dans ce même pipeline : paquet.xml déclare utilise forum pour passer après lui.
+ */
+function tiptap_spip_declarer_tables_interfaces($interfaces) {
+	foreach ($interfaces['table_des_traitements'] as &$par_table) {
+		if (is_array($par_table) && is_string($par_table['forums'] ?? null)) {
+			$par_table['forums'] = tiptap_spip_forum_traitement($par_table['forums']);
+		}
+	}
+	unset($par_table);
+	return $interfaces;
+}
+
+/** Une boucle FORUMS ne sélectionne que les champs utilisés : le filtre a besoin de id_forum. */
+function tiptap_spip_pre_boucle($boucle) {
+	if ($boucle->type_requete === 'forums') {
+		$champ = $boucle->id_table . '.id_forum';
+		if (!in_array($champ, $boucle->select, true)) {
+			$boucle->select[] = $champ;
+		}
+	}
+	return $boucle;
+}
+
+/** doc, img et emb autorisés dans le contexte forum ; filtre et garde décident du document. */
+function tiptap_spip_modeles_publics_autorises($flux) {
+	if (($flux['args']['contexte'] ?? $flux['contexte'] ?? '') !== 'forum') {
+		return $flux;
+	}
+	// forme du flux selon la version : data/modeles, ou modeles à la racine
+	if (isset($flux['data']['modeles'])) {
+		$flux['data']['modeles'] = array_values(array_unique(array_merge($flux['data']['modeles'], TIPTAP_SPIP_FORUM_MODELES)));
+	} else {
+		$flux['modeles'] = array_values(array_unique(array_merge($flux['modeles'] ?? [], TIPTAP_SPIP_FORUM_MODELES)));
+	}
+	return $flux;
+}
+
+/** Garde à l'inclusion des modèles de document (spec dépôt en forum). */
+function tiptap_spip_recuperer_fond($flux) {
+	return tiptap_spip_forum_garder($flux);
+}
+
+/**
+ * Nouveau message de forum : noté pour son post_edition. forum_insert_base() crée le message
+ * (post_insertion, texte encore vide), puis enregistre son contenu (post_edition), puis notifie
+ * (essai S02, SPIP 4.4.21 à 5).
+ */
+function tiptap_spip_post_insertion($flux) {
+	if (($flux['args']['table'] ?? '') === 'spip_forum') {
+		$GLOBALS['tiptap_spip_forum_nouveaux'][(int) $flux['args']['id_objet']] = true;
+	}
+	return $flux;
+}
+
+/**
+ * Rattachement des documents en attente au message créé dans la même requête, si le membre en
+ * session en est l'auteur. Une modification ultérieure (modération…) ne rattache rien. Le message
+ * n'échoue jamais : sans verrou dans le délai, la tâche périodique reprendra ses documents.
+ */
+function tiptap_spip_post_edition($flux) {
+	if (($flux['args']['table'] ?? '') === 'spip_forum') {
+		$id_forum = (int) ($flux['args']['id_objet'] ?? 0);
+		if (!empty($GLOBALS['tiptap_spip_forum_nouveaux'][$id_forum])) {
+			unset($GLOBALS['tiptap_spip_forum_nouveaux'][$id_forum]);
+			$session = (int) ($GLOBALS['visiteur_session']['id_auteur'] ?? 0);
+			$ligne = sql_fetsel('texte, id_auteur', 'spip_forum', 'id_forum=' . $id_forum);
+			if ($session > 0 && $ligne && (int) $ligne['id_auteur'] === $session) {
+				include_spip('inc/tiptap_spip_forum_attente');
+				tiptap_spip_forum_rattacher($id_forum, $session, (string) $ligne['texte'], TIPTAP_SPIP_FORUM_VERROU_RATTACHEMENT);
+			}
+		}
+	}
+	// document supprimé (par la tâche ou par un administrateur) : ses réductions aussi
+	if (($flux['args']['action'] ?? '') === 'supprimer_document' && is_array($flux['args']['document'] ?? null)) {
+		include_spip('inc/tiptap_spip_forum_attente');
+		tiptap_spip_forum_purger_vignettes((string) ($flux['args']['document']['fichier'] ?? ''));
+	}
+	return $flux;
+}
+
+/** Tâche horaire du dépôt en forum. */
+function tiptap_spip_taches_generales_cron($taches) {
+	$taches['tiptap_spip_forum_nettoyer'] = 3600;
+	return $taches;
 }

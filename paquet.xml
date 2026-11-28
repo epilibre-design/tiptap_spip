@@ -1,9 +1,9 @@
 <paquet
 	prefix="tiptap_spip"
 	categorie="edition"
-	version="1.6.0"
+	version="2.0.0-beta"
 	etat="test"
-	compatibilite="[4.2.0;5.*]"
+	compatibilite="[4.4.23;5.*]"
 	logo="prive/themes/spip/images/tiptap-spip-xx.svg"
 	documentation="https://contrib.spip.net/tiptap-pour-spip-introduction"
 >
@@ -25,12 +25,23 @@
 	<utilise nom="inserer_modeles" />
 	<!-- coloration syntaxique des blocs de code : highlight.js et thème du plugin -->
 	<utilise nom="coloration_code" />
+	<!-- dépôt dans les forums publics (spec dépôt en forum) : chargé après forum, qui affecte les
+	     traitements des forums dans declarer_tables_interfaces -->
+	<utilise nom="forum" />
+	<utilise nom="medias" />
 
 	<pipeline nom="header_prive" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="insert_head" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="importmap" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="formulaire_fond" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="autoriser" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="declarer_tables_interfaces" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="pre_boucle" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="modeles_publics_autorises" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="recuperer_fond" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="post_insertion" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="post_edition" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="taches_generales_cron" inclure="tiptap_spip_pipelines.php" />
 	<!-- pipeline propre : contextes des formulaires qui embarquent l'éditeur -->
 	<pipeline nom="tiptap_spip_contextes" action="" />
 	<!-- pipeline propre : barres d'outils de l'éditeur -->

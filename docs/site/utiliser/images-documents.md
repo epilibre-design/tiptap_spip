@@ -62,3 +62,24 @@ propre zone de dépôt dans le panneau latéral. Un fichier déposé sur ce pann
 Crayons ; son raccourci apparaît dans le panneau et n’est pas inséré automatiquement dans le
 texte. Si l’éditeur visuel est désactivé dans les crayons, Crayons conserve aussi son comportement
 habituel sur la zone de texte.
+
+## Dans les forums publics
+
+Quand l’éditeur est actif dans le site public, un membre connecté peut aussi déposer des images et
+des documents dans le texte de son message de forum. Il colle ou glisse le fichier comme dans un
+article. L’éditeur insère le raccourci `<docN>` à l’endroit du dépôt, et l’image apparaît dans
+l’aperçu de l’éditeur et dans la prévisualisation du forum.
+
+Le document reste en attente jusqu’à la publication du message. Il est alors rattaché au message,
+s’il figure encore dans son texte. Un document déposé puis retiré du texte, ou dont le message n’a
+jamais été envoyé, est supprimé au bout de 48 heures.
+
+Seuls les documents de votre message s’affichent : un raccourci `<docN>` qui désigne un autre
+document du site reste du texte. Seuls les modèles `doc`, `img` et `emb` sont concernés ; les
+autres suivent la règle de SPIP pour les forums, qui n’en autorise aucun par défaut.
+
+Le champ **Ajouter un document** du formulaire de forum garde son rôle : il joint un fichier au
+message, en dehors du texte. Les deux peuvent servir dans le même message.
+
+Un visiteur non connecté n’a pas le dépôt, même sur un forum ouvert à tous : son éditeur
+fonctionne sans l’envoi de fichiers.

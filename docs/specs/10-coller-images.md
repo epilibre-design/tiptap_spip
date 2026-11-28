@@ -20,6 +20,8 @@ raccourci. Ce lot réduit ce parcours à un `Ctrl+V`.
 4. Le marqueur est remplacé par le modèle `<docN>` (§4), affiché par la prévisualisation habituelle des modèles
    ([05](05-extensions-spip.md) §3). L'insertion est une étape d'historique : `Ctrl+Z` la retire (le document
    reste lié à l'objet, comme après un ajout par la boîte « Documents »).
+   Seul le raccourci du document créé est inséré : `docN` avec `N` l'`id_document` renvoyé ; toute
+   autre réponse est un échec d'envoi (marqueur retiré, message, `document-erreur`).
 5. En cas d'échec pour une image, son marqueur disparaît, rien n'est inséré à sa place, et la barre d'état
    ([06](06-interface.md) §5) affiche le message du serveur (type refusé, taille, droits, session expirée).
 
@@ -246,13 +248,34 @@ et par l'e2e.
 - Suppression du document quand le rédacteur retire `<docN>` : non, comme dans SPIP (le document reste dans
   la boîte « Documents »).
 
+### Contexte de contribution (forums publics, version 2.0.0)
+
+Le dépôt dans le texte des forums publics est décrit par
+[la proposition du lot 2](../superpowers/specs/2026-11-27-depot-forum-public-design.md). Il réutilise
+le client de ce lot (`DepotFichiers`, `Envois`, marqueurs, soumission retenue), avec un **contexte de
+contribution** signé distinct du contexte éditorial :
+
+- seules les opérations `deposer_document` et `previsu_modele` y sont permises, pour un membre
+  connecté ;
+- un document déposé est **en attente du membre** : lié en `forum` / `-id_auteur`, sans table, puis
+  rattaché au message publié s’il figure dans son texte (`post_edition`), ou supprimé après 48 heures ;
+- **règle d’aperçu** : `previsu_modele` ne calcule que `doc`, `img` et `emb` désignant un document en
+  attente de ce membre ; toute autre demande reçoit la même réponse, sans calcul ;
+- au rendu, `doc`, `img` et `emb` ne s’affichent que pour les documents du message.
+
 ### Glisser-déposer (lot L7.2, réalisé)
 
 Même chaîne d'envoi que le collage, étendue à tous les types de documents par l'opération `deposer_document`.
 
 - **Fichiers traités** : chaque fichier du dépôt, dans l'ordre, chacun avec son marqueur, même accompagné de
-  HTML ou de texte (image glissée depuis une page web). Un glisser sans fichier (texte, déplacement interne)
-  reste à ProseMirror et au navigateur.
+  HTML ou de texte (image glissée depuis une page web). Un glisser sans fichier (texte) reste à ProseMirror
+  et au navigateur. Un glisser commencé dans une zone d'édition de la page (éditeur principal,
+  sous-éditeur de note ou de multi, autre instance) n'est jamais un dépôt, même si le navigateur
+  l'expose comme fichier : il est laissé à la vue ProseMirror ciblée, puis caché aux zones de dépôt
+  englobantes (Bigup traite un `drop` portant des fichiers même annulé).
+  Dans l'éditeur, seul ce que le modèle sait déplacer peut glisser : la sélection, ou un modèle en
+  bloc. Le glisser natif d'une image ou d'un lien d'un aperçu, d'un modèle en ligne ou d'un lien
+  du texte sans sélection est annulé dès son début.
 - **Nom** : une image de la liste blanche est renommée comme au collage (extension annoncée) ; un autre
   document garde son nom.
 - **Types et tailles** :

@@ -1,4 +1,35 @@
-## [Non publié]
+## [2.0.0-beta] - 2026-11-28
+
+### Rupture de compatibilité
+
+- Le plugin demande désormais SPIP 4.4.23 au moins (jusqu’à SPIP 5) : SPIP 4.2, 4.3 et les versions
+  de SPIP 4.4 antérieures à 4.4.23 ne sont plus prises en charge.
+
+### Ajouté
+
+- Forums publics : un membre connecté peut coller ou glisser des images et des documents dans le
+  texte de son message. Les fichiers suivent les formats acceptés par le forum, hors SVG, HTML, XML
+  et JavaScript, avec des quotas par membre. Ils restent en attente jusqu’à la publication du
+  message, auquel ils sont alors rattachés. Le dépôt est indisponible pour les visiteurs non
+  connectés et sur un site qui protège ses documents par `.htaccess`.
+- Forums publics : `doc`, `img` et `emb` s’affichent dans un message pour les seuls documents de ce
+  message ; les autres modèles suivent la règle de SPIP pour les forums.
+- Tâche horaire de nettoyage : les documents déposés et jamais publiés sont supprimés après
+  48 heures, avec leurs vignettes.
+
+### Corrigé
+
+- Collage : un modèle collé depuis du HTML est reconstruit depuis sa source, au premier niveau
+  comme dans les notes et les multis. Les attributs techniques de l’éditeur (carte de segments,
+  texte autour d’une note, balise d’origine d’un bloc de code) et le niveau d’un intertitre ne sont
+  plus lus depuis le HTML collé.
+- Glisser-déposer : un glisser commencé dans l’éditeur, un sous-éditeur de note ou de multi ou
+  une autre instance n’est plus traité comme un dépôt de fichier, ni transmis à la zone de dépôt
+  de la boîte Documents. Le glisser de texte du mode source reste natif. Seuls la sélection et
+  les modèles en bloc se glissent : le glisser natif d’une image ou d’un lien d’un aperçu, d’un
+  modèle en ligne ou d’un lien sans sélection est annulé.
+- Dépôt de documents : seul le raccourci du document créé est inséré ; une réponse incohérente du
+  serveur est traitée comme un échec d’envoi.
 
 ### Modifié
 

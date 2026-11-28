@@ -10,7 +10,8 @@
 		"phpunit/phpunit": "^12.0"
 	},
 	"scripts": {
-		"tests-unit": "vendor/bin/phpunit --colors --testsuite unit"
+		"tests-unit": "vendor/bin/phpunit --colors --testsuite unit",
+		"tests-integration": "vendor/bin/phpunit --colors -c phpunit-integration.xml"
 	},
 	"config": {
 		"sort-packages": true

@@ -1,6 +1,6 @@
 # Install the plugin
 
-The plugin works with **SPIP 4.2, 4.3, 4.4, and 5**. You need webmaster access to install and activate it.
+The plugin works with **SPIP 4.4 (4.4.23 or later) and 5**. You need webmaster access to install and activate it.
 
 ## Standard installation
 
