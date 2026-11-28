@@ -441,9 +441,13 @@ Décisions de Gilles pour Q02 (28/11), appliquées par le service de contributio
   moins ces formats actifs ; il n’ajoute jamais un type que Médias refuse. La liste exacte des
   extensions refusées est fixée dans le plan, avec ses tests.
 - **Type réel de toute image** : le contrôle porte sur **toutes les images que Médias reconnaît**,
-  pas seulement sur PNG, JPEG, GIF et WebP. Avant Médias, le service lit le type réel comme lui
-  (`getimagesize()` puis `decoder_type_image()` : `gif`, `jpg`, `png`, `psd`, `bmp`, `tif`, `webp`,
-  `swf`…) ; si ce type existe, il doit être égal à l’extension corrigée (`corriger_extension()`),
+  pas seulement sur PNG, JPEG, GIF et WebP. Avant Médias, le service lit le type réel par la
+  fonction même que Médias appelle avant de renommer (`renseigner_taille_dimension_image()` :
+  métadonnées de l’extension ou de son média, donc `spip_getimagesize()`, puis pipeline
+  `renseigner_document` ; types `gif`, `jpg`, `png`, `psd`, `bmp`, `tif`, `webp`, `swf`, `svg`…).
+  `getimagesize()` seul ne suffit pas : il ignore le SVG, que `spip_getimagesize()` reconnaît, et un
+  SVG nommé `image.bmp` serait accepté puis enregistré en `.svg` (relecture de Codex, reproduit sur
+  4.4.23, 4.4.31 et 5). Si ce type existe, il doit être égal à l’extension corrigée (`corriger_extension()`),
   y compris pour un fichier déposable seulement comme document. Sinon le fichier est refusé : Médias
   le renommerait selon son type réel et contournerait les formats du forum (audit S02). Le contrôle
   actuel du plugin (`tiptap_spip_controler_document()`) ne couvre que les quatre types de
@@ -486,7 +490,7 @@ de validation ou de modération du forum. L’intégration ne dépend pas d’Es
 | --- | --- |
 | PHP | Capacité : anonyme refusé ; membre accepté sur un forum ouvert ; forum fermé, sur abonnement non satisfait, sans format ou sans Médias refusé ; aucun droit d’édition exigé |
 | PHP | Contexte signé, session et clé native vérifiés à l’envoi et à l’aperçu ; jeton falsifié, expiré ou d’un autre membre refusé ; déconnexion après ouverture du formulaire refusée |
-| PHP | Type réel, extension, taille et dimensions ; un PNG ne contourne pas un forum limité à JPG ; un vrai TIFF nommé `.bmp` refusé, comme toute image dont le type réel diffère de l’extension ; SVG, HTML, XML et JS refusés même autorisés par le forum ; `*` limité aux types envoyables ; image de plus de 40 mégapixels refusée avant Médias, déposée comme image ou comme document |
+| PHP | Type réel, extension, taille et dimensions ; un PNG ne contourne pas un forum limité à JPG ; un vrai TIFF ou un SVG nommé `.bmp` refusé, comme toute image dont le type réel diffère de l’extension ; SVG, HTML, XML et JS refusés même autorisés par le forum ; `*` limité aux types envoyables ; image de plus de 40 mégapixels refusée avant Médias, déposée comme image ou comme document |
 | PHP | Quotas par membre : 10 fichiers / 20 Mio en attente, 50 / 100 Mio sur 24 h, 10 par minute ; 30 requêtes parallèles : exactement 10 créations, les autres refusées avant copie dans `IMG/` ; verrou non obtenu dans le délai : refus « réessayer » ; rejeu simultané d’un même envoi : un seul document |
 | PHP | Création sous `autoriser_exception('joindredocument', 'forum', -id_auteur)` limitée à l’appel : exception retirée après succès comme après erreur ; aucune autre création ou liaison autorisée pendant ou après |
 | PHP | Aperçu : document en attente du membre accordé ; document d’un autre membre, document existant, identifiant inexistant et autre modèle refusés avec la même réponse, sans calcul ; avec et sans `creer_htaccess` |
