@@ -13,7 +13,7 @@ final class ConfigTest extends TestCase
 
 	public function testDefautsSansConfiguration(): void {
 		$this->assertSame(
-			['public' => 'non', 'crayons' => 'non', 'coller_images' => 'oui', 'mode' => 'visual', 'niveaux' => [2, 3, 4], 'champs' => null, 'glossaires' => null],
+			['public' => 'non', 'crayons' => 'non', 'coller_images' => 'oui', 'mode' => 'visual', 'niveaux' => [2, 3, 4], 'champs' => null, 'glossaires' => null, 'boutons_desactives' => ['prive' => [], 'public' => [], 'forum' => []]],
 			tiptap_spip_config()
 		);
 	}
@@ -102,13 +102,36 @@ final class ConfigTest extends TestCase
 		$GLOBALS['_test_config']['tiptap_spip'] = ['crayons' => 'oui', 'mode' => 'source', 'niveaux' => [2, 5], 'champs' => ['auteur' => []]];
 
 		$this->assertSame(
-			'{"public":false,"crayons":true,"mode":"source","niveaux":[2,5],"intertitres":null,"champs":{"article":["descriptif","chapo","texte","ps"],"auteur":[],"syndic_article":[]},"multilingue":false,"langues":[]}',
+			'{"public":false,"crayons":true,"mode":"source","niveaux":[2,5],"intertitres":null,"champs":{"article":["descriptif","chapo","texte","ps"],"auteur":[],"syndic_article":[]},"multilingue":false,"langues":[],"boutonsDesactives":{"prive":[]}}',
 			tiptap_spip_config_js()
 		);
 
 		// table des intertitres hiérarchiques : un objet pour le JS (clés 1 à 5)
 		$GLOBALS['_test_plugins'][] = 'typoenluminee';
 		$this->assertStringContainsString('"intertitres":{"1":3,"2":4,"3":5,"4":6,"5":null}', tiptap_spip_config_js());
+	}
+
+	public function testBoutonsDesactivesNormalises(): void {
+		$GLOBALS['_test_config']['tiptap_spip'] = ['boutons_desactives' => [
+			'prive' => ['emoji', 'emoji', 'gras', 'source', 'faq', 3, 'a-b'],
+			'forum' => 'modele',
+			'autre' => ['code'],
+		]];
+		$this->assertSame(
+			['prive' => ['emoji', 'faq'], 'public' => [], 'forum' => ['modele']],
+			tiptap_spip_config()['boutons_desactives']
+		);
+		$GLOBALS['_test_config']['tiptap_spip'] = ['boutons_desactives' => 'x'];
+		$this->assertSame(['prive' => [], 'public' => [], 'forum' => []], tiptap_spip_config()['boutons_desactives']);
+		// source réglable hors de l'espace privé ; gras et italique fixes partout
+		$GLOBALS['_test_config']['tiptap_spip'] = ['boutons_desactives' => ['public' => ['source', 'italique'], 'forum' => ['source', 'gras']]];
+		$this->assertSame(['prive' => [], 'public' => ['source'], 'forum' => ['source']], tiptap_spip_config()['boutons_desactives']);
+	}
+
+	public function testConfigurationJsBoutonsDeLEspace(): void {
+		$GLOBALS['_test_config']['tiptap_spip'] = ['boutons_desactives' => ['prive' => ['emoji'], 'public' => ['modele'], 'forum' => ['source']]];
+		$this->assertStringContainsString('"boutonsDesactives":{"prive":["emoji"]}', tiptap_spip_config_js('oui'));
+		$this->assertStringContainsString('"boutonsDesactives":{"public":["modele"],"forum":["source"]}', tiptap_spip_config_js('non'));
 	}
 
 	public function testMultilingueAPartirDeDeuxLangues(): void {

@@ -5,6 +5,11 @@
 - Citations courtes avec le plugin Citations bien balisées : `<quote>…</quote>` au fil du texte
   s’affiche entre guillemets dans l’éditeur, et le bouton **Citation** entoure la sélection d’une
   citation courte (sans sélection, il crée toujours une citation de bloc).
+- Configuration : choix des boutons de la barre d’outils, séparément pour l’espace privé, le site
+  public et les forums (#18). Un bouton retiré l’est aussi avec son raccourci clavier, sa saisie
+  automatique et la suggestion d’emojis, y compris dans les notes et les multis ; le contenu
+  existant n’est pas restreint. Gras et italique restent toujours affichés, le mode source aussi
+  dans l’espace privé.
 
 ## [2.0.0-beta] - 2026-11-28
 

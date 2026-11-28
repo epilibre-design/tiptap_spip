@@ -119,6 +119,8 @@ function multiEnLigne(contexte, existant) {
 
 	// extensions tierces de l'éditeur : le texte d'une partie peut en contenir
 	const tierces = editor.tiptapSpip?.tierces ?? [];
+	// boutons désactivés de l'éditeur parent : mêmes raccourcis, règles et emojis retirés
+	const desactives = editor.tiptapSpip?.desactives ?? new Set();
 	const schema = getSchema(partieExtensions({ tierces }));
 
 	const ajouter = (lang, origine) => {
@@ -147,7 +149,7 @@ function multiEnLigne(contexte, existant) {
 		};
 		const sous = new Editor({
 			element: zone,
-			extensions: partieExtensions({ ui: sousUi, tierces }),
+			extensions: partieExtensions({ ui: sousUi, tierces, desactives }),
 			content,
 			editorProps: { attributes: { class: 'tts-prosemirror', 'aria-label': label('multi_texte') } },
 		});
@@ -155,9 +157,11 @@ function multiEnLigne(contexte, existant) {
 		l.sous = sous;
 		l.sousUi = sousUi;
 		lierContexteSuggestions(sous, { wrapper, parent: popover });
-		const accesEmoji = creerBoutonEmoji({ editor: sous, ouvrir: sousUi.openEmoji });
-		accesEmoji.element.classList.add('tts-emoji-acces');
-		zone.prepend(accesEmoji.element);
+		if (!desactives.has('emoji')) {
+			const accesEmoji = creerBoutonEmoji({ editor: sous, ouvrir: sousUi.openEmoji });
+			accesEmoji.element.classList.add('tts-emoji-acces');
+			zone.prepend(accesEmoji.element);
+		}
 		sous.on('update', () => {
 			l.modifie = true;
 		});

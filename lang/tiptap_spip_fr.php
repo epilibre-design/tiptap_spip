@@ -26,6 +26,17 @@ return [
 
 	// C
 	'cfg_activation' => 'Activation',
+	'cfg_boutons' => 'Barre d’outils',
+	'cfg_boutons_bouton' => 'Bouton',
+	'cfg_boutons_conditionnel_langues' => 'affiché seulement si le texte contient un multi',
+	'cfg_boutons_conditionnel_multi' => 'affiché seulement si le site est multilingue ou si le texte contient un multi',
+	'cfg_boutons_espace_forum' => 'Forums',
+	'cfg_boutons_espace_prive' => 'Espace privé',
+	'cfg_boutons_espace_public' => 'Site public',
+	'cfg_boutons_explication' => 'Boutons affichés dans chaque espace. Retirer un bouton retire aussi son raccourci clavier et sa saisie automatique, sans interdire le contenu correspondant : un texte qui en contient s’affiche et s’enregistre comme avant.',
+	'cfg_boutons_fixes' => 'Gras et italique sont toujours affichés, comme le mode source dans l’espace privé : il permet de modifier tout contenu que l’éditeur visuel ne représente pas.',
+	'cfg_boutons_forums' => 'La colonne « Forums » vaut pour les formulaires de forum du site public ; les forums de l’espace privé suivent la colonne « Espace privé ».',
+	'cfg_boutons_sans_public' => 'Les colonnes « Site public » et « Forums » s’appliqueront une fois l’éditeur activé dans le site public ou dans les crayons.',
 	'cfg_champs' => 'Champs équipés',
 	'cfg_champs_explication' => 'Champs des objets éditoriaux qui s’ouvrent dans l’éditeur visuel. Les champs décochés gardent la barre d’outils de SPIP.',
 	'cfg_coller_images' => 'Coller des images et déposer des documents : chaque fichier est ajouté aux documents de l’objet et inséré en &lt;docN&gt;',

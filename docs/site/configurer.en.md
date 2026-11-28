@@ -42,6 +42,35 @@ shortcuts. Permission to attach documents to that object is still required. See
 
 Save the form, then reopen an editing page to check the affected fields.
 
+## Choose the toolbar buttons
+
+The **Toolbar** section lists the editor buttons, including those added by other plugins. For each
+button, three checkboxes say whether it is shown:
+
+- **Private area**: content editing in the private area, internal forums included;
+- **Public site**: public forms other than forums, and Crayons on public pages;
+- **Forums**: forum forms on the public site.
+
+For example, a site can remove emojis from the private area and keep them in forums, remove the
+**Model** button everywhere, or remove **Code**, **Code block** and **Special characters** on a
+literary site.
+
+Removing a button also removes its keyboard shortcut (Ctrl+E for code, Ctrl+K for a link…) and its
+typing shortcut (`[[` for a note, `:` for emojis, `` ` `` for code…). The editors of notes and
+multis follow the same setting.
+
+**Bold** and **Italic** are always shown. So is **Source** in the private area: source mode lets
+you edit any content the visual editor cannot represent. On the public site and in forums it can
+be removed; the editor then always opens in visual mode.
+
+!!! note "An interface preference, not a restriction"
+    Removing a button does not forbid the matching content. A text that already contains code, a
+    model or an emoji is displayed and saved as before, and source mode still lets you write it.
+    To forbid models in forums, use SPIP's settings.
+
+The setting of a button added by a plugin is kept when that plugin is disabled, then enabled
+again.
+
 ## When a field is missing
 
 The editor supports editable fields whose content SPIP processes with typographic shortcuts,

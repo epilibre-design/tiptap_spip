@@ -46,6 +46,23 @@ export function barreDuTextarea(textarea) {
 	// avant les classes du porte-plume (option inserer_barre d'une saisie) : leurs liens casseraient le raccourci
 	if (dansFormulaireModele(textarea)) return 'modele';
 	if (textarea.classList.contains('inserer_barre_edition')) return 'edition';
-	if (textarea.classList.contains('inserer_barre_forum') || textarea.closest('.formulaire_forum')) return 'forum';
+	if (dansForum(textarea)) return 'forum';
 	return ['texte', 'chapo'].includes(contexte(textarea).champ) ? 'edition' : 'minimale';
+}
+
+/** Textarea d'un formulaire de forum : classe du porte-plume inserer_barre_forum ou formulaire de forum. */
+const dansForum = (textarea) => textarea.classList.contains('inserer_barre_forum') || Boolean(textarea.closest('.formulaire_forum'));
+
+/**
+ * Espace d'un textarea pour les boutons désactivés (src/editor/boutons.js) : prive sur une page de
+ * l'espace privé (forums internes compris), forum dans un formulaire de forum du site public, public
+ * sinon. data-tts-toolbar change la barre, pas l'espace.
+ *
+ * @param {HTMLTextAreaElement} textarea
+ * @param {{ prive?: boolean }} configuration  configuration du serveur (spipConfig.tiptap_spip)
+ * @returns {'prive'|'forum'|'public'}
+ */
+export function espaceDuTextarea(textarea, { prive = false } = {}) {
+	if (prive) return 'prive';
+	return dansForum(textarea) ? 'forum' : 'public';
 }

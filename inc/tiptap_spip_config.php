@@ -15,6 +15,19 @@ const TIPTAP_SPIP_JSON = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_
 const TIPTAP_SPIP_NIVEAUX = [2, 3, 4, 5, 6];
 const TIPTAP_SPIP_NIVEAUX_DEFAUT = [2, 3, 4];
 
+/**
+ * Espaces réglés séparément pour les boutons de la barre : espace privé, site public, forums du site
+ * public (src/hosts/contexte.js, espaceDuTextarea()).
+ */
+const TIPTAP_SPIP_ESPACES = ['prive', 'public', 'forum'];
+
+/** Boutons jamais retirés, par espace (miroir de BOUTONS_FIXES, src/editor/boutons.js). */
+const TIPTAP_SPIP_BOUTONS_FIXES = [
+	'prive' => ['gras', 'italique', 'source'],
+	'public' => ['gras', 'italique'],
+	'forum' => ['gras', 'italique'],
+];
+
 /** Balises par défaut des intertitres d'Enluminures typographiques (typoenluminee_pre_propre()). */
 const TIPTAP_SPIP_TYPOENLUMINEE = [1 => '<h3 class="spip">', 2 => '<h4 class="spip">', 3 => '<h5 class="spip">', 4 => '<h6 class="spip">', 5 => '<strong class="spip titraille5">'];
 
@@ -73,9 +86,10 @@ function tiptap_spip_spip5(): bool {
 /**
  * Configuration lue dans la méta tiptap_spip, chaque valeur absente ou invalide remplacée par son
  * défaut. `champs` (objet → champs équipés) et `glossaires` (glossaires nommés proposés) valent
- * null tant qu'ils n'ont pas été choisis : tous les candidats.
+ * null tant qu'ils n'ont pas été choisis : tous les candidats. `boutons_desactives` : boutons retirés
+ * de la barre, par espace (TIPTAP_SPIP_ESPACES), sans les boutons fixes de l'espace.
  *
- * @return array{public: string, crayons: string, coller_images: string, mode: string, niveaux: int[], champs: ?array, glossaires: ?string[]}
+ * @return array{public: string, crayons: string, coller_images: string, mode: string, niveaux: int[], champs: ?array, glossaires: ?string[], boutons_desactives: array<string, string[]>}
  */
 function tiptap_spip_config(): array {
 	include_spip('inc/config');
@@ -101,7 +115,25 @@ function tiptap_spip_config(): array {
 		'niveaux' => $niveaux ?: tiptap_spip_niveaux_defaut(),
 		'champs' => $champs,
 		'glossaires' => is_array($meta['glossaires'] ?? null) ? $noms($meta['glossaires']) : null,
+		'boutons_desactives' => tiptap_spip_boutons_desactives_normalises($meta['boutons_desactives'] ?? null),
 	];
+}
+
+/**
+ * Boutons désactivés par espace : une liste par espace connu (vide par défaut), noms \w+ sans
+ * doublon, sans les boutons fixes de l'espace. Un nom qui ne correspond plus à aucun bouton (plugin
+ * tiers désactivé) est gardé.
+ *
+ * @return array<string, string[]>
+ */
+function tiptap_spip_boutons_desactives_normalises($valeur): array {
+	$valeur = is_array($valeur) ? $valeur : [];
+	$resultat = [];
+	foreach (TIPTAP_SPIP_ESPACES as $espace) {
+		$noms = array_filter((array) ($valeur[$espace] ?? []), static fn ($n) => is_string($n) && preg_match('/^\w+$/', $n));
+		$resultat[$espace] = array_values(array_diff(array_unique($noms), TIPTAP_SPIP_BOUTONS_FIXES[$espace]));
+	}
+	return $resultat;
 }
 
 /**
@@ -162,10 +194,12 @@ function tiptap_spip_champs_par_objet(): array {
 
 /**
  * Filtre pour la configuration JS : réglages utiles au navigateur, en JSON insérable dans un
- * <script>. La valeur filtrée est ignorée.
+ * <script>. La valeur filtrée est le contexte `prive` du fond (oui par défaut) : les boutons
+ * désactivés envoyés sont ceux de l'espace privé, ou ceux du site public et des forums.
  */
-function tiptap_spip_config_js($valeur = null): string {
+function tiptap_spip_config_js($prive = 'oui'): string {
 	$config = tiptap_spip_config();
+	$espaces = ($prive ?? 'oui') === 'non' ? ['public', 'forum'] : ['prive'];
 	return (string) json_encode([
 		'public' => $config['public'] === 'oui',
 		'crayons' => $config['crayons'] === 'oui',
@@ -175,6 +209,7 @@ function tiptap_spip_config_js($valeur = null): string {
 		'champs' => (object) tiptap_spip_champs_par_objet(),
 		'multilingue' => tiptap_spip_multilingue(),
 		'langues' => tiptap_spip_langues(),
+		'boutonsDesactives' => (object) array_intersect_key($config['boutons_desactives'], array_flip($espaces)),
 	], TIPTAP_SPIP_JSON);
 }
 

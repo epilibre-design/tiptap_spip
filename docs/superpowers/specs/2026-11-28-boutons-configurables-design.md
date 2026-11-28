@@ -108,8 +108,9 @@ barres, dans l'ordre de première apparition, sans les séparateurs `|`. Un él�
 est identifié par son nom.
 
 Libellé de chaque bouton : celui de l'interface (`gras`, `outil_barre`, `outil_caracteres`…), par une
-table nom → clé de langue tenue côté PHP pour les composants du cœur. Pour un composant tiers : la
-clé `outil_<nom>` du pipeline `tiptap_spip_i18n` si elle existe, sinon le nom brut. Un test vérifie
+table nom → clé de langue tenue côté PHP (`TIPTAP_SPIP_LIBELLES_BOUTONS`) pour les composants du
+cœur. Pour un composant tiers : la chaîne `outil_<nom>`, sinon `<nom>` (cas du plugin FAQ), du
+pipeline `tiptap_spip_i18n`, sinon le nom brut. Un test vérifie
 que chaque composant du cœur présent dans `barres.json` a son libellé en français et en anglais.
 
 ### Boutons non désactivables
@@ -212,7 +213,7 @@ Le fond garde `#CACHE{0}`, la configuration s'applique donc dès son enregistrem
 Nouveau fieldset « Barre d'outils », après « Édition » :
 
 - explication courte : retirer un bouton allège l'éditeur sans interdire le contenu correspondant ;
-- un tableau accessible : une ligne par bouton (icône de l'éditeur et libellé), trois colonnes de
+- un tableau accessible : une ligne par bouton (son libellé), trois colonnes de
   cases « Espace privé », « Site public », « Forums », **cochée = bouton affiché** ;
 - en-têtes de colonnes en `<th scope="col">`, libellé de ligne en `<th scope="row">`, chaque case
   nommée par les deux (`aria-labelledby`) ;
@@ -220,7 +221,9 @@ Nouveau fieldset « Barre d'outils », après « Édition » :
   explication ; `multi` et `langues` portent la mention de leur affichage conditionnel.
 
 Le formulaire envoie les cases **affichées** (`boutons[prive][]`, `boutons[public][]`,
-`boutons[forum][]`) ; `traiter()` enregistre, par espace :
+`boutons[forum][]`) et un champ caché `boutons_envoyes=oui` : sans lui, le réglage est gardé tel
+quel (un formulaire sans case cochée n'envoie aucun `boutons`). Avec lui, `traiter()` enregistre,
+par espace :
 
 ```
 désactivés = (anciens désactivés ∖ boutons proposés)   // noms absents du catalogue courant, gardés
