@@ -9,6 +9,7 @@ if (!defined('_ECRIRE_INC_VERSION')) {
 }
 
 include_spip('inc/tiptap_spip_config');
+include_spip('inc/tiptap_spip_forum_rendu');
 
 /**
  * Feuilles de style et module de lancement de l'éditeur, à insérer dans le <head>.
@@ -193,4 +194,49 @@ function autoriser_tiptapspipmodele_previsualiser_dist($faire, $type, $id, $qui,
 	return test_espace_prive()
 		? (($qui['statut'] ?? '') === '0minirezo' || ($qui['statut'] ?? '') === '1comite')
 		: (($qui['statut'] ?? '') === '0minirezo' && empty($qui['restreint']));
+}
+
+/**
+ * Traitements des champs de forums (TEXTE, NOTES, TITRE, NOM_SITE) : filtre et nettoyage autour de
+ * interdit_html(%s), forme commune à SPIP 4.4.23, 4.4.31 et 5 (spec dépôt en forum). forum affecte
+ * ces traitements dans ce même pipeline : paquet.xml déclare utilise forum pour passer après lui.
+ */
+function tiptap_spip_declarer_tables_interfaces($interfaces) {
+	foreach ($interfaces['table_des_traitements'] as &$par_table) {
+		if (is_array($par_table) && is_string($par_table['forums'] ?? null)) {
+			$par_table['forums'] = tiptap_spip_forum_traitement($par_table['forums']);
+		}
+	}
+	unset($par_table);
+	return $interfaces;
+}
+
+/** Une boucle FORUMS ne sélectionne que les champs utilisés : le filtre a besoin de id_forum. */
+function tiptap_spip_pre_boucle($boucle) {
+	if ($boucle->type_requete === 'forums') {
+		$champ = $boucle->id_table . '.id_forum';
+		if (!in_array($champ, $boucle->select, true)) {
+			$boucle->select[] = $champ;
+		}
+	}
+	return $boucle;
+}
+
+/** doc, img et emb autorisés dans le contexte forum ; filtre et garde décident du document. */
+function tiptap_spip_modeles_publics_autorises($flux) {
+	if (($flux['args']['contexte'] ?? $flux['contexte'] ?? '') !== 'forum') {
+		return $flux;
+	}
+	// forme du flux selon la version : data/modeles, ou modeles à la racine
+	if (isset($flux['data']['modeles'])) {
+		$flux['data']['modeles'] = array_values(array_unique(array_merge($flux['data']['modeles'], TIPTAP_SPIP_FORUM_MODELES)));
+	} else {
+		$flux['modeles'] = array_values(array_unique(array_merge($flux['modeles'] ?? [], TIPTAP_SPIP_FORUM_MODELES)));
+	}
+	return $flux;
+}
+
+/** Garde à l'inclusion des modèles de document (spec dépôt en forum). */
+function tiptap_spip_recuperer_fond($flux) {
+	return tiptap_spip_forum_garder($flux);
 }

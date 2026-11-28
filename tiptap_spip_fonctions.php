@@ -9,6 +9,8 @@ if (!defined('_ECRIRE_INC_VERSION')) {
 }
 
 include_spip('inc/tiptap_spip_config');
+// fonctions des traitements des forums, appelées par les squelettes compilés (spec dépôt en forum)
+include_spip('inc/tiptap_spip_forum_rendu');
 
 /**
  * Filtre : chaîne JavaScript entre guillemets, insérable telle quelle dans un <script> (spec 11) :
