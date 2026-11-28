@@ -248,6 +248,21 @@ et par l'e2e.
 - Suppression du document quand le rédacteur retire `<docN>` : non, comme dans SPIP (le document reste dans
   la boîte « Documents »).
 
+### Contexte de contribution (forums publics, version 1.7.0)
+
+Le dépôt dans le texte des forums publics est décrit par
+[la proposition du lot 2](../superpowers/specs/2026-11-27-depot-forum-public-design.md). Il réutilise
+le client de ce lot (`DepotFichiers`, `Envois`, marqueurs, soumission retenue), avec un **contexte de
+contribution** signé distinct du contexte éditorial :
+
+- seules les opérations `deposer_document` et `previsu_modele` y sont permises, pour un membre
+  connecté ;
+- un document déposé est **en attente du membre** : lié en `forum` / `-id_auteur`, sans table, puis
+  rattaché au message publié s’il figure dans son texte (`post_edition`), ou supprimé après 48 heures ;
+- **règle d’aperçu** : `previsu_modele` ne calcule que `doc`, `img` et `emb` désignant un document en
+  attente de ce membre ; toute autre demande reçoit la même réponse, sans calcul ;
+- au rendu, `doc`, `img` et `emb` ne s’affichent que pour les documents du message.
+
 ### Glisser-déposer (lot L7.2, réalisé)
 
 Même chaîne d'envoi que le collage, étendue à tous les types de documents par l'opération `deposer_document`.

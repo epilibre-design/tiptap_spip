@@ -27,6 +27,52 @@ Les fichiers envoyés sont ajoutés aux documents de l’objet édité et insér
 forme de raccourcis `<docN>`. Le droit de joindre des documents à l’objet reste nécessaire. Voir
 [Coller des images et déposer des fichiers](utiliser/images-documents.md).
 
+## Déposer des documents dans les forums
+
+Dans les forums publics, le dépôt dans le texte d’un message est disponible quand :
+
+- la case **Dans le site public** est cochée ;
+- le visiteur est connecté (membre du site, quel que soit son statut) ;
+- le forum de l’objet est ouvert, et la configuration des forums accepte au moins un format de
+  document (**Configuration → Forums**, champ **Documents joints**).
+
+Il ne dépend pas de la case **Coller des images et déposer des documents**, qui ne règle que
+l’édition des objets. Les formats acceptés sont ceux du forum, à l’exception des formats qui
+peuvent contenir du code : SVG, HTML, XML et JavaScript ne sont jamais acceptés d’un membre. Une
+image de plus de 40 mégapixels est refusée.
+
+Chaque membre est limité, sans réglage :
+
+| Portée | Limite |
+| --- | --- |
+| Documents en attente de publication | 10 fichiers et 20 Mio |
+| Documents déposés sur 24 heures | 50 fichiers et 100 Mio |
+| Dépôts sur une minute | 10 |
+
+!!! warning "Fichiers accessibles avant la modération"
+    Comme toute pièce jointe de SPIP, un fichier déposé est accessible par son adresse dès
+    l’envoi, avant la publication et la modération du message.
+
+Le dépôt est indisponible sur un site qui protège l’accès aux documents par `.htaccess` (réglage
+`creer_htaccess`, utilisé notamment par le plugin **Accès restreint**). Le champ **Ajouter un
+document** du forum reste alors disponible.
+
+### Squelettes qui listent les documents d’un message
+
+Les images insérées dans le texte sont liées au message avec `vu=oui`. Un squelette qui affiche
+les documents d’un message sous le texte les montrerait deux fois. Filtrez la boucle avec `{vu=non}`
+pour n’afficher que les pièces jointes :
+
+```html
+<BOUCLE_documents(DOCUMENTS){id_forum}{vu=non}>
+	…
+</BOUCLE_documents>
+```
+
+Le squelette **Escal** liste les documents d’un message sans ce critère, dans
+`forumSite-sujet.html` et `inclusions/inc-forum_article.html`. Ajoutez `{vu=non}` à leurs boucles
+`{id_forum}` par une surcharge dans le dossier `squelettes/`.
+
 ## Régler l’édition
 
 - **Mode à l’ouverture** : choisissez **Visuel** ou **Source**. Si une personne a déjà changé de

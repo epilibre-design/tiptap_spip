@@ -1,4 +1,16 @@
-## [Non publié]
+## [1.7.0] - 2026-11-28
+
+### Ajouté
+
+- Forums publics : un membre connecté peut coller ou glisser des images et des documents dans le
+  texte de son message. Les fichiers suivent les formats acceptés par le forum, hors SVG, HTML, XML
+  et JavaScript, avec des quotas par membre. Ils restent en attente jusqu’à la publication du
+  message, auquel ils sont alors rattachés. Le dépôt est indisponible pour les visiteurs non
+  connectés et sur un site qui protège ses documents par `.htaccess`.
+- Forums publics : `doc`, `img` et `emb` s’affichent dans un message pour les seuls documents de ce
+  message ; les autres modèles suivent la règle de SPIP pour les forums.
+- Tâche horaire de nettoyage : les documents déposés et jamais publiés sont supprimés après
+  48 heures, avec leurs vignettes.
 
 ### Corrigé
 
@@ -18,6 +30,7 @@
 
 - Le bouton Emoji utilise `emotion-add-line` de Remix Icon 4.8.0, comme les autres icônes
   de la barre. L’ancien SVG Microsoft et sa notice dédiée sont retirés.
+- Compatibilité minimale relevée à SPIP 4.4.23.
 
 ## [1.6.0] - 2026-11-26
 
