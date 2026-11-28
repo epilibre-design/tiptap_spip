@@ -1888,9 +1888,13 @@ final class AttenteTest extends SiteTestCase {
 	}
 
 	public function testExceptionRetireeApresErreurDeMedias(): void {
-		// fichier que Médias refuse (extension inconnue) : erreur rendue, exception retirée
-		$tmp = $this->image();
-		$r = tiptap_spip_forum_creer($this->fichier($tmp, 'x.tts-inconnu'), $this->membre, self::envoi(), 2.0);
+		// fichier source absent : Médias rend une erreur (une extension inconnue ne suffit pas, Médias
+		// zippe le fichier si le format zip est envoyable) ; erreur rendue, exception retirée
+		$absent = sys_get_temp_dir() . '/tts-absent-' . bin2hex(random_bytes(4));
+		$r = tiptap_spip_forum_creer(['name' => 'x.png', 'tmp_name' => $absent, 'error' => UPLOAD_ERR_OK, 'size' => 0, 'type' => ''], $this->membre, self::envoi(), 2.0);
+		if (is_array($r)) {
+			$this->suivre($r['id_document']);
+		}
 		$this->assertIsString($r);
 		$this->assertFalse(autoriser('joindredocument', 'forum', -$this->membre));
 		$this->assertSame([], tiptap_spip_forum_en_attente_ids($this->membre));
@@ -1979,6 +1983,8 @@ final class AttenteTest extends SiteTestCase {
 		}
 		$this->assertCount(10, $crees);
 		$this->assertCount(20, $refus);
+		// verrou attendu 30 s : les refus sont des quotas, jamais un verrou occupé
+		$this->assertNotContains(_T('tiptap_spip:erreur_depot_occupe'), $refus);
 		$this->assertCount(10, tiptap_spip_forum_en_attente_ids($this->membre));
 	}
 }
