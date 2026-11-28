@@ -1,4 +1,5 @@
 import { serializeAbbr } from './abbr.js';
+import { CITATION, FERMANTE, OUVRANTE } from './citations.js';
 import { delimiteursRegle, ecrireRegle } from './aides.js';
 import { serializeGlossary } from './glossary.js';
 import { ecrireIntertitre } from './intertitres.js';
@@ -288,7 +289,7 @@ function serializeTable(table) {
 	return lines.join('\n');
 }
 
-const OPEN = { bold: ['{{', '}}'], italic: ['{', '}'], strike: ['<del>', '</del>'], superscript: ['<sup>', '</sup>'], subscript: ['<sub>', '</sub>'] };
+const OPEN = { [CITATION]: [OUVRANTE, FERMANTE], bold: ['{{', '}}'], italic: ['{', '}'], strike: ['<del>', '</del>'], superscript: ['<sup>', '</sup>'], subscript: ['<sub>', '</sub>'] };
 
 /** Délimiteurs d'une mark ; un lien, un glossaire, une abréviation dépendent de leurs attributs. */
 const delimiters = (mark) => {
@@ -497,9 +498,11 @@ export function serializeInline(nodes = [], { lineStart = false, html = false, c
 			const suivant = nodes[i + 1];
 			const colle = suivant?.type === 'hardBreak' && JSON.stringify(marksOf(suivant)) === JSON.stringify(marksOf(n));
 			const autobr = n.attrs?.syntax === 'autobr' && (!colle || inLink);
+			// citation courte : le plugin ne la convertit que sur une ligne
+			const enCitation = stack.some((s) => s.mark.type === CITATION);
 			// contenu d'une seule ligne (cellule, intertitre) : un saut de ligne le couperait
-			out += uneLigne ? '<br />' : autobr ? '\n' : '\n_ ';
-			atLineStart = autobr;
+			out += uneLigne || enCitation ? '<br />' : autobr ? '\n' : '\n_ ';
+			atLineStart = enCitation ? false : autobr;
 		} else if (n.type === 'spipRawInline') {
 			out += n.attrs.source;
 			// délimiteurs des marks et nœuds atomiques s'équilibrent : seuls texte et fragments bruts comptent

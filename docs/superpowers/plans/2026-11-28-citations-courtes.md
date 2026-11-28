@@ -572,7 +572,7 @@ describe('écriture des citations courtes', () => {
 
 	it('citation contenant un lien et du gras : une seule enveloppe', () => {
 		const lien = { type: 'spipLink', attrs: { href: 'art1' } };
-		const json = doc(text('a ', [Q]), text('b', [Q, lien]), text(' c', [Q, { type: 'bold' }]));
+		const json = doc(text('a ', [Q]), text('b', [Q, lien]), text(' ', [Q]), text('c', [Q, { type: 'bold' }]));
 		expect(serialize(json, { conservative: false, regles: AVEC })).toBe('<quote>a [b->art1] {{c}}</quote>');
 	});
 
