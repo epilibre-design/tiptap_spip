@@ -55,7 +55,7 @@ PHPUnit 12.5, JavaScript ES modules, Vitest 3.2.4 (jsdom), Playwright 1.61.
   trailer** (`Co-Authored-By`, `Claude-Session`…). Pas de push ni de requête de fusion.
 - Ne commiter que les fichiers de la tâche ; **jamais `git add -A`**. Restent hors des commits :
   `.gitignore`, `README.md`, `.graphifyignore`, `graphify-out/`, les copies `*.claude-*` et
-  `*.codex-avant-claude.md`.
+  `*.codex-avant-claude.md`, et tout brouillon de signalement en amont.
 - Commentaires en français, brefs, qui disent pourquoi ; renvoyer à la spec (« spec dépôt en
   forum ») quand c’est utile. Indentation par tabulations. PHP : `if (!defined('_ECRIRE_INC_VERSION'))
   { return; }` en tête de chaque fichier chargé par SPIP. JS : guillemets simples, points-virgules.
@@ -3889,14 +3889,15 @@ rendent le flux inchangé, temporairement, dans une copie locale non commitée).
 Rejouer la pièce jointe native par un vrai POST sur `/src/jetables/v4.4.31` (formulaire de forum
 d’un membre, champ « Ajouter un document »), constater l’absence de document, puis mettre à jour
 `docs/superpowers/experiments/2026-11-28-forum-s04/signalement-amont.md` (statut : confirmé par un
-vrai POST). **Ne pas publier le ticket** : le texte est remis à Gilles, qui l’envoie.
+vrai POST). Ce brouillon reste hors du dépôt (exclu par `.git/info/exclude`, jamais commité).
+**Ne pas publier le ticket** : le texte est remis à Gilles, qui l’envoie.
 
 - [ ] **Step 6: Consigner et commiter**
 
 Ajouter les résultats des Steps 1 à 5 au journal du suivi.
 
 ```bash
-git add docs/diagnostics/2026-11-27-securite-depot-forum-discourse.md docs/superpowers/experiments/2026-11-28-forum-s04/signalement-amont.md
+git add docs/diagnostics/2026-11-27-securite-depot-forum-discourse.md
 git commit -m "docs: consigner la recette du dépôt dans les forums publics"
 ```
 
