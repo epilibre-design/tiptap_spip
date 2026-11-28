@@ -62,10 +62,10 @@ PHPUnit 12.5, JavaScript ES modules, Vitest 3.2.4 (jsdom), Playwright 1.61.
 - Chaînes d’interface en français et en anglais (`lang/tiptap_spip_fr.php`, `lang/tiptap_spip_en.php`),
   par ordre alphabétique des clés comme dans ces fichiers.
 - Tests d’intégration PHP et Playwright **seulement sur des sites jetables** :
+  `/src/jetables/v4.4.23` (SPIP 4.4.23, version minimale, SQLite, serveur `127.0.0.1:18933`),
   `/src/jetables/v4.4.31` (SPIP 4.4.31, SQLite) et `/src/jetables/v5.0-dev` (SPIP 5, SQLite), où
   `plugins/tiptap_spip` est un lien vers ce dépôt. `/src/spip/v4.4.21` (contient SPIP 4.4.23, MySQL)
-  n’est pas un site jetable de ce dépôt : il ne sert qu’à la recette de la Task 12, avec l’accord de
-  Gilles.
+  n’est pas un site jetable de ce dépôt : on n’y touche pas.
 - Binaire PHP : `php8.4`. Toutes les commandes `npx` s’exécutent depuis `prive/javascript/tiptap_spip/`,
   les commandes `vendor/bin/phpunit` depuis la racine du dépôt `/src/tiptap-spip`.
 
@@ -200,7 +200,7 @@ $_SERVER['HTTP_USER_AGENT'] ??= 'tts-integration';
 tiptap_spip_charger_spip((string) realpath($site));
 // SPIP 5 : inc/session vide $GLOBALS['visiteur_session'] à son premier chargement (essai S02) ;
 // le charger avant toute session de test
-foreach (['inc/session', 'base/abstract_sql', 'inc/charsets', 'inc/filtres', 'inc/autoriser', 'inc/documents', 'inc/config', 'action/editer_liens', 'public/assembler'] as $fichier) {
+foreach (['inc/session', 'base/abstract_sql', 'inc/charsets', 'inc/filtres', 'inc/autoriser', 'inc/documents', 'inc/config', 'action/editer_liens', 'public/assembler', 'inc/tiptap_spip_config'] as $fichier) {
 	include_spip($fichier);
 }
 foreach (['tiptap_spip', 'forum', 'medias'] as $plugin) {
@@ -209,10 +209,9 @@ foreach (['tiptap_spip', 'forum', 'medias'] as $plugin) {
 		exit(2);
 	}
 }
-// en CLI, le premier modèle calculé dans un processus échoue (initialisation, essai S03) : amorçage
-if ($amorce = (int) sql_getfetsel('id_document', 'spip_documents', '', '', 'id_document', '1')) {
-	propre('<doc' . $amorce . '>');
-}
+// en CLI, le premier modèle calculé dans un processus échoue (initialisation, essai S03) : amorçage,
+// même sur un site sans document
+propre('<doc' . max(1, (int) sql_getfetsel('id_document', 'spip_documents', '', '', 'id_document', '1')) . '>');
 define('TTS_DEPOT', $depot);
 ```
 
@@ -396,13 +395,13 @@ Dans `composer.json`, ajouter dans `scripts` :
 
 ```bash
 cd /src/tiptap-spip
-for s in /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
+for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
 	SPIP_ROOT=$s php8.4 tests/e2e/site.php activer tiptap_spip forum medias
 	TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml
 done
 ```
 
-Expected: deux fois `OK (1 test, 3 assertions)`. Si `_DIR_PLUGIN_TIPTAP_SPIP` ne pointe pas vers
+Expected: trois fois `OK (1 test, 3 assertions)`. Si `_DIR_PLUGIN_TIPTAP_SPIP` ne pointe pas vers
 le dépôt, ou si un plugin est inactif, **s’arrêter** : le site n’est pas dans l’état attendu.
 
 - [ ] **Step 8: Vérifier l’ordre des plugins (SPIP 5)**
@@ -646,10 +645,10 @@ function tiptap_spip_forum_modele_seul(string $modele): ?int {
 - [ ] **Step 4: Lancer le test sur les deux sites**
 
 ```bash
-for s in /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter ReconnaissanceTest; done
+for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter ReconnaissanceTest; done
 ```
 
-Expected: `OK` deux fois. Un écart sur un cas (par exemple `autofermant` ou `double_chevron`) est
+Expected: `OK` trois fois. Un écart sur un cas (par exemple `autofermant` ou `double_chevron`) est
 une différence du collecteur entre versions : **ne pas ajuster l’attendu** sans comparer avec
 `RESULTATS.md`, qui a été obtenu sur les trois versions ; signaler l’écart.
 
@@ -1073,14 +1072,14 @@ include_spip('inc/tiptap_spip_forum_rendu');
 - [ ] **Step 5: Recalculer les plugins, vider le cache des squelettes et lancer le test**
 
 ```bash
-for s in /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
+for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
 	SPIP_ROOT=$s php8.4 tests/e2e/site.php activer tiptap_spip
 	rm -rf "$s"/tmp/cache/skel "$s"/var/cache/skel 2>/dev/null
 	TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter RenduTest
 done
 ```
 
-Expected: `OK` deux fois. Si `testTraitementsDesForumsReecrits` échoue sur SPIP 5 seulement, le
+Expected: `OK` trois fois. Si `testTraitementsDesForumsReecrits` échoue sur SPIP 5 seulement, le
 plugin est chargé avant forum (Task 1, Step 8) : **s’arrêter et le signaler** ; ne pas contourner
 par un ordre de chargement forcé sans décision.
 
@@ -1435,10 +1434,10 @@ final class DisponibiliteTest extends SiteTestCase {
 - [ ] **Step 7: Lancer le test d’intégration**
 
 ```bash
-for s in /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter DisponibiliteTest; done
+for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter DisponibiliteTest; done
 ```
 
-Expected: `OK` deux fois. Si l’assertion « fixture TIFF reconnue » échoue, la fixture est fautive,
+Expected: `OK` trois fois. Si l’assertion « fixture TIFF reconnue » échoue, la fixture est fautive,
 pas le code : produire un TIFF 1×1 avec `convert -size 1x1 xc:white /tmp/t.tif` (ImageMagick) et
 remplacer la chaîne base64 par `base64 -w0 /tmp/t.tif`.
 
@@ -1924,10 +1923,10 @@ final class AttenteTest extends SiteTestCase {
 - [ ] **Step 5: Lancer le test**
 
 ```bash
-for s in /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter AttenteTest; done
+for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter AttenteTest; done
 ```
 
-Expected: `OK` deux fois. `testTrenteDepotsSimultanesDixCrees` prend quelques secondes (30
+Expected: `OK` trois fois. `testTrenteDepotsSimultanesDixCrees` prend quelques secondes (30
 processus sérialisés par le verrou). Sur 4.4.31, les 20 refus sont des quotas (minute ou attente) ;
 aucun ne doit être `erreur_depot_occupe` avec une attente de 30 s : si c’est le cas, relever
 l’attente du script, pas le quota.
@@ -2184,13 +2183,13 @@ Dans `paquet.xml`, ajouter avec les autres pipelines :
 - [ ] **Step 5: Recalculer les plugins et lancer le test**
 
 ```bash
-for s in /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
+for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
 	SPIP_ROOT=$s php8.4 tests/e2e/site.php activer tiptap_spip
 	TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml --filter RattachementTest
 done
 ```
 
-Expected: `OK` deux fois. Si `testStatutDesDocumentsSuitLeMessage` échoue à la première assertion, Médias ne déduit
+Expected: `OK` trois fois. Si `testStatutDesDocumentsSuitLeMessage` échoue à la première assertion, Médias ne déduit
 pas le statut d’un document lié à un forum : **s’arrêter et le signaler** (la spec demande la
 synchronisation ; le mécanisme serait à décider).
 
@@ -2518,13 +2517,13 @@ Dans `paquet.xml`, ajouter :
 - [ ] **Step 4: Recalculer les plugins et lancer les tests**
 
 ```bash
-for s in /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
+for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do
 	SPIP_ROOT=$s php8.4 tests/e2e/site.php activer tiptap_spip
 	TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml
 done
 ```
 
-Expected: `OK` deux fois, pour toute la suite d’intégration. Si `testVignettesPurgeesALaSuppression`
+Expected: `OK` trois fois, pour toute la suite d’intégration. Si `testVignettesPurgeesALaSuppression`
 échoue à « vignette calculée », le site n’a pas de bibliothèque d’images : vérifier que l’extension
 GD de `php8.4` est chargée (`php8.4 -m | grep -i gd`).
 
@@ -2930,7 +2929,7 @@ désormais en tête).
 
 ```bash
 php8.4 vendor/bin/phpunit --testsuite unit
-for s in /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml; done
+for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml; done
 ```
 
 Expected: `OK` trois fois.
@@ -3574,7 +3573,7 @@ git commit -m "docs: documenter le dépôt dans les forums publics et préparer 
 ```bash
 cd /src/tiptap-spip
 php8.4 vendor/bin/phpunit --testsuite unit
-for s in /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml; done
+for s in /src/jetables/v4.4.23 /src/jetables/v4.4.31 /src/jetables/v5.0-dev; do TTS_SITE=$s php8.4 vendor/bin/phpunit -c phpunit-integration.xml; done
 cd prive/javascript/tiptap_spip && npx vitest run
 ```
 
@@ -3589,11 +3588,11 @@ Sur `/src/jetables/v5.0-dev`, désactiver puis réactiver `tiptap_spip` depuis l
 
 - [ ] **Step 3: SPIP 4.4.23 (version minimale)**
 
-**Demander l’accord de Gilles** avant de lier le plugin dans `/src/spip/v4.4.21` (SPIP 4.4.23,
-MySQL), qui n’est pas un site jetable de ce dépôt. Avec son accord : lien
-`plugins/tiptap_spip` → `/src/tiptap-spip`, activation, suite d’intégration, puis retrait du lien
-et désactivation pour revenir à l’état initial. Consigner le résultat (en particulier le cas
-`long` de `ReconnaissanceTest`, où 4.4.23 neutralise tout `<` au-delà de 8 000 caractères).
+Le site jetable `/src/jetables/v4.4.23` (installé le 28 novembre 2026 depuis
+`/src/spip/spip-v4.4.23.zip`, forum 3.1.17, Médias 4.4.13) remplace `/src/spip/v4.4.21` : les
+suites d’intégration et Playwright y tournent à chaque tâche. Consigner ici le résultat final (en
+particulier le cas `long` de `ReconnaissanceTest`, où 4.4.23 neutralise tout `<` au-delà de 8 000
+caractères).
 
 - [ ] **Step 4: Coût du filtre et de la garde**
 
