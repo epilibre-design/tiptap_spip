@@ -91,7 +91,6 @@ Cas inchangés :
 
 - ouverture et fermeture sur des lignes différentes : bloc citation ou anomalie, comme
   aujourd'hui (la segmentation de `segment.js` reste celle des blocs) ;
-- `<quote>` dans `<code>`, `<cadre>`, backticks, `<html>` : protégé, reste tel quel ;
 - `<quote>` dans `<code>`, `<cadre>`, backticks, `<html>` : protégé, reste tel quel.
 
 Imbrication. La regex du plugin est non gourmande : sur `<quote>a <quote>b</quote> c</quote>`, la
