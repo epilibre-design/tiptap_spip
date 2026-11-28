@@ -539,6 +539,18 @@ final class ReconnaissanceTest extends SiteTestCase {
 		$this->assertSame([], tiptap_spip_forum_documents(tiptap_spip_forum_neutraliser('<doc1|<doc2|<doc3>>>', [])));
 	}
 
+	public function testNeutralisationBorneeDesImbricationsProfondes(): void {
+		// 2 048 niveaux en 16 Kio : un passage par niveau prenait près d'une minute
+		$texte = str_repeat('<doc11|', 2048) . '<doc33>' . str_repeat('>', 2048);
+		$debut = microtime(true);
+		$neutralise = tiptap_spip_forum_neutraliser($texte, [33]);
+		$this->assertLessThan(2.0, microtime(true) - $debut);
+		$this->assertSame([], tiptap_spip_forum_documents($neutralise));
+		$this->assertSame(2049, substr_count($neutralise, "<\u{200b}"));
+		// au-delà des passages, un document permis est neutralisé lui aussi
+		$this->assertSame("<\u{200b}doc22> <\u{200b}doc1|<\u{200b}doc2|<\u{200b}doc3|<\u{200b}doc4>>>>", tiptap_spip_forum_neutraliser('<doc22> <doc1|<doc2|<doc3|<doc4>>>>', [22]));
+	}
+
 	public function testNeutralisationParMarque(): void {
 		$this->assertSame("<doc11> <\u{200b}doc33|center>", tiptap_spip_forum_neutraliser('<doc11> <doc33|center>', [11]));
 		$this->assertSame("<\u{200b}doc11|id=11>", tiptap_spip_forum_neutraliser('<doc11|id=11>', [11]));
@@ -586,6 +598,9 @@ if (!defined('_ECRIRE_INC_VERSION')) {
 
 /** Modèles qui affichent un document. */
 const TIPTAP_SPIP_FORUM_MODELES = ['doc', 'img', 'emb'];
+
+/** Passages de neutralisation avant le marquage de tous les modèles de document. */
+const TIPTAP_SPIP_FORUM_PASSAGES = 3;
 
 /**
  * Document désigné par une occurrence du collecteur, ou null : autre modèle, identifiant non
@@ -646,13 +661,17 @@ function tiptap_spip_forum_neutraliser(string $texte, array $permis): string {
 		$id = tiptap_spip_forum_designe($occurrence);
 		return $id !== null && in_array($id, $permis, true) ? null : "<\u{200b}" . substr($brut, 1);
 	};
-	// jusqu'au point fixe : neutraliser <doc1|<doc2>> découvre <doc2> ; chaque passage marque au
-	// moins un « < » de plus, la boucle se termine
-	do {
+	// neutraliser <doc1|<doc2>> découvre <doc2> : on répète, mais chaque passage relit tout le texte
+	// et n'en découvre qu'un niveau ; au-delà de quelques niveaux, tout « < » suivi de doc, img ou emb
+	// est marqué, en temps linéaire (aucun modèle de document ne subsiste, même permis)
+	for ($passage = 0; $passage < TIPTAP_SPIP_FORUM_PASSAGES; $passage++) {
 		$avant = $texte;
 		$texte = $collecteur->remplacer($texte, $marquer);
-	} while ($texte !== $avant);
-	return $texte;
+		if ($texte === $avant) {
+			return $texte;
+		}
+	}
+	return preg_replace('/<(?=doc|img|emb)/i', "<\u{200b}", $texte);
 }
 
 /** Document désigné si $modele est exactement une occurrence de modèle de document, sinon null. */
