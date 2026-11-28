@@ -29617,8 +29617,9 @@ var DepotFichiers = class {
       if (glisserEnCours.interne || !porteFichiers(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-      this.survol(true);
+      const disponible = Boolean(this.configuration());
+      if (event.dataTransfer) event.dataTransfer.dropEffect = disponible ? "copy" : "none";
+      this.survol(disponible);
     };
     this.onSortie = (event) => {
       if (!this.wrapper.contains(event.relatedTarget)) this.survol(false);
@@ -29659,9 +29660,13 @@ var DepotFichiers = class {
     if (actif) this.wrapper.dataset.ttsDepot = label("depot_indication");
     else delete this.wrapper.dataset.ttsDepot;
   }
-  deposer(event) {
+  /** Annonce du dépôt par des services disponibles, null sinon. */
+  configuration() {
     const services = this.services();
-    const config2 = services?.available ? services.depot() : null;
+    return services?.available ? services.depot() : null;
+  }
+  deposer(event) {
+    const config2 = this.configuration();
     if (!config2) {
       this.signaler(label("depot_indisponible"));
       return;
@@ -29845,6 +29850,7 @@ var Services = class _Services {
 // src/editor/envois.js
 var compteur2 = 0;
 var nouvelId = () => `tts-envoi-${Date.now().toString(36)}-${++compteur2}`;
+var identifiantEnvoi = () => [...crypto.getRandomValues(new Uint8Array(16))].map((o) => o.toString(16).padStart(2, "0")).join("");
 var marqueurSource = (id) => `<!-- envoi ${id} -->`;
 function raccourciDocument(resultat) {
   const id = resultat?.id_document;
@@ -29854,13 +29860,15 @@ var Envois = class {
   /**
    * @param {{ textarea: HTMLTextAreaElement, editor: import('@tiptap/core').Editor,
    *           services: () => ?import('../services/cvt.js').Services, mode: () => 'visual'|'source',
-   *           signaler: (texte: string) => void, effacer: () => void, surChangement?: () => void }} options
+   *           signaler: (texte: string) => void, effacer: () => void, surChangement?: () => void,
+   *           parametres?: () => object }} options
    *        services : lus à chaque collage (ils peuvent arriver après l'éditeur) ;
-   *        surChangement : appelé à chaque début et fin d'envoi
+   *        surChangement : appelé à chaque début et fin d'envoi ;
+   *        parametres : ajoutés à chaque deposer_document (clé native du formulaire hôte…)
    */
   constructor({ textarea, editor, services, mode, signaler, effacer, surChangement = () => {
-  } }) {
-    Object.assign(this, { textarea, editor, services, mode, signaler, effacer, surChangement });
+  }, parametres = () => ({}) }) {
+    Object.assign(this, { textarea, editor, services, mode, signaler, effacer, surChangement, parametres });
     this.envois = /* @__PURE__ */ new Map();
     this.onPaste = (event) => {
       if (this.mode() === "source" && this.coller(event.clipboardData, "source")) event.preventDefault();
@@ -29905,7 +29913,7 @@ var Envois = class {
    */
   lancer(fichiers, mode, pos) {
     const services = this.services();
-    const envois = fichiers.map((fichier) => ({ id: nouvelId(), fichier, mode, controleur: new AbortController() }));
+    const envois = fichiers.map((fichier) => ({ id: nouvelId(), cle: identifiantEnvoi(), fichier, mode, controleur: new AbortController() }));
     if (mode === "visual") {
       ajouterMarqueurs(this.editor.view, envois.map((e) => e.id), pos);
     } else {
@@ -29923,7 +29931,7 @@ var Envois = class {
   async envoyer(services, envoi) {
     const { signal } = envoi.controleur;
     try {
-      const resultat = await services.call("deposer_document", {}, {
+      const resultat = await services.call("deposer_document", { ...this.parametres(), envoi: envoi.cle }, {
         fichier: envoi.fichier,
         signal,
         progression: (ratio) => envoi.mode === "visual" && progressionMarqueur(this.editor.view, envoi.id, ratio)
@@ -34281,6 +34289,11 @@ var Instance = class {
       mode: () => this.bridge.mode,
       signaler: (texte2) => this.etat.signaler(texte2),
       effacer: () => this.etat.effacer(),
+      // formulaire de forum : clé native de dépôt, vérifiée par le service de contribution
+      parametres: () => {
+        const cle2 = textarea.form?.querySelector('input[name="cle_ajouter_document"]')?.value;
+        return cle2 ? { cle_ajouter_document: cle2 } : {};
+      },
       surChangement: () => {
         this.toolbar.maj();
         soumission?.verifier();

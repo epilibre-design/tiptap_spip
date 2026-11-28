@@ -91,8 +91,11 @@ export class DepotFichiers {
 			// les zones de dépôt englobantes (Bigup, boîte Documents : #contenu) ne voient pas un glisser
 			// que l'éditeur prend : leur état de survol resterait affiché, le dépôt ne leur parvenant pas
 			event.stopPropagation();
-			if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-			this.survol(true);
+			// dépôt indisponible (anonyme, services en chargement ou refusés) : ni invitation, ni
+			// ouverture du fichier par le navigateur (spec dépôt en forum, « Parcours »)
+			const disponible = Boolean(this.configuration());
+			if (event.dataTransfer) event.dataTransfer.dropEffect = disponible ? 'copy' : 'none';
+			this.survol(disponible);
 		};
 		this.onSortie = (event) => {
 			// sortie de la zone : pas vers un de ses descendants
@@ -140,9 +143,14 @@ export class DepotFichiers {
 		else delete this.wrapper.dataset.ttsDepot;
 	}
 
-	deposer(event) {
+	/** Annonce du dépôt par des services disponibles, null sinon. */
+	configuration() {
 		const services = this.services();
-		const config = services?.available ? services.depot() : null;
+		return services?.available ? services.depot() : null;
+	}
+
+	deposer(event) {
+		const config = this.configuration();
 		if (!config) {
 			this.signaler(label('depot_indisponible'));
 			return;

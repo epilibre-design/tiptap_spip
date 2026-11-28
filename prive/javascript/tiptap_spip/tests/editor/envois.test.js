@@ -56,6 +56,26 @@ afterEach(() => {
 });
 
 describe('Envois (spec 10 §1, §3)', () => {
+	it('identifiant d’envoi propre à chaque fichier et clé native du formulaire hôte (spec dépôt en forum)', async () => {
+		const s = services({ id_document: 1, raccourci: 'doc1' }, { id_document: 2, raccourci: 'doc2' });
+		const instance = monterInstance('Texte', s);
+		instance.textarea.form.insertAdjacentHTML('beforeend', '<input type="hidden" name="cle_ajouter_document" value="cle123">');
+		coller(instance.editor.view.dom, presse({ files: [png(), fichier('b.jpg', 'image/jpeg')] }));
+		await vi.waitFor(() => expect(instance.envois.enCours()).toBe(0));
+		const params = s.call.mock.calls.map(([, p]) => p);
+		expect(params.map((p) => p.cle_ajouter_document)).toEqual(['cle123', 'cle123']);
+		expect(params.every((p) => /^[0-9a-f]{32}$/.test(p.envoi))).toBe(true);
+		expect(params[0].envoi).not.toBe(params[1].envoi);
+	});
+
+	it('sans clé native : seul l’identifiant d’envoi est ajouté', async () => {
+		const s = services({ id_document: 1, raccourci: 'doc1' });
+		const instance = monterInstance('Texte', s);
+		coller(instance.editor.view.dom, presse({ files: [png()] }));
+		await vi.waitFor(() => expect(instance.envois.enCours()).toBe(0));
+		expect(Object.keys(s.call.mock.calls[0][1])).toEqual(['envoi']);
+	});
+
 	const png = () => fichier('', 'image/png');
 
 	it('visuel : deux images → deux appels dans l\'ordre, deux <docN>, événements', async () => {

@@ -194,6 +194,11 @@ class Instance {
 			mode: () => this.bridge.mode,
 			signaler: (texte) => this.etat.signaler(texte),
 			effacer: () => this.etat.effacer(),
+			// formulaire de forum : clé native de dépôt, vérifiée par le service de contribution
+			parametres: () => {
+				const cle = textarea.form?.querySelector('input[name="cle_ajouter_document"]')?.value;
+				return cle ? { cle_ajouter_document: cle } : {};
+			},
 			surChangement: () => {
 				this.toolbar.maj();
 				soumission?.verifier();

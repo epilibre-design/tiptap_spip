@@ -6,6 +6,12 @@ import { ajouterMarqueurs, progressionMarqueur, remplacerMarqueur, retirerMarque
 let compteur = 0;
 const nouvelId = () => `tts-envoi-${Date.now().toString(36)}-${++compteur}`;
 
+/**
+ * Identifiant d'envoi (spec dépôt en forum) : 128 bits aléatoires en hexadécimal, propre au fichier.
+ * Le serveur rend le même document pour un même identifiant ; le service éditorial l'ignore.
+ */
+const identifiantEnvoi = () => [...crypto.getRandomValues(new Uint8Array(16))].map((o) => o.toString(16).padStart(2, '0')).join('');
+
 /** Texte provisoire d'un envoi en mode source (spec 10 §1), unique par envoi. */
 const marqueurSource = (id) => `<!-- envoi ${id} -->`;
 
@@ -28,13 +34,15 @@ export class Envois {
 	/**
 	 * @param {{ textarea: HTMLTextAreaElement, editor: import('@tiptap/core').Editor,
 	 *           services: () => ?import('../services/cvt.js').Services, mode: () => 'visual'|'source',
-	 *           signaler: (texte: string) => void, effacer: () => void, surChangement?: () => void }} options
+	 *           signaler: (texte: string) => void, effacer: () => void, surChangement?: () => void,
+	 *           parametres?: () => object }} options
 	 *        services : lus à chaque collage (ils peuvent arriver après l'éditeur) ;
-	 *        surChangement : appelé à chaque début et fin d'envoi
+	 *        surChangement : appelé à chaque début et fin d'envoi ;
+	 *        parametres : ajoutés à chaque deposer_document (clé native du formulaire hôte…)
 	 */
-	constructor({ textarea, editor, services, mode, signaler, effacer, surChangement = () => {} }) {
-		Object.assign(this, { textarea, editor, services, mode, signaler, effacer, surChangement });
-		/** @type {Map<string, { id: string, fichier: File, mode: string, controleur: AbortController }>} */
+	constructor({ textarea, editor, services, mode, signaler, effacer, surChangement = () => {}, parametres = () => ({}) }) {
+		Object.assign(this, { textarea, editor, services, mode, signaler, effacer, surChangement, parametres });
+		/** @type {Map<string, { id: string, cle: string, fichier: File, mode: string, controleur: AbortController }>} */
 		this.envois = new Map();
 		this.onPaste = (event) => {
 			if (this.mode() === 'source' && this.coller(event.clipboardData, 'source')) event.preventDefault();
@@ -84,7 +92,7 @@ export class Envois {
 	 */
 	lancer(fichiers, mode, pos) {
 		const services = this.services();
-		const envois = fichiers.map((fichier) => ({ id: nouvelId(), fichier, mode, controleur: new AbortController() }));
+		const envois = fichiers.map((fichier) => ({ id: nouvelId(), cle: identifiantEnvoi(), fichier, mode, controleur: new AbortController() }));
 		if (mode === 'visual') {
 			ajouterMarqueurs(this.editor.view, envois.map((e) => e.id), pos);
 		} else {
@@ -104,7 +112,7 @@ export class Envois {
 	async envoyer(services, envoi) {
 		const { signal } = envoi.controleur;
 		try {
-			const resultat = await services.call('deposer_document', {}, {
+			const resultat = await services.call('deposer_document', { ...this.parametres(), envoi: envoi.cle }, {
 				fichier: envoi.fichier,
 				signal,
 				progression: (ratio) => envoi.mode === 'visual' && progressionMarqueur(this.editor.view, envoi.id, ratio),

@@ -101,6 +101,18 @@ afterEach(() => {
 });
 
 describe('DepotFichiers (spec 10 §8)', () => {
+	it('dépôt indisponible (services absents, en chargement ou sans annonce) : ni survol positif ni ouverture du fichier', () => {
+		const instance = monterInstance('Texte', null);
+		const surface = instance.editor.view.dom;
+		for (const s of [null, { ...services(), depot: () => null }, { ...services(), available: false }]) {
+			instance.services = s;
+			const survol = glisser(surface, 'dragover');
+			expect(survol.defaultPrevented).toBe(true);
+			expect(survol.dataTransfer.dropEffect).toBe('none');
+			expect(instance.wrapper.classList.contains('tts-editor--depot')).toBe(false);
+		}
+	});
+
 	it('survol avec des fichiers : état visible, retiré à la sortie et après le dépôt', () => {
 		const instance = monterInstance('Texte', services({ id_document: 9, raccourci: 'doc9' }));
 		const { wrapper } = instance;
