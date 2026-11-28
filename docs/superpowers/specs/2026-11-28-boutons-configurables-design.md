@@ -12,6 +12,10 @@ Ticket : [#18 « Avoir une configuration des éléments de la barre »](https://
 3. `source` désactivable sur le site public et dans les forums (Q1) ;
 4. `multi` et `langues` restent dans la liste, avec la mention de leur affichage conditionnel (Q3).
 
+**Revue Codex du 28 novembre 2026**, intégrée : règles de saisie et de collage retirées avec leur
+bouton, héritage du réglage par les éditeurs secondaires (notes, multis), conservation à
+l'enregistrement des noms absents du catalogue courant.
+
 ## Objectif
 
 Chaque site doit pouvoir adapter l'éditeur à ses usages en retirant les boutons qu'il n'emploie pas,
@@ -165,9 +169,40 @@ Le fond garde `#CACHE{0}`, la configuration s'applique donc dès son enregistrem
 - **Source** désactivé (public, forums) : ni bouton ni Mod-Shift-E ; un textarea configuré pour
   s'ouvrir en mode source (`mode=source`) s'ouvre en mode visuel. Un contenu que l'éditeur visuel ne
   sait pas représenter reste éditable par la saisie brute (`RawPopover`).
-- **Raccourcis de saisie** (input rules) qui créent la même mise en forme : aucun aujourd'hui pour les
-  boutons désactivables. Si une règle de saisie est ajoutée plus tard pour un bouton, elle doit
-  respecter le même réglage ; la spec 06 le rappellera.
+- **Règles de saisie et de collage** (input rules, paste rules) : celles d'un bouton désactivé sont
+  retirées, faute de quoi son interface resterait accessible au clavier. Règles actuelles, par
+  bouton :
+
+  | Bouton | Règle | Origine |
+  | --- | --- | --- |
+  | `note` | `[[` ouvre une note vide | `SpipUi` (`src/editor/extensions.js`) |
+  | `glossaire` | `[?terme]` marque le terme | `SpipGlossary` |
+  | `code` | `` `texte` `` tapé ou collé | `@tiptap/extension-code` |
+  | `cadre` | ` ``` ` en début de ligne | `@tiptap/extension-code-block` |
+  | `barre` | `~~texte~~` tapé ou collé | `@tiptap/extension-strike` |
+  | `citation` | `> ` en début de ligne | `@tiptap/extension-blockquote` |
+  | `liste` | `- `, `* `, `+ ` en début de ligne | `@tiptap/extension-list` (la liste numérotée n'en a déjà plus) |
+  | `titre` | `#` à `######` suivis d'une espace | `@tiptap/extension-heading` |
+
+  La table est tenue dans le code (`REGLES_PAR_BOUTON`, nom de bouton → noms d'extensions dont les
+  règles sont retirées) et l'extension concernée est recréée par `extend({ addInputRules: () => [],
+  addPasteRules: () => [] })`, le schéma restant identique. Les règles de `gras` et `italique` ne sont
+  pas concernées (boutons fixes). Un test parcourt les extensions du cœur et échoue si l'une d'elles
+  a une règle de saisie ou de collage sans figurer dans la table, ou dans une liste explicite de
+  règles sans bouton (aujourd'hui `horizontalRule`, `---`, et celles de `bold` et `italic`). Le collage d'un HTML qui contient déjà la mise en forme (`<code>`, `<s>`…) n'est
+  pas filtré : le contenu n'est pas restreint.
+- **Éditeurs secondaires** : les popovers de note (`src/ui/NotePopover.js`) et de multi
+  (`src/ui/MultiPopover.js`) créent leur propre éditeur, avec leurs extensions
+  (`coreExtensions()`, `partieExtensions()`), leur propre bouton emoji et leurs popovers (lien,
+  glossaire, saisie brute). Ils **héritent de la liste désactivée de l'éditeur parent** :
+  - `coreExtensions()` et `partieExtensions()` reçoivent la liste en option et l'appliquent
+    (raccourcis, règles, fournisseur emoji) ; l'éditeur principal et les éditeurs secondaires passent
+    par elles ;
+  - la liste est portée par le contexte partagé `editor.tiptapSpip`, déjà recopié sur l'éditeur
+    secondaire (`sous.tiptapSpip = editor.tiptapSpip`), d'où les popovers la lisent ;
+  - le bouton emoji d'accès (`tts-emoji-acces`) n'est pas créé quand `emoji` est désactivé ;
+  - un éditeur secondaire ouvert depuis un éditeur secondaire (note dans un multi) hérite de la même
+    liste.
 - **API des plugins tiers** : `toolbars` d'une extension enregistrée (`api.js`) n'est pas modifié. Une
   extension tierce dont le seul composant est désactivé reste chargée (son contenu doit pouvoir
   s'afficher).
@@ -185,8 +220,17 @@ Nouveau fieldset « Barre d'outils », après « Édition » :
   explication ; `multi` et `langues` portent la mention de leur affichage conditionnel.
 
 Le formulaire envoie les cases **affichées** (`boutons[prive][]`, `boutons[public][]`,
-`boutons[forum][]`) ; `traiter()` enregistre, par espace, le complément dans la liste des boutons
-proposés, sans les boutons fixes.
+`boutons[forum][]`) ; `traiter()` enregistre, par espace :
+
+```
+désactivés = (anciens désactivés ∖ boutons proposés)   // noms absents du catalogue courant, gardés
+           ∪ (boutons proposés ∖ cases cochées)         // choix de ce formulaire
+           ∖ boutons fixes de l'espace
+```
+
+Ainsi, un bouton d'un plugin tiers désactivé dans la configuration, puis dont le plugin est
+désactivé, reste désactivé après un enregistrement de la configuration et à la réactivation du
+plugin.
 
 `verifier()` refuse un espace inconnu ou un nom absent des boutons proposés (`cfg_erreur_choix`).
 Décocher toutes les cases réglables d'un espace est permis.
@@ -204,7 +248,9 @@ conditionnel, explication des colonnes publiques sans hôte public. Le test de c
   invalides, doublons, boutons fixes retirés de la liste) ; boutons proposés après le pipeline, avec
   un composant tiers ; `tiptap_spip_config_js()` n'expose que les listes de l'espace de la page.
 - **PHP intégration** : `charger` / `verifier` / `traiter` du formulaire, dont un nom inconnu refusé,
-  un bouton fixe décoché par une requête forgée et ignoré, l'enregistrement du complément.
+  un bouton fixe décoché par une requête forgée et ignoré, l'enregistrement du complément ; un nom
+  désactivé absent du catalogue courant (composant tiers retiré du pipeline) conservé après
+  enregistrement, puis appliqué quand le composant revient.
 - **JS (vitest)** :
   - `filtrerBarre()` : bouton en tête, en fin, entre deux `|`, barre vidée, élément objet, bouton fixe
     cité par la configuration conservé ;
@@ -212,6 +258,12 @@ conditionnel, explication des colonnes publiques sans hôte public. Le test de c
     `inserer_barre_forum`, `data-tts-toolbar` sur un forum, autre formulaire public ;
   - raccourci d'un bouton désactivé sans effet (Mod-E, Mod-K, Mod-Alt-M, Mod-Shift-E) ;
   - fournisseur `:` absent quand `emoji` est désactivé ;
+  - règles de saisie : `[[` n'ouvre pas de note quand `note` est désactivé (et l'ouvre sinon),
+    `` `x` `` ne crée pas de code, `[?terme]` ne marque pas de glossaire ; test de complétude de
+    `REGLES_PAR_BOUTON` sur les extensions du cœur ;
+  - éditeurs secondaires de note et de multi : pas de bouton emoji d'accès ni de suggestion `:` quand
+    `emoji` est désactivé, Mod-K inactif quand `lien` l'est, `[[` inactif dans un multi quand `note`
+    l'est ; héritage dans une note ouverte depuis un multi ;
   - `mode=source` avec `source` désactivé : ouverture en visuel ;
   - un `<code>`, un modèle et un emoji existants intacts à l'aller-retour.
 - **e2e (Playwright)** : `emoji` désactivé dans le privé, activé dans les forums et désactivé dans le
