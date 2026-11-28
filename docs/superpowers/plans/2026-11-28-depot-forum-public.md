@@ -3538,14 +3538,20 @@ Créer `prive/javascript/tiptap_spip/tests/e2e/forum.e2e.js` :
 // anonyme, autre membre ; prévisualisation et confirmation natives, rattachement au nouveau message.
 // Usage et serveur : cf. article.e2e.js ; le plugin tts_test fournit les pages tts_forum(_ajax).
 import { expect, test } from '@playwright/test';
-import { activer, configure, configurer, creerAuteur, enAttente, forum, imageBase64, messages, php, publier, statutForum } from './site.js';
+import { activer, configure, configurer, creerAuteur, enAttente, forum, imageBase64, lireConfig, messages, module, php, publier, statutForum } from './site.js';
 
 configure(test);
+
+// formats des forums réglés par forum() : méta du site, remise à sa valeur en fin de fichier
+let formatsAvant = '';
 
 test.beforeAll(() => {
 	activer('tts_test');
 	configurer('tiptap_spip/public', 'oui');
+	formatsAvant = lireConfig('formats_documents_forum').trim();
 });
+
+test.afterAll(() => configurer('formats_documents_forum', formatsAvant));
 
 /** Article publié à forum ouvert, et session du membre (ou aucune) dans le navigateur. */
 async function ouvrir(page, { membre = true, accepter = 'pos', ajax = false, idAuteur } = {}) {
@@ -3562,6 +3568,8 @@ async function ouvrir(page, { membre = true, accepter = 'pos', ajax = false, idA
 }
 
 const zone = '.formulaire_forum .tts-editor';
+// images de l'éditeur, sans le séparateur que ProseMirror place après un nœud en ligne
+const images = `${zone} img:not(.ProseMirror-separator)`;
 
 /** Dépôt d'un fichier sur l'éditeur, comme depot.e2e.js. */
 const deposer = (page, fichiers) => page.evaluate(([selecteur, fichiers]) => {
@@ -3582,9 +3590,27 @@ const deposer = (page, fichiers) => page.evaluate(([selecteur, fichiers]) => {
 	return etats;
 }, [zone, fichiers]);
 
-const envoisTermines = (page) => expect(page.locator('.tts-envoi')).toHaveCount(0, { timeout: 10_000 });
 const jpg = () => ({ nom: 'photo.jpg', type: 'image/jpeg', base64: imageBase64('jpg') });
 const source = (page) => page.locator('.formulaire_forum textarea[name="texte"]').inputValue();
+
+/** Envois terminés : plus de marqueur, ni dans l'éditeur visuel ni, en mode source, dans le texte. */
+async function envoisTermines(page) {
+	await expect(page.locator('.tts-envoi')).toHaveCount(0, { timeout: 10_000 });
+	await expect.poll(() => source(page), { timeout: 10_000 }).not.toContain('<!-- envoi ');
+}
+
+/**
+ * Raccourci saisi en mode source : tapé dans l'éditeur visuel, « < » reste du texte littéral et
+ * n'arriverait jamais au serveur comme modèle. Le forum exige dix caractères au moins
+ * (_FORUM_LONGUEUR_MINI) : le raccourci est précédé d'une phrase.
+ */
+async function saisirEnSource(page, texte) {
+	await module(page);
+	await page.evaluate(() => [...window.__tts.instances][0].toggleMode());
+	const textarea = page.locator('.formulaire_forum textarea[name="texte"]');
+	await textarea.click();
+	await textarea.pressSequentially(`Voici le document ${texte}`);
+}
 
 async function previsualiserPuisConfirmer(page) {
 	await page.locator('.formulaire_forum input[name="previsualiser_message"]').click();
@@ -3603,7 +3629,7 @@ test.describe('membre connecté', () => {
 		await envoisTermines(page);
 		const [doc] = enAttente(auteur);
 		expect(doc).toBeGreaterThan(0);
-		await expect(page.locator(`${zone} img`)).toHaveCount(1);
+		await expect(page.locator(images)).toHaveCount(1);
 		await previsualiserPuisConfirmer(page);
 		const [message] = messages(id);
 		expect(message.texte).toContain(`<doc${doc}>`);
@@ -3616,9 +3642,13 @@ test.describe('membre connecté', () => {
 	test('mode source et soumission AJAX : même parcours', async ({ page }) => {
 		const { id, auteur } = await ouvrir(page, { ajax: true });
 		await page.locator('.formulaire_forum input[name="titre"]').fill('En source');
-		// bascule en mode source, comme images.e2e.js
+		// bascule en mode source, comme depot.e2e.js
+		await module(page);
 		await page.evaluate(() => [...window.__tts.instances][0].toggleMode());
+		// dix caractères au moins (_FORUM_LONGUEUR_MINI), dépôt à la fin du texte
+		await page.locator('.formulaire_forum textarea[name="texte"]').fill('Voici le document ');
 		await page.locator('.formulaire_forum textarea[name="texte"]').evaluate((t, base64) => {
+			t.setSelectionRange(t.value.length, t.value.length);
 			const dt = new DataTransfer();
 			dt.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'photo.jpg', { type: 'image/jpeg' }));
 			for (const type of ['dragenter', 'dragover', 'drop']) {
@@ -3706,10 +3736,10 @@ test.describe('membre connecté', () => {
 		const autre = await context.newPage();
 		await autre.goto(`/spip.php?page=tts_forum&id_article=${id}&var_mode=calcul`);
 		await autre.locator('.formulaire_forum input[name="titre"]').fill('Depuis l’autre onglet');
-		await autre.locator(`${zone} .ProseMirror`).click();
-		await autre.keyboard.type(`<doc${doc}>`);
+		await saisirEnSource(autre, `<doc${doc}>`);
 		await previsualiserPuisConfirmer(autre);
 		await expect.poll(() => messages(id).length).toBe(1);
+		expect(messages(id)[0].texte).toContain(`<doc${doc}>`);
 		expect(messages(id)[0].documents.map((d) => d.id_document)).toEqual([doc]);
 	});
 });
@@ -3739,13 +3769,15 @@ test.describe('autres contributeurs', () => {
 		await context.addCookies([{ name: 'spip_session', value: cookie, domain: url.hostname, path: '/' }]);
 		await page.goto(`/spip.php?page=tts_forum&id_article=${id}&var_mode=calcul`);
 		await page.locator('.formulaire_forum input[name="titre"]').fill('Emprunt');
-		await page.locator(`${zone} .ProseMirror`).click();
-		await page.keyboard.type(`<doc${doc}>`);
-		await expect(page.locator(`${zone} img`)).toHaveCount(0);
+		await saisirEnSource(page, `<doc${doc}>`);
+		await page.evaluate(() => [...window.__tts.instances][0].toggleMode());
+		await expect(page.locator(images)).toHaveCount(0);
 		await page.locator('.formulaire_forum input[name="previsualiser_message"]').click();
 		await expect(page.locator('.previsu img')).toHaveCount(0);
 		await page.locator('input[name="confirmer_previsu_forum"]').click();
 		await expect.poll(() => messages(id).length).toBe(1);
+		// le raccourci est bien arrivé au serveur : seul le rattachement est refusé
+		expect(messages(id)[0].texte).toContain(`<doc${doc}>`);
 		expect(messages(id)[0].documents).toEqual([]);
 		expect(enAttente(auteur)).toEqual([doc]);
 	});
