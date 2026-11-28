@@ -19965,7 +19965,7 @@ function filtrerSuggestions(items, query) {
 }
 
 // src/spip/json.js
-var MARK_ORDER = ["spipLink", "bold", "italic", "strike", "superscript", "subscript", "spipAbbr", "spipGlossary", "code"];
+var MARK_ORDER = ["spipQuote", "spipLink", "bold", "italic", "strike", "superscript", "subscript", "spipAbbr", "spipGlossary", "code"];
 var TECH_ATTRS = ["spipSrc", "spipSep", "spipHash", "spipGroup", "spipLead", "spipTrail"];
 var text = (value, marks = []) => marks.length ? { type: "text", text: value, marks } : { type: "text", text: value };
 var node = (type, attrs, content) => {
@@ -20127,6 +20127,92 @@ function parseGlossary(src) {
 }
 var serializeGlossary = (term, attrs) => `[?${term}${attrs.glossaire || attrs.numero ? `#${attrs.glossaire ?? ""}${attrs.numero ?? ""}` : ""}${linkAtts(attrs)}]`;
 
+// src/spip/regles.js
+var NIVEAUX = ["echappe", "protect", "block", "inline"];
+var TYPES = ["block", "inline", "mark"];
+var actives = [];
+var regleDe = (nom) => actives.findLast((r) => r.name === nom) ?? null;
+function avecRegles(regles, f) {
+  if (!regles) return f();
+  const avant = actives;
+  actives = regles;
+  try {
+    return f();
+  } finally {
+    actives = avant;
+  }
+}
+var drapeaux = (regex, ajout) => [...new Set(regex.flags.replace(/[gy]/g, "") + ajout)].join("");
+function creerRegle(definition) {
+  const { name, type, tokenizer = null, parseSpip = null, renderSpip = null } = definition;
+  const refus = (raison) => {
+    console.warn(`tiptap_spip : r\xE8gle \xAB ${name} \xBB ignor\xE9e (${raison})`);
+    return null;
+  };
+  if (!name || !TYPES.includes(type)) return refus("type de n\u0153ud ou de mark inconnu");
+  if (tokenizer) {
+    if (!NIVEAUX.includes(tokenizer.level)) return refus(`niveau \xAB ${tokenizer.level} \xBB inconnu`);
+    if (!(tokenizer.match instanceof RegExp)) return refus("motif match absent");
+    if (typeof parseSpip !== "function") return refus("parseSpip absent");
+  }
+  const { match } = tokenizer ?? {};
+  return {
+    name,
+    type,
+    definition,
+    niveau: tokenizer?.level ?? null,
+    priorite: tokenizer?.priority ?? 0,
+    debut: tokenizer?.start ?? "",
+    // recherche dans tout le texte : ^ et $ désignent un début et une fin de ligne
+    regex: match ? new RegExp(match.source, drapeaux(match, "gm")) : null,
+    // relecture d'une région sur la source : le motif doit la couvrir exactement
+    relire: match ? (source) => {
+      const m = new RegExp(match.source, drapeaux(match, "my")).exec(source);
+      return m && m[0].length === source.length ? m : null;
+    } : () => null,
+    parseSpip,
+    renderSpip
+  };
+}
+var reglesDuNiveau = (niveau) => actives.filter((r) => r.niveau === niveau).map((r, i2) => ({ r, i: i2 })).sort((a, b) => a.r.priorite - b.r.priorite || a.i - b.i).map(({ r }) => r);
+
+// src/spip/citations.js
+var CITATION = "spipQuote";
+var OUVRANTE = "<quote>";
+var FERMANTE = "</quote>";
+var ECRITURE = { open: OUVRANTE, close: FERMANTE };
+var citationsLues = () => regleDe(CITATION) !== null;
+function conversionsDuPlugin(balises) {
+  const convertie = balises.map(() => false);
+  for (let passe = 0; passe < 3; passe++) {
+    let depuis = 0;
+    for (; ; ) {
+      const a = balises.findIndex((b2, k) => k >= depuis && b2 === "open" && !convertie[k]);
+      const b = a < 0 ? -1 : balises.findIndex((x, k) => k > a && x === "close" && !convertie[k]);
+      if (b < 0) break;
+      convertie[a] = true;
+      convertie[b] = true;
+      depuis = b + 1;
+    }
+  }
+  if (balises.some((b, k) => b === "open" && !convertie[k])) return null;
+  let profondeur = 0;
+  return balises.map((b, k) => {
+    if (!convertie[k]) return "reste";
+    if (b === "open") return profondeur++ === 0 ? "ouvre" : "interieure";
+    return --profondeur === 0 ? "ferme" : "interieure";
+  });
+}
+var aPart = (r) => r.kind === "backtick" || r.kind === "block" && r.data.tag === "html";
+function sautsVisibles(source, regions) {
+  const zones = regions.filter(aPart);
+  const out = [];
+  for (let i2 = source.indexOf("\n"); i2 >= 0; i2 = source.indexOf("\n", i2 + 1)) {
+    if (!zones.some((z) => z.start <= i2 && i2 < z.end)) out.push(i2);
+  }
+  return out;
+}
+
 // src/spip/models.js
 function parseModel(source) {
   const m = source.match(RE_MODELE_SEUL);
@@ -20208,55 +20294,6 @@ function parseNote(src, masked = src) {
   if (!doc4.content.every((b) => BLOCS.has(b.type))) return null;
   return { name, content: doc4.content, lead: doc4.attrs.spipLead, trail: doc4.attrs.spipTrail + invisible };
 }
-
-// src/spip/regles.js
-var NIVEAUX = ["echappe", "protect", "block", "inline"];
-var TYPES = ["block", "inline", "mark"];
-var actives = [];
-var regleDe = (nom) => actives.findLast((r) => r.name === nom) ?? null;
-function avecRegles(regles, f) {
-  if (!regles) return f();
-  const avant = actives;
-  actives = regles;
-  try {
-    return f();
-  } finally {
-    actives = avant;
-  }
-}
-var drapeaux = (regex, ajout) => [...new Set(regex.flags.replace(/[gy]/g, "") + ajout)].join("");
-function creerRegle(definition) {
-  const { name, type, tokenizer = null, parseSpip = null, renderSpip = null } = definition;
-  const refus = (raison) => {
-    console.warn(`tiptap_spip : r\xE8gle \xAB ${name} \xBB ignor\xE9e (${raison})`);
-    return null;
-  };
-  if (!name || !TYPES.includes(type)) return refus("type de n\u0153ud ou de mark inconnu");
-  if (tokenizer) {
-    if (!NIVEAUX.includes(tokenizer.level)) return refus(`niveau \xAB ${tokenizer.level} \xBB inconnu`);
-    if (!(tokenizer.match instanceof RegExp)) return refus("motif match absent");
-    if (typeof parseSpip !== "function") return refus("parseSpip absent");
-  }
-  const { match } = tokenizer ?? {};
-  return {
-    name,
-    type,
-    definition,
-    niveau: tokenizer?.level ?? null,
-    priorite: tokenizer?.priority ?? 0,
-    debut: tokenizer?.start ?? "",
-    // recherche dans tout le texte : ^ et $ désignent un début et une fin de ligne
-    regex: match ? new RegExp(match.source, drapeaux(match, "gm")) : null,
-    // relecture d'une région sur la source : le motif doit la couvrir exactement
-    relire: match ? (source) => {
-      const m = new RegExp(match.source, drapeaux(match, "my")).exec(source);
-      return m && m[0].length === source.length ? m : null;
-    } : () => null,
-    parseSpip,
-    renderSpip
-  };
-}
-var reglesDuNiveau = (niveau) => actives.filter((r) => r.niveau === niveau).map((r, i2) => ({ r, i: i2 })).sort((a, b) => a.r.priorite - b.r.priorite || a.i - b.i).map(({ r }) => r);
 
 // src/spip/protect.js
 var FILL = "\uE000";
@@ -20656,7 +20693,7 @@ function serializeTable(table) {
   }
   return lines.join("\n");
 }
-var OPEN = { bold: ["{{", "}}"], italic: ["{", "}"], strike: ["<del>", "</del>"], superscript: ["<sup>", "</sup>"], subscript: ["<sub>", "</sub>"] };
+var OPEN = { [CITATION]: [OUVRANTE, FERMANTE], bold: ["{{", "}}"], italic: ["{", "}"], strike: ["<del>", "</del>"], superscript: ["<sup>", "</sup>"], subscript: ["<sub>", "</sub>"] };
 var delimiters = (mark2) => {
   const regle = regleEcrite(mark2.type, "mark");
   if (regle) return delimiteursRegle(regle, mark2);
@@ -20799,8 +20836,9 @@ function serializeInline(nodes = [], { lineStart = false, html = false, cellule 
       const suivant = nodes[i2 + 1];
       const colle = suivant?.type === "hardBreak" && JSON.stringify(marksOf(suivant)) === JSON.stringify(marksOf(n));
       const autobr = n.attrs?.syntax === "autobr" && (!colle || inLink);
-      out += uneLigne ? "<br />" : autobr ? "\n" : "\n_ ";
-      atLineStart = autobr;
+      const enCitation = stack.some((s) => s.mark.type === CITATION);
+      out += uneLigne || enCitation ? "<br />" : autobr ? "\n" : "\n_ ";
+      atLineStart = enCitation ? false : autobr;
     } else if (n.type === "spipRawInline") {
       out += n.attrs.source;
       crochets = crochetsOuverts(n.attrs.source, crochets);
@@ -20979,6 +21017,7 @@ function noteNode({ name, content, lead, trail }) {
 function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
   const reEntity = link ? RE_LINK_ENTITY : RE_ENTITY;
   const entities = link ? LINK_ENTITIES : ENTITIES;
+  const citations = citationsLues();
   const tokens = [];
   const regionAt = new Map(regions.map((r) => [r.start, r]));
   let buf = "";
@@ -21064,6 +21103,12 @@ function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
     } else if (c === "<" && (m = rest.match(/^<(\/?)(strong|i|del|sup|sub)>/))) {
       push({ t: m[1] ? "close" : "open", mark: MARK_TAGS[m[2]], src: m[0] });
       i2 += m[0].length;
+    } else if (citations && c === "<" && (m = rest.match(/^<(\/?)quote>/))) {
+      push({ t: m[1] ? "close" : "open", mark: CITATION, src: m[0], pos: i2 });
+      i2 += m[0].length;
+    } else if (citations && !uneLigne && rest.startsWith("<br />")) {
+      push({ t: "raw", v: "<br />", br: true });
+      i2 += 6;
     } else if (uneLigne && rest.startsWith("<br />") && !(tokens.length === 0 && buf === "") && /\S/.test(rest.slice(6))) {
       push({ t: "br", syntax: "manual" });
       i2 += 6;
@@ -21088,7 +21133,33 @@ function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
     }
   }
   flush();
-  return tokens;
+  return citations ? lireCitations(tokens, source, regions) : tokens;
+}
+function lireCitations(tokens, source, regions) {
+  const sauts = sautsVisibles(source, regions);
+  const ligne = (pos) => sauts.filter((s) => s < pos).length;
+  const parLigne = /* @__PURE__ */ new Map();
+  for (const tk of tokens) {
+    if (tk.mark !== CITATION) continue;
+    const l = ligne(tk.pos);
+    if (!parLigne.has(l)) parLigne.set(l, []);
+    parLigne.get(l).push(tk);
+  }
+  const roles = /* @__PURE__ */ new Map();
+  for (const balises of parLigne.values()) {
+    const r = conversionsDuPlugin(balises.map((tk) => tk.t));
+    balises.forEach((tk, k) => roles.set(tk, r ? r[k] : "reste"));
+  }
+  let dedans = false;
+  return tokens.map((tk) => {
+    if (tk.mark === CITATION) {
+      const role = roles.get(tk);
+      if (role === "ouvre") dedans = true;
+      if (role === "ferme") dedans = false;
+      return role === "ouvre" || role === "ferme" ? tk : { t: "raw", v: tk.src };
+    }
+    return tk.br && dedans ? { t: "br", syntax: "manual" } : tk;
+  });
 }
 function appariement(tokens) {
   const pile = [];
@@ -21298,7 +21369,7 @@ function blocksOf(src, msk, regions) {
     const verbatim = verbatimBlock(src, regions);
     if (verbatim) return verbatim;
     if (/\r(?!\n)/.test(msk)) throw new Fallback();
-    return containerBlock(src, msk) ?? tableBlock(src, msk, regions) ?? runBlocks(src, msk, regions);
+    return containerBlock(src, msk, regions) ?? tableBlock(src, msk, regions) ?? runBlocks(src, msk, regions);
   } catch {
     return [node("spipRaw", { source: src })];
   }
@@ -21349,7 +21420,13 @@ function multiBlock(src, masked) {
   });
   return [node("spipMultiBlock", null, parts)];
 }
-function containerBlock(src, msk) {
+function citationEnTete(src, msk, regions) {
+  if (!citationsLues() || !msk.startsWith(OUVRANTE)) return false;
+  const fin = sautsVisibles(src, regions)[0] ?? src.length;
+  const balises = [...msk.slice(0, fin).matchAll(/<(\/?)quote>/g)].map((m) => m[1] ? "close" : "open");
+  return conversionsDuPlugin(balises)?.[0] === "ouvre";
+}
+function containerBlock(src, msk, regions) {
   let m;
   const ferme = (inner, tag) => {
     let profondeur = 0;
@@ -21359,7 +21436,7 @@ function containerBlock(src, msk) {
     }
     if (profondeur !== 0) throw new Fallback();
   };
-  if (m = msk.match(/^<quote>([\s\S]*)<\/quote>$/i)) {
+  if ((m = msk.match(/^<quote>([\s\S]*)<\/quote>$/i)) && !citationEnTete(src, msk, regions)) {
     ferme(m[1], "quote");
     return [node("blockquote", null, parseContent(src.slice(7, 7 + m[1].length)))];
   }
@@ -21809,6 +21886,7 @@ var DEFAUTS = {
   etat_anomalie: "1 anomalie de syntaxe",
   etat_anomalies: "@nb@ anomalies de syntaxe",
   markdown_fermeture: "Un bloc Markdown ne peut pas contenir </md>, qui le fermerait.",
+  citation_multiligne: "Une citation courte doit tenir sur une ligne : retirez la citation ou simplifiez cet \xE9l\xE9ment.",
   brut: "Source SPIP",
   brut_source: "Source SPIP, relue quand on applique",
   brut_invalide: "Ce texte ne peut pas remplacer la source \xE0 cet endroit.",
@@ -27943,11 +28021,15 @@ function anomalie(source) {
 }
 
 // src/editor/anomalies.js
+function anomalieDe(brut2) {
+  if (/^<\/?quote>$/.test(brut2.attrs.source) && brut2.marks.some((m) => m.type.name === CITATION)) return null;
+  return anomalie(brut2.attrs.source);
+}
 function anomaliesDuDocument(doc4) {
   const out = [];
   doc4.descendants((node2, pos) => {
     if (node2.type.name !== "spipRawInline") return true;
-    const cle2 = anomalie(node2.attrs.source);
+    const cle2 = anomalieDe(node2);
     if (cle2) out.push({ pos, cle: cle2, node: node2 });
     return false;
   });
@@ -27966,6 +28048,48 @@ var SpipAnomalies = Extension.create({
     },
     props: { decorations: (state) => clef.getState(state) }
   })]
+});
+
+// src/editor/citations.js
+function ecritureMultiligne(nodes, regles = []) {
+  const sans = nodes.filter((n) => n.type !== "hardBreak").map(({ marks: _, ...n }) => n);
+  let ecrit;
+  try {
+    ecrit = avecRegles(regles, () => serializeInline(sans));
+  } catch {
+    return false;
+  }
+  return sautsVisibles(ecrit, protect(ecrit).regions).length > 0;
+}
+var porteCitation = (n) => Boolean(n?.marks.some((m) => m.type.name === CITATION));
+function citationsCassees(doc4, regles = []) {
+  let n = 0;
+  doc4.descendants((bloc) => {
+    if (!bloc.isTextblock) return true;
+    let suite = [];
+    const finir = () => {
+      if (suite.length && ecritureMultiligne(suite, regles)) n++;
+      suite = [];
+    };
+    bloc.forEach((enfant) => porteCitation(enfant) ? suite.push(enfant.toJSON()) : finir());
+    finir();
+    return false;
+  });
+  return n;
+}
+function citationAutour(state, from2, to) {
+  return porteCitation(state.doc.resolve(from2).nodeBefore) && porteCitation(state.doc.resolve(to).nodeAfter);
+}
+var remplaceTout = (tr, avant) => tr.steps.some((s) => s.from === 0 && s.to === avant.content.size);
+var refusCitations = (editor) => new Plugin({
+  key: new PluginKey("spipCitationsUneLigne"),
+  filterTransaction: (tr, state) => {
+    if (!tr.docChanged || remplaceTout(tr, state.doc)) return true;
+    const regles = editor.tiptapSpip?.regles ?? [];
+    if (citationsCassees(tr.doc, regles) <= citationsCassees(state.doc, regles)) return true;
+    editor.emit("refus", { message: label("citation_multiligne") });
+    return false;
+  }
 });
 
 // src/editor/coloration.js
@@ -28782,6 +28906,50 @@ var SpipAbbr = Mark2.create({
   parseHTML: () => [{ tag: "abbr[title]" }],
   renderHTML: ({ HTMLAttributes }) => ["abbr", { ...HTMLAttributes, class: "tts-abbr" }, 0]
 });
+var SpipQuote = Mark2.create({
+  name: CITATION,
+  addOptions: () => ({ lue: false }),
+  parseHTML() {
+    return this.options.lue ? [{ tag: "q" }] : [];
+  },
+  renderHTML: () => ["q", { class: "spip" }, 0],
+  addCommands() {
+    return {
+      /** Bouton Citation (spec citations courtes §5) ; sans l'option : bloc citation seul. */
+      basculerCitation: () => ({ commands }) => commands.toggleBlockquote()
+    };
+  }
+});
+var SpipQuoteLu = SpipQuote.configure({ lue: true }).extend({
+  renderSpip: ECRITURE,
+  addCommands() {
+    const nom = this.name;
+    return {
+      /**
+       * Bouton Citation : sélection vide, bloc citation, ou citation courte retirée entière si le
+       * curseur y est ; sélection dans un bloc de texte, citation courte (impossible si elle
+       * deviendrait multiligne) ; sur plusieurs blocs, bloc citation.
+       */
+      basculerCitation: () => ({ state, commands, editor }) => {
+        const { empty: empty2, $from, $to, from: from2, to } = state.selection;
+        const active = isMarkActive(state, nom);
+        if (empty2) return active ? commands.unsetMark(nom, { extendEmptyMarkRange: true }) : commands.toggleBlockquote();
+        if (!$from.sameParent($to) || !$from.parent.isTextblock) return commands.toggleBlockquote();
+        if (!active) {
+          const noeuds = [];
+          state.doc.nodesBetween(from2, to, (n) => {
+            if (n.isInline) noeuds.push(n.toJSON());
+          });
+          if (ecritureMultiligne(noeuds, editor.tiptapSpip?.regles)) return false;
+        }
+        return commands.toggleMark(nom);
+      }
+    };
+  },
+  addProseMirrorPlugins() {
+    return [refusCitations(this.editor)];
+  }
+});
 var SpipLinkAuto = Node3.create({
   name: "spipLinkAuto",
   group: "inline",
@@ -29117,8 +29285,8 @@ var SpipUi = Extension.create({
     })];
   }
 });
-function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui: ui2 = null, tierces = [], markdown = Boolean(config().markdown) } = {}) {
-  const coeur = extensionsDuCoeur({ headingLevels, ui: ui2, markdown });
+function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui: ui2 = null, tierces = [], markdown = Boolean(config().markdown), citations = Boolean(config().citations) } = {}) {
+  const coeur = extensionsDuCoeur({ headingLevels, ui: ui2, markdown, citations });
   return retenirFournisseurs(avecTierces(coeur, tierces), { duCoeur: new Set(coeur) });
 }
 function avecTierces(extensions, tierces) {
@@ -29135,7 +29303,7 @@ function avecTierces(extensions, tierces) {
   }
   return [...resultat, ...ajoutees];
 }
-function extensionsDuCoeur({ headingLevels, ui: ui2, markdown }) {
+function extensionsDuCoeur({ headingLevels, ui: ui2, markdown, citations }) {
   const withView = (node2, view, enabled) => enabled ? node2.extend({ addNodeView: () => view(ui2) }) : node2;
   return [
     SpipDocument,
@@ -29173,7 +29341,8 @@ function extensionsDuCoeur({ headingLevels, ui: ui2, markdown }) {
     SpipLangues,
     withView(SpipModel, modelView, Boolean(ui2?.previews)),
     withView(SpipModelBlock, modelView, Boolean(ui2?.previews)),
-    // marks : ordre canonique de MARK_ORDER
+    // marks : ordre canonique de MARK_ORDER ; citation en tête, une seule enveloppe <q>
+    citations ? SpipQuoteLu : SpipQuote,
     SpipLink,
     src_default2,
     src_default9,
@@ -33169,7 +33338,7 @@ function openRawPopover({ editor, wrapper, parent }, pos) {
   const regles = editor.tiptapSpip?.regles ?? [];
   const source = serialize({ type: "doc", content: segment2.blocs.map((b) => b.toJSON()) }, { regles });
   const popover2 = new Popover({ editor, wrapper, parent, titre: label("brut"), className: "tts-popover--brut", onSubmit: () => appliquer(), onClose: () => suivi.fin() });
-  const cle2 = brut2.type.name === "spipRawInline" ? anomalie(brut2.attrs.source) : null;
+  const cle2 = brut2.type.name === "spipRawInline" ? anomalieDe(brut2) : null;
   if (cle2) {
     const texte2 = document.createElement("p");
     texte2.className = "tts-popover__explication";
@@ -33628,13 +33797,19 @@ function openNotePopover(contexte3, pos = null) {
       popover2.error(label("note_invalide"));
       return false;
     }
+    const attrs = { name: nouveau, content: texte2 };
+    const p = existante ? note() : null;
+    const to = existante ? null : fin.pos() ?? editor.state.selection.to;
+    const from2 = existante ? null : Math.min(debut.pos() ?? to, to);
+    const citee = existante ? p !== null && porteCitation(editor.state.doc.nodeAt(p)) : citationAutour(editor.state, from2, to);
+    if (citee && ecritureMultiligne([{ type: "spipNote", attrs }], editor.tiptapSpip?.regles)) {
+      popover2.error(label("citation_multiligne"));
+      return false;
+    }
     if (existante) {
-      const p = note();
-      if (p !== null) editor.chain().focus().setNodeSelection(p).updateSpipNote({ name: nouveau, content: texte2 }).run();
+      if (p !== null) editor.chain().focus().setNodeSelection(p).updateSpipNote(attrs).run();
     } else {
-      const to = fin.pos() ?? editor.state.selection.to;
-      const from2 = Math.min(debut.pos() ?? to, to);
-      editor.chain().focus().insertContentAt({ from: from2, to }, { type: "spipNote", attrs: { name: nouveau, content: texte2 } }).run();
+      editor.chain().focus().insertContentAt({ from: from2, to }, { type: "spipNote", attrs, ...citee ? { marks: [{ type: CITATION }] } : {} }).run();
     }
     return true;
   };
@@ -33843,11 +34018,12 @@ var COMPOSANTS = {
       element(editor, "outil_desindenter", (c) => c.liftListItem("listItem"), { icone: "desindenter" })
     ]
   }),
+  // sans le plugin citations_bb, basculerCitation est le bloc citation seul (extensions.js)
   citation: bascule({
     nom: "citation",
-    commande: (c) => c.toggleBlockquote(),
-    actif: (editor) => editor.isActive("blockquote"),
-    possible: (editor) => editor.can().toggleBlockquote()
+    commande: (c) => c.basculerCitation(),
+    actif: (editor) => editor.isActive("blockquote") || editor.isActive("spipQuote"),
+    possible: (editor) => editor.can().basculerCitation()
   }),
   poesie: bascule({
     nom: "poesie",
