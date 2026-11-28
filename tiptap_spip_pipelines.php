@@ -240,3 +240,36 @@ function tiptap_spip_modeles_publics_autorises($flux) {
 function tiptap_spip_recuperer_fond($flux) {
 	return tiptap_spip_forum_garder($flux);
 }
+
+/**
+ * Nouveau message de forum : noté pour son post_edition. forum_insert_base() crée le message
+ * (post_insertion, texte encore vide), puis enregistre son contenu (post_edition), puis notifie
+ * (essai S02, SPIP 4.4.21 à 5).
+ */
+function tiptap_spip_post_insertion($flux) {
+	if (($flux['args']['table'] ?? '') === 'spip_forum') {
+		$GLOBALS['tiptap_spip_forum_nouveaux'][(int) $flux['args']['id_objet']] = true;
+	}
+	return $flux;
+}
+
+/**
+ * Rattachement des documents en attente au message créé dans la même requête, si le membre en
+ * session en est l'auteur. Une modification ultérieure (modération…) ne rattache rien. Le message
+ * n'échoue jamais : sans verrou dans le délai, la tâche périodique reprendra ses documents.
+ */
+function tiptap_spip_post_edition($flux) {
+	if (($flux['args']['table'] ?? '') === 'spip_forum') {
+		$id_forum = (int) ($flux['args']['id_objet'] ?? 0);
+		if (!empty($GLOBALS['tiptap_spip_forum_nouveaux'][$id_forum])) {
+			unset($GLOBALS['tiptap_spip_forum_nouveaux'][$id_forum]);
+			$session = (int) ($GLOBALS['visiteur_session']['id_auteur'] ?? 0);
+			$ligne = sql_fetsel('texte, id_auteur', 'spip_forum', 'id_forum=' . $id_forum);
+			if ($session > 0 && $ligne && (int) $ligne['id_auteur'] === $session) {
+				include_spip('inc/tiptap_spip_forum_attente');
+				tiptap_spip_forum_rattacher($id_forum, $session, (string) $ligne['texte'], TIPTAP_SPIP_FORUM_VERROU_RATTACHEMENT);
+			}
+		}
+	}
+	return $flux;
+}

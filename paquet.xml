@@ -39,6 +39,8 @@
 	<pipeline nom="pre_boucle" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="modeles_publics_autorises" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="recuperer_fond" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="post_insertion" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="post_edition" inclure="tiptap_spip_pipelines.php" />
 	<!-- pipeline propre : contextes des formulaires qui embarquent l'éditeur -->
 	<pipeline nom="tiptap_spip_contextes" action="" />
 	<!-- pipeline propre : barres d'outils de l'éditeur -->

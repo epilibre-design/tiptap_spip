@@ -199,3 +199,41 @@ function tiptap_spip_forum_creer(array $fichier, int $id_auteur, string $envoi, 
 		tiptap_spip_forum_liberer($verrou);
 	}
 }
+
+/**
+ * Rattache un document en attente à un message : liaison vu=oui, retrait de -id_auteur, statut
+ * recalculé par Médias (objet_associer() ne le fait pas). Sous le verrou du membre.
+ */
+function tiptap_spip_forum_lier(int $id_document, int $id_forum, int $id_auteur): void {
+	include_spip('action/editer_liens');
+	include_spip('action/editer_document');
+	objet_associer(['document' => $id_document], ['forum' => $id_forum], ['vu' => 'oui']);
+	sql_delete('spip_documents_liens', ['id_document=' . $id_document, "objet='forum'", 'id_objet=' . (-$id_auteur)]);
+	document_instituer($id_document);
+}
+
+/**
+ * Rattache au message les documents en attente du membre que son texte désigne (reconnaissance
+ * commune). Un document lié ailleurs n'est pas déplacé.
+ *
+ * @return ?int[]  documents rattachés ; null si le verrou n'est pas obtenu (la reprise s'en chargera)
+ */
+function tiptap_spip_forum_rattacher(int $id_forum, int $id_auteur, string $texte, float $attente): ?array {
+	$designes = tiptap_spip_forum_documents($texte);
+	if (!$designes) {
+		return [];
+	}
+	$verrou = tiptap_spip_forum_verrou($id_auteur, $attente);
+	if (!$verrou) {
+		return null;
+	}
+	try {
+		$ids = array_values(array_intersect($designes, tiptap_spip_forum_en_attente_ids($id_auteur)));
+		foreach ($ids as $id_document) {
+			tiptap_spip_forum_lier($id_document, $id_forum, $id_auteur);
+		}
+		return $ids;
+	} finally {
+		tiptap_spip_forum_liberer($verrou);
+	}
+}
