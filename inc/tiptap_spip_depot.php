@@ -118,9 +118,21 @@ function tiptap_spip_depot(string $objet, int $id_objet): ?array {
 	if (!$documents) {
 		return null;
 	}
+	return tiptap_spip_depot_annonce($documents, tiptap_spip_images_types());
+}
+
+/**
+ * Annonce du dépôt au JS (spec 10 §6) pour des extensions déposables et des images collables
+ * (extension → type MIME) : forme décrite dans tiptap_spip_depot().
+ *
+ * @param string[] $documents
+ * @param array<string, string> $images_types
+ * @return array{images: string[], extensions: array<string, string>, taille_image: int, documents: string[], documents_limite_image: string[], taille_document: int}
+ */
+function tiptap_spip_depot_annonce(array $documents, array $images_types): array {
 	// type MIME → première extension acceptée
 	$extensions = [];
-	foreach (tiptap_spip_images_types() as $extension => $type) {
+	foreach ($images_types as $extension => $type) {
 		$extensions[$type] ??= $extension;
 	}
 	$upload = (string) ini_get('upload_max_filesize');

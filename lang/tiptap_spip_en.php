@@ -73,6 +73,7 @@ return [
 	'erreur_depot_ajout' => 'The file could not be added to the documents.',
 	'erreur_depot_fichier' => 'No file received, or incomplete upload.',
 	'erreur_depot_indisponible' => 'Adding files is not available for this text.',
+	'erreur_depot_pixels' => 'Image too large (more than 40 megapixels).',
 	'erreur_depot_taille' => 'File too large for the server.',
 	'erreur_depot_type' => 'This file type is not accepted.',
 	'erreur_glossaire' => 'Invalid glossary shortcut.',

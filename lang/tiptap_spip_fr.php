@@ -72,6 +72,7 @@ return [
 	'erreur_depot_ajout' => 'Le fichier n’a pas pu être ajouté aux documents.',
 	'erreur_depot_fichier' => 'Aucun fichier reçu, ou envoi incomplet.',
 	'erreur_depot_indisponible' => 'L’ajout de fichiers n’est pas disponible pour ce texte.',
+	'erreur_depot_pixels' => 'Image trop grande (plus de 40 mégapixels).',
 	'erreur_depot_taille' => 'Fichier trop volumineux pour le serveur.',
 	'erreur_depot_type' => 'Ce type de fichier n’est pas accepté.',
 	'erreur_glossaire' => 'Raccourci de glossaire invalide.',
