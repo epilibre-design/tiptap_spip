@@ -268,19 +268,42 @@ function tiptap_spip_forum_supprimer(int $id_document): bool {
 }
 
 /**
- * Réductions d'un document de forum supprimé (local/cache-vignettes/, même nom de base suivi d'un
- * hachage) : elles survivent sinon à la suppression (essai S03). Seuls les fichiers nommés par le
- * service sont concernés : leur aléa rend le nom de base unique.
+ * Fichiers dérivés d'un document de forum supprimé, que Médias laisse en place (essai S03, relecture
+ * de Codex) : réductions de local/cache-vignettes/ (même nom de base suivi d'un hachage), et, après
+ * une rotation native (X-<aléa>-r90.png), l'original X-<aléa>.png gardé pour les rotations suivantes
+ * et ses autres variantes tournées. Seuls les fichiers nommés par le service sont concernés : leur
+ * aléa rend la racine unique. Comparaison par préfixe, sans motif glob (le nom vient du membre).
+ *
+ * @return int  fichiers supprimés
  */
 function tiptap_spip_forum_purger_vignettes(string $fichier): int {
-	$base = pathinfo($fichier, PATHINFO_FILENAME);
-	if (!preg_match('/-[0-9a-f]{16}$/', $base)) {
+	if (!preg_match('/^(.*-[0-9a-f]{16})(?:-r(?:90|180|270))?$/', pathinfo($fichier, PATHINFO_FILENAME), $m)) {
 		return 0;
 	}
+	$racine = $m[1];
 	$n = 0;
-	$racine = _DIR_VAR . 'cache-vignettes/';
-	foreach (array_merge(glob($racine . $base . '-*') ?: [], glob($racine . '*/' . $base . '-*') ?: []) as $vignette) {
-		if (is_file($vignette) && @unlink($vignette)) {
+	$cache = _DIR_VAR . 'cache-vignettes/';
+	$dossiers = [$cache];
+	foreach (@scandir($cache) ?: [] as $sous) {
+		if ($sous[0] !== '.' && is_dir($cache . $sous)) {
+			$dossiers[] = $cache . $sous . '/';
+		}
+	}
+	foreach ($dossiers as $dossier) {
+		foreach (@scandir($dossier) ?: [] as $nom) {
+			if (str_starts_with($nom, $racine . '-') && is_file($dossier . $nom) && @unlink($dossier . $nom)) {
+				$n++;
+			}
+		}
+	}
+	// original et variantes tournées, dans le dossier du document, s'ils ne servent à aucun document
+	$extension = pathinfo($fichier, PATHINFO_EXTENSION);
+	$dossier = pathinfo($fichier, PATHINFO_DIRNAME);
+	$prefixe = ($dossier === '.' || $dossier === '' ? '' : $dossier . '/') . $racine;
+	foreach (['', '-r90', '-r180', '-r270'] as $variante) {
+		$relatif = $prefixe . $variante . ($extension !== '' ? '.' . $extension : '');
+		$chemin = get_spip_doc($relatif);
+		if (is_file($chemin) && !sql_countsel('spip_documents', 'fichier=' . sql_quote($relatif)) && @unlink($chemin)) {
 			$n++;
 		}
 	}
