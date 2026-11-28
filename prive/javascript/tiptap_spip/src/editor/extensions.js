@@ -1,5 +1,5 @@
 import { creerFournisseurEmoji } from '../emojis/fournisseur.js';
-import { Extension, InputRule, Mark, Node } from '@tiptap/core';
+import { Extension, InputRule, isMarkActive, Mark, Node } from '@tiptap/core';
 import { retenirFournisseurs } from '../suggestions/fabrique.js';
 import Blockquote from '@tiptap/extension-blockquote';
 import Bold from '@tiptap/extension-bold';
@@ -21,10 +21,12 @@ import { Dropcursor, Gapcursor, UndoRedo } from '@tiptap/extensions';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { ariaModele, idiomeView, linkAutoView, modelView, multiView } from '../nodeviews/views.js';
+import { CITATION, ECRITURE } from '../spip/citations.js';
 import { parseGlossary, serializeGlossary } from '../spip/glossary.js';
 import { FERMETURE, MARKDOWN, markdownTokenizer, parseMarkdown, renderMarkdown } from '../spip/markdown.js';
 import { serializeIdiome } from '../spip/multi.js';
 import { SpipAnomalies } from './anomalies.js';
+import { ecritureMultiligne, refusCitations } from './citations.js';
 import { coloration, colorationActive } from './coloration.js';
 import { SpipEdition } from './edition.js';
 import { SpipPasteImage } from './marqueurEnvoi.js';
@@ -317,6 +319,57 @@ const SpipAbbr = Mark.create({
 	}),
 	parseHTML: () => [{ tag: 'abbr[title]' }],
 	renderHTML: ({ HTMLAttributes }) => ['abbr', { ...HTMLAttributes, class: 'tts-abbr' }, 0],
+});
+
+/**
+ * Citation courte du plugin citations_bb (src/spip/citations.js), rendue <q> : guillemets du
+ * navigateur selon la langue. Toujours dans le schéma ; lue (source et HTML collé) et proposée par
+ * le bouton Citation seulement avec l'option citations, qui déclare son écriture SPIP : la
+ * présence de cette règle active la lecture dans le parseur.
+ */
+const SpipQuote = Mark.create({
+	name: CITATION,
+	addOptions: () => ({ lue: false }),
+	parseHTML() {
+		return this.options.lue ? [{ tag: 'q' }] : [];
+	},
+	renderHTML: () => ['q', { class: 'spip' }, 0],
+	addCommands() {
+		return {
+			/** Bouton Citation (spec citations courtes §5) ; sans l'option : bloc citation seul. */
+			basculerCitation: () => ({ commands }) => commands.toggleBlockquote(),
+		};
+	},
+});
+const SpipQuoteLu = SpipQuote.configure({ lue: true }).extend({
+	renderSpip: ECRITURE,
+	addCommands() {
+		const nom = this.name;
+		return {
+			/**
+			 * Bouton Citation : sélection vide, bloc citation, ou citation courte retirée entière si le
+			 * curseur y est ; sélection dans un bloc de texte, citation courte (impossible si elle
+			 * deviendrait multiligne) ; sur plusieurs blocs, bloc citation.
+			 */
+			basculerCitation: () => ({ state, commands, editor }) => {
+				const { empty, $from, $to, from, to } = state.selection;
+				const active = isMarkActive(state, nom);
+				if (empty) return active ? commands.unsetMark(nom, { extendEmptyMarkRange: true }) : commands.toggleBlockquote();
+				if (!$from.sameParent($to) || !$from.parent.isTextblock) return commands.toggleBlockquote();
+				if (!active) {
+					const noeuds = [];
+					state.doc.nodesBetween(from, to, (n) => {
+						if (n.isInline) noeuds.push(n.toJSON());
+					});
+					if (ecritureMultiligne(noeuds, editor.tiptapSpip?.regles)) return false;
+				}
+				return commands.toggleMark(nom);
+			},
+		};
+	},
+	addProseMirrorPlugins() {
+		return [refusCitations(this.editor)];
+	},
 });
 
 /** Lien sans texte [->art12] : le titre est calculé par SPIP (affiché par L2c), la cible en attendant. */
@@ -739,14 +792,16 @@ const SpipUi = Extension.create({
  * schéma range les marks d'un texte dans l'ordre de déclaration.
  *
  * @param {{ headingLevels?: number[], ui?: { previews?, titles?, editModel?, openLink? } | null,
- *           tierces?: import('@tiptap/core').AnyExtension[], markdown?: boolean }} options
+ *           tierces?: import('@tiptap/core').AnyExtension[], markdown?: boolean, citations?: boolean }} options
  *        ui : interface de l'instance ; avec `previews` et `titles` (services serveur présents), les
  *        modèles sont prévisualisés et les liens sans texte affichent leur titre ; tierces :
  *        extensions des plugins (spec 07), ajoutées à la fin ou à la place de l'extension du cœur
- *        de même nom ; markdown : blocs <md> lus (plugin Markdown actif, configuration du serveur)
+ *        de même nom ; markdown : blocs <md> lus (plugin Markdown actif, configuration du serveur) ;
+ *        citations : citations courtes <quote> lues (plugin citations_bb actif, configuration du
+ *        serveur)
  */
-export function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui = null, tierces = [], markdown = Boolean(config().markdown) } = {}) {
-	const coeur = extensionsDuCoeur({ headingLevels, ui, markdown });
+export function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui = null, tierces = [], markdown = Boolean(config().markdown), citations = Boolean(config().citations) } = {}) {
+	const coeur = extensionsDuCoeur({ headingLevels, ui, markdown, citations });
 	return retenirFournisseurs(avecTierces(coeur, tierces), { duCoeur: new Set(coeur) });
 }
 
@@ -769,7 +824,7 @@ function avecTierces(extensions, tierces) {
 	return [...resultat, ...ajoutees];
 }
 
-function extensionsDuCoeur({ headingLevels, ui, markdown }) {
+function extensionsDuCoeur({ headingLevels, ui, markdown, citations }) {
 	const withView = (node, view, enabled) => (enabled ? node.extend({ addNodeView: () => view(ui) }) : node);
 	return [
 		SpipDocument,
@@ -807,7 +862,8 @@ function extensionsDuCoeur({ headingLevels, ui, markdown }) {
 		SpipLangues,
 		withView(SpipModel, modelView, Boolean(ui?.previews)),
 		withView(SpipModelBlock, modelView, Boolean(ui?.previews)),
-		// marks : ordre canonique de MARK_ORDER
+		// marks : ordre canonique de MARK_ORDER ; citation en tête, une seule enveloppe <q>
+		citations ? SpipQuoteLu : SpipQuote,
 		SpipLink,
 		Bold,
 		Italic,

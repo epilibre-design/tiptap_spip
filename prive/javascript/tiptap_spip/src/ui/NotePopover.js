@@ -1,8 +1,10 @@
 import { creerBoutonEmoji } from '../emojis/bouton.js';
 import { Editor, getSchema } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
+import { citationAutour, ecritureMultiligne, porteCitation } from '../editor/citations.js';
 import { schemaJSON } from '../editor/content.js';
 import { noteExtensions, noteSelectionnee } from '../editor/extensions.js';
+import { CITATION } from '../spip/citations.js';
 import { contenuNoteVide } from '../spip/notes.js';
 import { noteSeRelit } from '../spip/valider.js';
 import { label } from './labels.js';
@@ -142,13 +144,20 @@ export function openNotePopover(contexte, pos = null) {
 			popover.error(label('note_invalide'));
 			return false;
 		}
+		const attrs = { name: nouveau, content: texte };
+		const p = existante ? note() : null;
+		const to = existante ? null : fin.pos() ?? editor.state.selection.to;
+		const from = existante ? null : Math.min(debut.pos() ?? to, to);
+		// note dans une citation courte : elle la garde, et doit tenir sur une ligne (citations_bb)
+		const citee = existante ? p !== null && porteCitation(editor.state.doc.nodeAt(p)) : citationAutour(editor.state, from, to);
+		if (citee && ecritureMultiligne([{ type: 'spipNote', attrs }], editor.tiptapSpip?.regles)) {
+			popover.error(label('citation_multiligne'));
+			return false;
+		}
 		if (existante) {
-			const p = note();
-			if (p !== null) editor.chain().focus().setNodeSelection(p).updateSpipNote({ name: nouveau, content: texte }).run();
+			if (p !== null) editor.chain().focus().setNodeSelection(p).updateSpipNote(attrs).run();
 		} else {
-			const to = fin.pos() ?? editor.state.selection.to;
-			const from = Math.min(debut.pos() ?? to, to);
-			editor.chain().focus().insertContentAt({ from, to }, { type: 'spipNote', attrs: { name: nouveau, content: texte } }).run();
+			editor.chain().focus().insertContentAt({ from, to }, { type: 'spipNote', attrs, ...(citee ? { marks: [{ type: CITATION }] } : {}) }).run();
 		}
 		return true;
 	};

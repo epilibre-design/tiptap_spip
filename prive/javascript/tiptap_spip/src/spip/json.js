@@ -3,8 +3,9 @@
  */
 
 /** Ordre canonique des marks, de la plus externe à la plus interne. */
+// citation courte en tête : une seule enveloppe <q> autour des liens et mises en forme qu'elle contient
 // glossaire et abréviation juste avant le code : leur texte ne porte aucune autre mark écrite à l'intérieur
-export const MARK_ORDER = ['spipLink', 'bold', 'italic', 'strike', 'superscript', 'subscript', 'spipAbbr', 'spipGlossary', 'code'];
+export const MARK_ORDER = ['spipQuote', 'spipLink', 'bold', 'italic', 'strike', 'superscript', 'subscript', 'spipAbbr', 'spipGlossary', 'code'];
 
 /** Attributs techniques de la sérialisation conservatrice : exclus de la forme canonique. */
 export const TECH_ATTRS = ['spipSrc', 'spipSep', 'spipHash', 'spipGroup', 'spipLead', 'spipTrail'];

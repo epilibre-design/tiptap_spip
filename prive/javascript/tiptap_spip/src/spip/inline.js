@@ -1,6 +1,7 @@
 import { parseAbbr, serializeAbbr } from './abbr.js';
 import { lireRegle } from './aides.js';
 import { parseGlossary, serializeGlossary } from './glossary.js';
+import { CITATION, citationsLues, planCitations } from './citations.js';
 import { canon, mergeText, node, raw, sortMarks, text } from './json.js';
 import { parseLinkAtts } from './links.js';
 import { parseModel } from './models.js';
@@ -33,8 +34,8 @@ const RE_LINK_ENTITY = entityRegex(LINK_ENTITIES);
  *        ligne de tête (partie de multi)
  * @returns {object[]} nœuds inline JSON
  */
-export function parseInline(source, masked, regions, { lineStart = false, link = false, uneLigne = false, bords = true } = {}) {
-	return buildNodes(tokenize(source, masked, regions, lineStart, link, uneLigne, bords));
+export function parseInline(source, masked, regions, { lineStart = false, link = false, uneLigne = false, bords = true, citations = null } = {}) {
+	return buildNodes(tokenize(source, masked, regions, lineStart, link, uneLigne, bords, citations));
 }
 
 /** Texte où seul le code (backticks, <code>, <cadre>…) est masqué : ce que voit le core quand il
@@ -49,14 +50,17 @@ function maskCode(part) {
 	return masked;
 }
 
-/** Région d'un raccourci de lien → jeton : lien (contenu analysé), lien sans texte, ou brut. */
-function linkToken(region, src) {
+/**
+ * Région d'un raccourci de lien → jeton : lien (contenu analysé), lien sans texte, ou brut.
+ * citations : rôles des balises <quote> du lien, décidés sur la ligne qui le contient (planCitations).
+ */
+function linkToken(region, src, citations = null) {
 	const atts = parseLinkAtts(region.data.part, maskCode(region.data.part));
 	if (!atts) return { t: 'raw', v: src };
 	const attrs = { href: region.data.href, bulle: atts.bulle, hreflang: atts.hreflang, newWindow: region.data.newWindow };
 	if (atts.text.trim() === '') return { t: 'node', node: node('spipLinkAuto', attrs) };
 	const { masked, regions } = protect(atts.text);
-	return { t: 'link', mark: { type: 'spipLink', attrs }, children: parseInline(atts.text, masked, regions, { link: true }) };
+	return { t: 'link', mark: { type: 'spipLink', attrs }, children: parseInline(atts.text, masked, regions, { link: true, citations }) };
 }
 
 /**
@@ -113,9 +117,13 @@ function noteNode({ name, content, lead, trail }) {
 	return node('spipNote', { ...(name === null ? {} : { name }), content, spipLead: lead, spipTrail: trail });
 }
 
-function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
+function tokenize(source, masked, regions, lineStart, link, uneLigne, bords, imposes) {
 	const reEntity = link ? RE_LINK_ENTITY : RE_ENTITY;
 	const entities = link ? LINK_ENTITIES : ENTITIES;
+	// citations courtes du plugin citations_bb (citations.js) : balises lues seulement avec lui, leurs
+	// rôles décidés sur la ligne entière (texte des liens compris), imposés au texte d'un lien
+	const citations = citationsLues();
+	const plan = citations && !link && source.includes('<quote>') ? planCitations(source, regions) : null;
 	const tokens = [];
 	const regionAt = new Map(regions.map((r) => [r.start, r]));
 	let buf = '';
@@ -153,7 +161,7 @@ function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
 			} else if (region.kind === 'backtick' && region.data.ticks.length < 3 && region.data.code.trim() !== '') {
 				push({ t: 'code', v: region.data.code.trim() });
 			} else if (region.kind === 'link') {
-				push(linkToken(region, src));
+				push(linkToken(region, src, plan?.dans.get(region) ?? null));
 			} else if (MARKED[region.kind] && !link && (marque = markedToken(region, src))) {
 				// pas de glossaire ni d'abréviation dans le texte d'un lien
 				push(marque);
@@ -210,6 +218,13 @@ function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
 		} else if (c === '<' && (m = rest.match(/^<(\/?)(strong|i|del|sup|sub)>/))) {
 			push({ t: m[1] ? 'close' : 'open', mark: MARK_TAGS[m[2]], src: m[0] });
 			i += m[0].length;
+		} else if (citations && c === '<' && (m = rest.match(/^<(\/?)quote>/))) {
+			push({ t: m[1] ? 'close' : 'open', mark: CITATION, src: m[0], pos: i });
+			i += m[0].length;
+		} else if (citations && !uneLigne && rest.startsWith('<br />')) {
+			// saut de ligne d'une citation courte, sinon brut (lireCitations)
+			push({ t: 'raw', v: '<br />', br: true });
+			i += 6;
 		} else if (uneLigne && rest.startsWith('<br />') && !(tokens.length === 0 && buf === '') && /\S/.test(rest.slice(6))) {
 			// saut de ligne d'un contenu d'une seule ligne (cellule, intertitre), écrit <br /> par le
 			// sérialiseur ; au bord du contenu, il reste brut (un saut de bord ne s'écrit pas)
@@ -239,7 +254,31 @@ function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
 		}
 	}
 	flush();
-	return tokens;
+	if (!citations) return tokens;
+	const balises = tokens.filter((tk) => tk.mark === CITATION);
+	// texte d'un lien : rôles de la ligne du lien, dans l'ordre (un écart de compte laisse tout brut)
+	const roles = link
+		? (imposes?.length === balises.length ? imposes : balises.map(() => 'reste'))
+		: balises.map((tk) => plan?.niveau.get(tk.pos) ?? 'reste');
+	return lireCitations(tokens, new Map(balises.map((tk, k) => [tk, roles[k]])));
+}
+
+/**
+ * Balises <quote> selon leur rôle (planCitations) : la citation la plus extérieure devient une
+ * mark, les <q> imbriqués et les balises non converties restent bruts. Un <br /> dans une citation
+ * est un saut de ligne (écrit ainsi pour qu'elle tienne sur une ligne).
+ */
+function lireCitations(tokens, roles) {
+	let dedans = false;
+	return tokens.map((tk) => {
+		if (tk.mark === CITATION) {
+			const role = roles.get(tk);
+			if (role === 'ouvre') dedans = true;
+			if (role === 'ferme') dedans = false;
+			return role === 'ouvre' || role === 'ferme' ? tk : { t: 'raw', v: tk.src };
+		}
+		return tk.br && dedans ? { t: 'br', syntax: 'manual' } : tk;
+	});
 }
 
 /**

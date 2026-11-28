@@ -99,7 +99,8 @@ Bootstrap : `text-left`, `text-center`, `text-right`, `text-justify`.
 
 | Type | Nature | Attributs | Source SPIP |
 |------|--------|-----------|-------------|
-| `spipLink` | mark (propre, pas `@tiptap/extension-link`, dont la validation d'URL refuse `art12`) ; `inclusive: false` ; première dans l'ordre des marks | `href` (cible brute : `art12`, `https://…`, `#ancre`, `mailto:`), `bulle`, `hreflang`, `newWindow` (`->>`) | `[texte\|bulle{fr}->art12]` (texte non vide une fois rogné, comme le titre calculé par SPIP) |
+| `spipQuote` | mark ; première dans l'ordre des marks (une seule enveloppe `<q>` autour des marks qu'elle contient) | — | `<quote>…</quote>` sur une ligne, lu seulement avec le plugin citations_bb (cf. spec 05 §7) |
+| `spipLink` | mark (propre, pas `@tiptap/extension-link`, dont la validation d'URL refuse `art12`) ; `inclusive: false` ; première dans l'ordre des marks après `spipQuote` | `href` (cible brute : `art12`, `https://…`, `#ancre`, `mailto:`), `bulle`, `hreflang`, `newWindow` (`->>`) | `[texte\|bulle{fr}->art12]` (texte non vide une fois rogné, comme le titre calculé par SPIP) |
 | `spipLinkAuto` | nœud inline atome | mêmes attributs que `spipLink` | `[->art12]`, `[\|bulle->art12]` : lien sans texte, titre calculé par SPIP |
 | `spipGlossary` | mark | `glossaire` (null = défaut), `numero`, `bulle`, `hreflang` | `[?terme#glossaireN\|bulle{lang}]` |
 | `spipAbbr` | mark | `title`, `lang` | `[ABBR\|explication{fr}]` |

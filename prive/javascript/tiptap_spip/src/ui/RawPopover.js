@@ -1,7 +1,6 @@
 import { schemaJSON } from '../editor/content.js';
-import { anomalie } from '../spip/anomalies.js';
 import { canon, parse, serialize } from '../spip/index.js';
-import { explication } from '../editor/anomalies.js';
+import { anomalieDe, explication } from '../editor/anomalies.js';
 import { raccourciLisible } from './boutons.js';
 import { label } from './labels.js';
 import { idUnique, Popover, suivrePosition } from './popover.js';
@@ -51,7 +50,7 @@ export function openRawPopover({ editor, wrapper, parent }, pos) {
 	const source = serialize({ type: 'doc', content: segment.blocs.map((b) => b.toJSON()) }, { regles });
 
 	const popover = new Popover({ editor, wrapper, parent, titre: label('brut'), className: 'tts-popover--brut', onSubmit: () => appliquer(), onClose: () => suivi.fin() });
-	const cle = brut.type.name === 'spipRawInline' ? anomalie(brut.attrs.source) : null;
+	const cle = brut.type.name === 'spipRawInline' ? anomalieDe(brut) : null;
 	if (cle) {
 		const texte = document.createElement('p');
 		texte.className = 'tts-popover__explication';

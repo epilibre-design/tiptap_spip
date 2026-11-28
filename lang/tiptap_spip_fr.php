@@ -52,6 +52,7 @@ return [
 	'champ_descriptif' => 'Descriptif',
 	'champ_ps' => 'Post-scriptum',
 	'champ_texte' => 'Texte',
+	'citation_multiligne' => 'Une citation courte doit tenir sur une ligne : retirez la citation ou simplifiez cet élément.',
 
 	// D
 	'depot_indication' => 'Déposer les fichiers',

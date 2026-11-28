@@ -13,11 +13,14 @@ export const FILL = '\uE000';
  * Les positions sont donc identiques dans `source` et `masked`.
  *
  * @param {string} source
+ * @param {{ echappement?: boolean }} options  echappement : seulement ce que SPIP met de côté avant
+ *        tout le reste (echappe_html : bloc <md>, backticks, <code>, <html>…), sur tout le texte,
+ *        y compris dans une note ou un lien (citations courtes, citations.js)
  * @returns {{ masked: string, regions: Region[] }}
  *
  * @typedef {{ start: number, end: number, kind: string, data: object }} Region
  */
-export function protect(source) {
+export function protect(source, { echappement = false } = {}) {
 	let masked = source;
 	let regions = [];
 
@@ -119,6 +122,8 @@ export function protect(source) {
 			inner: decodeCode(source.slice(start + openTag.length, end - closeLength)),
 		});
 	});
+
+	if (echappement) return { masked, regions };
 
 	// 3. autres échappements \{ \[ … (wheel echappe-raccourcis)
 	scan(RE_ECHAPPEMENT, (m, start, end) => add(start, end, 'escape', { char: m[1], raccourci: true }));
