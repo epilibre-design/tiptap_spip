@@ -6,7 +6,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Base des tests d'intégration : fixtures créées dans la base du site jetable et supprimées après
- * chaque test, métas et session posées dans le processus seulement.
+ * chaque test, métas et session posées dans le processus seulement (cache des métas réécrit après
+ * chaque test, voir tearDown).
  */
 abstract class SiteTestCase extends TestCase {
 	private array $crees = ['spip_forum' => [], 'spip_articles' => [], 'spip_rubriques' => [], 'spip_auteurs' => []];
@@ -62,6 +63,12 @@ abstract class SiteTestCase extends TestCase {
 			}
 		}
 		$this->metas = [];
+		// SPIP 5 réécrit le cache des métas avec toutes celles du processus à chaque ecrire_meta() :
+		// une écriture pendant le test y aurait laissé les valeurs posées ici ; réécrit avec les
+		// valeurs restaurées (SPIP 4.4 ne fait que dater le cache)
+		include_spip('inc/meta');
+		ecrire_meta('tts_integration_temoin', '1');
+		effacer_meta('tts_integration_temoin');
 		$this->deconnecter();
 	}
 
