@@ -95,3 +95,45 @@ describe('citation multiligne refusée', () => {
 		expect(ecrit()).toBe('<quote>a[[n\n\nm]]</quote>');
 	});
 });
+
+describe('commande basculerCitation', () => {
+	const pos = (texte) => editor.state.doc.textContent.indexOf(texte) + 1;
+	it('sélection vide hors citation : bloc citation', () => {
+		monterCitations('Il dit oui.');
+		editor.commands.setTextSelection(pos('dit'));
+		editor.commands.basculerCitation();
+		expect(ecrit()).toBe('<quote>\nIl dit oui.\n</quote>');
+	});
+	it('sélection dans un paragraphe : citation courte, puis retirée', () => {
+		monterCitations('Il dit oui.');
+		editor.commands.setTextSelection({ from: pos('oui'), to: pos('oui') + 3 });
+		editor.commands.basculerCitation();
+		expect(ecrit()).toBe('Il dit <quote>oui</quote>.');
+		expect(editor.isActive('spipQuote')).toBe(true);
+		editor.commands.basculerCitation();
+		expect(ecrit()).toBe('Il dit oui.');
+	});
+	it('curseur dans une citation courte : retirée entière', () => {
+		monterCitations('Il dit <quote>oui</quote>.');
+		editor.commands.setTextSelection(pos('oui') + 1);
+		editor.commands.basculerCitation();
+		expect(ecrit()).toBe('Il dit oui.');
+	});
+	it('sélection sur deux paragraphes : bloc citation', () => {
+		monterCitations('un\n\ndeux');
+		editor.commands.setTextSelection({ from: 2, to: editor.state.doc.content.size - 2 });
+		editor.commands.basculerCitation();
+		expect(ecrit()).toBe('<quote>\nun\n\ndeux\n</quote>');
+	});
+	it('possible selon la situation : sélection avec une note multiligne, impossible', () => {
+		monterCitations('a[[n\n\nm]] b');
+		editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
+		expect(editor.can().basculerCitation()).toBe(false);
+	});
+	it('sans l\'option : bloc citation, même avec une sélection', () => {
+		monterCitations('Il dit oui.', false);
+		editor.commands.setTextSelection({ from: pos('oui'), to: pos('oui') + 3 });
+		editor.commands.basculerCitation();
+		expect(ecrit()).toBe('<quote>\nIl dit oui.\n</quote>');
+	});
+});

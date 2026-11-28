@@ -1,5 +1,5 @@
 import { creerFournisseurEmoji } from '../emojis/fournisseur.js';
-import { Extension, InputRule, Mark, Node } from '@tiptap/core';
+import { Extension, InputRule, isMarkActive, Mark, Node } from '@tiptap/core';
 import { retenirFournisseurs } from '../suggestions/fabrique.js';
 import Blockquote from '@tiptap/extension-blockquote';
 import Bold from '@tiptap/extension-bold';
@@ -26,7 +26,7 @@ import { parseGlossary, serializeGlossary } from '../spip/glossary.js';
 import { FERMETURE, MARKDOWN, markdownTokenizer, parseMarkdown, renderMarkdown } from '../spip/markdown.js';
 import { serializeIdiome } from '../spip/multi.js';
 import { SpipAnomalies } from './anomalies.js';
-import { refusCitations } from './citations.js';
+import { ecritureMultiligne, refusCitations } from './citations.js';
 import { coloration, colorationActive } from './coloration.js';
 import { SpipEdition } from './edition.js';
 import { SpipPasteImage } from './marqueurEnvoi.js';
@@ -343,6 +343,30 @@ const SpipQuote = Mark.create({
 });
 const SpipQuoteLu = SpipQuote.configure({ lue: true }).extend({
 	renderSpip: ECRITURE,
+	addCommands() {
+		const nom = this.name;
+		return {
+			/**
+			 * Bouton Citation : sélection vide, bloc citation, ou citation courte retirée entière si le
+			 * curseur y est ; sélection dans un bloc de texte, citation courte (impossible si elle
+			 * deviendrait multiligne) ; sur plusieurs blocs, bloc citation.
+			 */
+			basculerCitation: () => ({ state, commands, editor }) => {
+				const { empty, $from, $to, from, to } = state.selection;
+				const active = isMarkActive(state, nom);
+				if (empty) return active ? commands.unsetMark(nom, { extendEmptyMarkRange: true }) : commands.toggleBlockquote();
+				if (!$from.sameParent($to) || !$from.parent.isTextblock) return commands.toggleBlockquote();
+				if (!active) {
+					const noeuds = [];
+					state.doc.nodesBetween(from, to, (n) => {
+						if (n.isInline) noeuds.push(n.toJSON());
+					});
+					if (ecritureMultiligne(noeuds, editor.tiptapSpip?.regles)) return false;
+				}
+				return commands.toggleMark(nom);
+			},
+		};
+	},
 	addProseMirrorPlugins() {
 		return [refusCitations(this.editor)];
 	},

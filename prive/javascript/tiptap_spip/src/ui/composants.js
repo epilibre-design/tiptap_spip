@@ -118,11 +118,12 @@ const COMPOSANTS = {
 		],
 	}),
 
+	// sans le plugin citations_bb, basculerCitation est le bloc citation seul (extensions.js)
 	citation: bascule({
 		nom: 'citation',
-		commande: (c) => c.toggleBlockquote(),
-		actif: (editor) => editor.isActive('blockquote'),
-		possible: (editor) => editor.can().toggleBlockquote(),
+		commande: (c) => c.basculerCitation(),
+		actif: (editor) => editor.isActive('blockquote') || editor.isActive('spipQuote'),
+		possible: (editor) => editor.can().basculerCitation(),
 	}),
 	poesie: bascule({
 		nom: 'poesie',
