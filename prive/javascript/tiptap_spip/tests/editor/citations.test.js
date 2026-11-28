@@ -5,6 +5,7 @@ import { createEditor } from '../../src/editor/createEditor.js';
 import { coreExtensions } from '../../src/editor/extensions.js';
 import { reglesSpip } from '../../src/editor/regles.js';
 import { serialize } from '../../src/spip/serialize.js';
+import { anomaliesDuDocument } from '../../src/editor/anomalies.js';
 
 let editor = null;
 afterEach(() => editor?.destroy());
@@ -51,5 +52,21 @@ describe('mark spipQuote', () => {
 		coller('<p>dit <q>oui</q></p>');
 		expect(ecrit()).not.toContain('quote');
 		expect(ecrit()).toContain('oui');
+	});
+});
+
+describe('anomalies et citations courtes', () => {
+	const cles = () => anomaliesDuDocument(editor.state.doc).map((a) => a.cle);
+	it('citation lue : aucune anomalie ; balises imbriquées non signalées', () => {
+		monterCitations('x <quote>a</quote> y');
+		expect(cles()).toEqual([]);
+		monterCitations('x <quote>a <quote>b</quote> c</quote> y');
+		expect(cles()).toEqual([]);
+	});
+	it('profondeur 4, sans l\'option : signalées', () => {
+		monterCitations('x <quote>1<quote>2<quote>3<quote>4</quote></quote></quote></quote> y');
+		expect(cles()).toContain('citation');
+		monterCitations('x <quote>a</quote> y', false);
+		expect(cles()).toEqual(['citation', 'fermeture']);
 	});
 });

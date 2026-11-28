@@ -2,7 +2,19 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { anomalie } from '../spip/anomalies.js';
+import { CITATION } from '../spip/citations.js';
 import { label } from '../ui/labels.js';
+
+/**
+ * Anomalie d'un fragment brut en ligne. Une balise <quote> ou </quote> sous une citation courte
+ * est un <q> imbriqué, que le plugin convertit : ce n'en est pas une.
+ *
+ * @param {import('@tiptap/pm/model').Node} brut  nœud spipRawInline
+ */
+export function anomalieDe(brut) {
+	if (/^<\/?quote>$/.test(brut.attrs.source) && brut.marks.some((m) => m.type.name === CITATION)) return null;
+	return anomalie(brut.attrs.source);
+}
 
 /**
  * Anomalies de syntaxe du document (spec 06 §5) : nœuds bruts en ligne issus d'un raccourci cassé.
@@ -14,7 +26,7 @@ export function anomaliesDuDocument(doc) {
 	const out = [];
 	doc.descendants((node, pos) => {
 		if (node.type.name !== 'spipRawInline') return true;
-		const cle = anomalie(node.attrs.source);
+		const cle = anomalieDe(node);
 		if (cle) out.push({ pos, cle, node });
 		return false;
 	});
