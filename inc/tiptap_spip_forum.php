@@ -82,24 +82,26 @@ function tiptap_spip_forum_depot(string $objet, int $id_objet, int $id_forum): ?
 }
 
 /**
- * Type réel et taille d'une image reçue, lus comme Médias (getimagesize() puis decoder_type_image()) :
- * une image reconnue doit avoir le type de son extension corrigée, sinon Médias la renommerait et
- * contournerait les formats du forum ; et 40 mégapixels au plus. Un fichier que getimagesize() ne
- * reconnaît pas n'est pas une image : rien à contrôler ici.
+ * Type réel et taille d'une image reçue, lus par la fonction même que Médias appelle avant de
+ * renommer un fichier (renseigner_taille_dimension_image() : métadonnées de l'extension ou de son
+ * média, donc spip_getimagesize(), qui reconnaît aussi le SVG, puis pipeline renseigner_document).
+ * Un type détecté doit être celui de l'extension corrigée, sinon Médias renommerait le fichier et
+ * contournerait les formats du forum (SVG nommé .bmp) ; et 40 mégapixels au plus. Sans type
+ * détecté, Médias garde l'extension : rien à contrôler ici.
  *
  * @return ?string  message d'erreur, null si accepté
  */
 function tiptap_spip_forum_controler_image(string $chemin, string $extension): ?string {
-	$info = @getimagesize($chemin);
-	if (!is_array($info)) {
-		return null;
+	include_spip('inc/renseigner_document');
+	$infos = renseigner_taille_dimension_image($chemin, $extension);
+	if (!is_array($infos)) {
+		return _T('tiptap_spip:erreur_depot_fichier');
 	}
-	include_spip('metadata/image');
-	$reel = decoder_type_image($info[2]);
+	$reel = (string) ($infos['type_image'] ?? '');
 	if ($reel !== '' && $reel !== $extension) {
 		return _T('tiptap_spip:erreur_depot_type');
 	}
-	if ((int) $info[0] * (int) $info[1] > TIPTAP_SPIP_FORUM_PIXELS_MAX) {
+	if ((int) ($infos['largeur'] ?? 0) * (int) ($infos['hauteur'] ?? 0) > TIPTAP_SPIP_FORUM_PIXELS_MAX) {
 		return _T('tiptap_spip:erreur_depot_pixels');
 	}
 	return null;

@@ -76,4 +76,18 @@ final class DisponibiliteTest extends SiteTestCase {
 		}
 		$this->assertNull(tiptap_spip_forum_controler_image(__FILE__, 'pdf'), 'pas une image : rien à contrôler');
 	}
+
+	public function testSvgSousUneAutreExtension(): void {
+		// getimagesize() ne reconnaît pas le SVG, spip_getimagesize() si : Médias le renommerait en .svg
+		$svg = tempnam(sys_get_temp_dir(), 'tts');
+		file_put_contents($svg, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>');
+		try {
+			$this->assertFalse(@getimagesize($svg), 'fixture SVG ignorée de getimagesize()');
+			foreach (['bmp', 'png', 'jpg', 'gif', 'tif', 'webp'] as $extension) {
+				$this->assertNotNull(tiptap_spip_forum_controler_image($svg, $extension), "SVG nommé .$extension");
+			}
+		} finally {
+			@unlink($svg);
+		}
+	}
 }
