@@ -79,10 +79,115 @@ final class ConfigurerTest extends TestCase
 		$this->assertTrue($retour['editable']);
 		// objet sans case cochée : aucun champ ; glossaires sans case cochée : aucun glossaire nommé
 		$this->assertSame(
-			['public' => 'oui', 'crayons' => 'non', 'coller_images' => 'non', 'mode' => 'source', 'niveaux' => [2, 5], 'champs' => ['article' => ['texte', 'ps'], 'auteur' => []], 'glossaires' => []],
+			['public' => 'oui', 'crayons' => 'non', 'coller_images' => 'non', 'mode' => 'source', 'niveaux' => [2, 5], 'champs' => ['article' => ['texte', 'ps'], 'auteur' => []], 'glossaires' => [], 'boutons_desactives' => ['prive' => [], 'public' => [], 'forum' => []]],
 			$GLOBALS['_test_config']['tiptap_spip']
 		);
 		$this->assertSame(['texte', 'ps'], tiptap_spip_champs('article'));
+	}
+
+	/** Barres du plugin, plus un composant tiers ajouté par le pipeline (exemple FAQ). */
+	private function barresAvecFaq(): void {
+		$GLOBALS['_test_chemins']['prive/javascript/tiptap_spip/src/ui/barres.json'] = dirname(__DIR__, 2) . '/prive/javascript/tiptap_spip/src/ui/barres.json';
+		$GLOBALS['_test_pipelines']['tiptap_spip_toolbars'] = static function ($flux) {
+			$flux['data']['edition'][] = 'faq';
+			$flux['data']['forum'][] = ['composant' => 'faq', 'option' => 1];
+			return $flux;
+		};
+		$GLOBALS['_test_pipelines']['tiptap_spip_i18n'] = static function ($flux) {
+			$flux['data']['faq'] = 'FAQ';
+			return $flux;
+		};
+	}
+
+	public function testBoutonsProposesAvecLeursLibelles(): void {
+		$this->barresAvecFaq();
+		$boutons = tiptap_spip_boutons_configurables();
+
+		$this->assertSame(['annuler', 'retablir', 'titre'], array_slice(array_keys($boutons), 0, 3));
+		$this->assertNotContains('|', array_keys($boutons));
+		$this->assertSame('tiptap_spip:gras', $boutons['gras']);
+		$this->assertSame('tiptap_spip:mode_source', $boutons['source']);
+		// composant tiers : libellé du pipeline tiptap_spip_i18n
+		$this->assertSame('FAQ', $boutons['faq']);
+	}
+
+	public function testChaqueComposantDuCoeurALeLibelleDeSonInterface(): void {
+		$racine = dirname(__DIR__, 2);
+		$barres = json_decode((string) file_get_contents($racine . '/prive/javascript/tiptap_spip/src/ui/barres.json'), true);
+		$noms = array_unique(array_diff(array_merge(...array_values($barres)), ['|']));
+		$this->assertSame([], array_values(array_diff($noms, array_keys(TIPTAP_SPIP_LIBELLES_BOUTONS))));
+		$fr = include $racine . '/lang/tiptap_spip_fr.php';
+		$en = include $racine . '/lang/tiptap_spip_en.php';
+		foreach (TIPTAP_SPIP_LIBELLES_BOUTONS as $nom => $cle) {
+			$this->assertArrayHasKey($cle, $fr, $nom);
+			$this->assertArrayHasKey($cle, $en, $nom);
+		}
+	}
+
+	public function testChargerLesBoutonsAffichesParEspace(): void {
+		$this->barresAvecFaq();
+		$GLOBALS['_test_config']['tiptap_spip'] = ['boutons_desactives' => ['prive' => ['emoji', 'faq'], 'forum' => ['source']]];
+		$valeurs = formulaires_configurer_tiptap_spip_charger_dist();
+
+		$this->assertNotContains('emoji', $valeurs['boutons']['prive']);
+		$this->assertNotContains('faq', $valeurs['boutons']['prive']);
+		$this->assertContains('emoji', $valeurs['boutons']['forum']);
+		$this->assertNotContains('source', $valeurs['boutons']['forum']);
+		$this->assertSame(array_keys($valeurs['_boutons']), $valeurs['boutons']['public']);
+		$this->assertSame(['prive', 'public', 'forum'], $valeurs['_espaces']);
+		$this->assertSame(['gras', 'italique', 'source'], $valeurs['_boutons_fixes']['prive']);
+	}
+
+	public function testVerifierLesBoutons(): void {
+		$this->barresAvecFaq();
+		$base = ['mode' => 'visual', 'niveaux' => ['2']];
+		$GLOBALS['_test_request'] = $base + ['boutons' => ['prive' => ['gras', 'faq'], 'forum' => []]];
+		$this->assertSame([], formulaires_configurer_tiptap_spip_verifier_dist());
+		$GLOBALS['_test_request'] = $base + ['boutons' => ['prive' => ['inconnu']]];
+		$this->assertArrayHasKey('boutons', formulaires_configurer_tiptap_spip_verifier_dist());
+		$GLOBALS['_test_request'] = $base + ['boutons' => ['ailleurs' => ['gras']]];
+		$this->assertArrayHasKey('boutons', formulaires_configurer_tiptap_spip_verifier_dist());
+	}
+
+	public function testTraiterEnregistreLesBoutonsDesactives(): void {
+		$this->barresAvecFaq();
+		$proposes = array_keys(tiptap_spip_boutons_configurables());
+		$tous = static fn (string ...$sauf) => array_values(array_diff($proposes, $sauf));
+		$GLOBALS['_test_request'] = ['mode' => 'visual', 'niveaux' => ['2'], 'boutons_envoyes' => 'oui', 'boutons' => [
+			// gras décoché par une requête forgée : bouton fixe, ignoré
+			'prive' => $tous('emoji', 'gras', 'source'),
+			'public' => $tous('modele'),
+		]];
+		formulaires_configurer_tiptap_spip_traiter_dist();
+
+		$desactives = $GLOBALS['_test_config']['tiptap_spip']['boutons_desactives'];
+		$this->assertSame(['emoji'], $desactives['prive']);
+		$this->assertSame(['modele'], $desactives['public']);
+		// forum sans case cochée : tous les boutons réglables retirés
+		$this->assertSame($tous('gras', 'italique'), $desactives['forum']);
+	}
+
+	public function testTraiterGardeLesBoutonsDUnPluginDesactive(): void {
+		$this->barresAvecFaq();
+		$GLOBALS['_test_config']['tiptap_spip'] = ['boutons_desactives' => ['prive' => ['faq']]];
+		// plugin FAQ désactivé : son bouton n'est plus proposé
+		unset($GLOBALS['_test_pipelines']['tiptap_spip_toolbars']);
+		$proposes = array_keys(tiptap_spip_boutons_configurables());
+		$GLOBALS['_test_request'] = ['mode' => 'visual', 'niveaux' => ['2'], 'boutons_envoyes' => 'oui', 'boutons' => array_fill_keys(['prive', 'public', 'forum'], $proposes)];
+		formulaires_configurer_tiptap_spip_traiter_dist();
+
+		$this->assertSame(['faq'], $GLOBALS['_test_config']['tiptap_spip']['boutons_desactives']['prive']);
+		// plugin réactivé : le bouton reste désactivé
+		$this->barresAvecFaq();
+		$this->assertNotContains('faq', formulaires_configurer_tiptap_spip_charger_dist()['boutons']['prive']);
+	}
+
+	public function testTraiterSansLeTableauDesBoutonsGardeLeReglage(): void {
+		$GLOBALS['_test_config']['tiptap_spip'] = ['boutons_desactives' => ['forum' => ['emoji']]];
+		$GLOBALS['_test_request'] = ['mode' => 'visual', 'niveaux' => ['2']];
+		formulaires_configurer_tiptap_spip_traiter_dist();
+
+		$this->assertSame(['emoji'], $GLOBALS['_test_config']['tiptap_spip']['boutons_desactives']['forum']);
 	}
 
 	public function testTraiterCollerImagesCoche(): void {

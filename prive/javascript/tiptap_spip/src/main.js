@@ -7,7 +7,8 @@ import { Envois } from './editor/envois.js';
 import { SoumissionRetenue } from './editor/soumission.js';
 import { TextareaBridge } from './editor/TextareaBridge.js';
 import { servicesALaDemande } from './hosts/aLaDemande.js';
-import { barreDuTextarea, contexte as contexteHote, dansFormulaireModele } from './hosts/contexte.js';
+import { barreDuTextarea, contexte as contexteHote, dansFormulaireModele, espaceDuTextarea } from './hosts/contexte.js';
+import { boutonsDesactives, filtrerBarre } from './editor/boutons.js';
 import { echapperParametre, lireParametre } from './spip/parametre.js';
 import { Services } from './services/cvt.js';
 import { catalogueDe } from './ui/catalogue.js';
@@ -144,6 +145,9 @@ class Instance {
 
 		// barre du textarea : elle décide aussi des extensions tierces (registerExtension, toolbars)
 		const nomBarre = barreDuTextarea(textarea);
+		// boutons désactivés de l'espace du textarea (privé, public, forums) : retirés de la barre,
+		// avec leurs raccourcis, règles de saisie et suggestions, ici et dans les sous-éditeurs
+		this.desactives = boutonsDesactives(espaceDuTextarea(textarea, config()));
 		// paramètre d'un modèle : |, < et > en entités dans le textarea (src/spip/parametre.js)
 		const codec = dansFormulaireModele(textarea) ? { lire: lireParametre, ecrire: echapperParametre } : undefined;
 		// l'éditeur est créé avant de toucher au DOM : en cas d'échec, rien n'a changé
@@ -152,6 +156,7 @@ class Instance {
 			source: codec ? codec.lire(textarea.value) : textarea.value,
 			ui: this.ui,
 			tierces: extensionsTierces(nomBarre),
+			desactives: this.desactives,
 			// zone éditable nommée comme le champ SPIP (spec 06 §7)
 			editorProps: { attributes: { class: 'tts-prosemirror', style: `min-height: ${rows * 1.5}em`, 'aria-label': nomDuChamp(textarea), 'aria-multiline': 'true' } },
 		});
@@ -159,11 +164,11 @@ class Instance {
 		lierContexteSuggestions(this.editor, { wrapper: this.wrapper });
 		this.notes = new NotesPanel({ editor: this.editor, editNote: (pos) => this.ui.editNote(pos), editMulti: (pos) => this.ui.editMulti(pos) });
 		// barre d'outils déclarée (spec 06 §2) : celle de la configuration (pipeline tiptap_spip_toolbars),
-		// sinon celle du bundle ; une barre inconnue donne la barre minimale
+		// sinon celle du bundle ; une barre inconnue donne la barre minimale ; sans les boutons désactivés
 		const barres = config().toolbars ?? BARRES;
 		this.toolbar = new Toolbar({
 			ctx: { editor: this.editor, ui: this.ui, instance: this },
-			barre: barres[nomBarre] ?? barres.minimale ?? BARRES.minimale,
+			barre: filtrerBarre(barres[nomBarre] ?? barres.minimale ?? BARRES.minimale, this.desactives),
 			element: this.toolbarElement,
 		});
 		this.majBarre = () => this.toolbar.maj();
@@ -231,8 +236,9 @@ class Instance {
 		// raccourcis de l'instance (spec 06 §6), depuis l'éditeur comme depuis le textarea ; en capture :
 		// Échap doit voir si un popover ou un menu est ouvert avant que celui-ci ne se ferme
 		this.wrapper.addEventListener('keydown', (event) => this.raccourci(event), true);
-		// mode mémorisé (spec 06 §3) : préférence du navigateur, sinon mode par défaut de la configuration
-		if ((lirePreference() ?? config().mode) === 'source') this.toggleMode({ focus: false });
+		// mode mémorisé (spec 06 §3) : préférence du navigateur, sinon mode par défaut de la configuration ;
+		// toujours visuel quand le bouton source est désactivé
+		if (!this.desactives.has('source') && (lirePreference() ?? config().mode) === 'source') this.toggleMode({ focus: false });
 	}
 
 	/** Mode affiché : visual ou source. */
@@ -259,13 +265,18 @@ class Instance {
 		this.toolbar.maj();
 	}
 
-	/** Mod-Shift-E : bascule source ; F11 : plein écran ; Échap : sortie du plein écran. */
+	/**
+	 * Mod-Shift-E : bascule source ; F11 : plein écran ; Échap : sortie du plein écran. Les deux
+	 * premiers sont inactifs avec leur bouton désactivé.
+	 */
 	raccourci(event) {
 		const mod = event.ctrlKey || event.metaKey;
 		if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'e') {
+			if (this.desactives.has('source')) return;
 			event.preventDefault();
 			this.toggleMode();
 		} else if (event.key === 'F11' && !mod && !event.altKey && !event.shiftKey) {
+			if (this.desactives.has('pleinEcran')) return;
 			event.preventDefault();
 			this.togglePleinEcran();
 		} else if (event.key === 'Escape' && this.pleinEcran()) {

@@ -94,6 +94,36 @@ Le squelette **Escal** liste les documents d’un message sans ce critère, dans
 
 Enregistrez le formulaire, puis rouvrez une page d’édition pour vérifier les champs concernés.
 
+## Choisir les boutons de la barre d’outils
+
+La section **Barre d’outils** liste les boutons de l’éditeur, y compris ceux ajoutés par d’autres
+plugins. Pour chaque bouton, trois cases indiquent s’il est affiché :
+
+- **Espace privé** : édition des contenus dans l’espace privé, forums internes compris ;
+- **Site public** : formulaires publics hors forums et crayons des pages publiques ;
+- **Forums** : formulaires de forum du site public.
+
+Par exemple, un site peut retirer les emojis de l’espace privé et les garder dans les forums,
+retirer le bouton **Modèle** partout, ou retirer **Code**, **Bloc de code** et **Caractères
+spéciaux** sur un site littéraire.
+
+Retirer un bouton retire aussi son raccourci clavier (Ctrl+E pour le code, Ctrl+K pour un lien…) et
+sa saisie automatique (`[[` pour une note, `:` pour les emojis, `` ` `` pour le code…). Les éditeurs
+des notes et des multis suivent le même réglage.
+
+**Gras** et **Italique** sont toujours affichés. **Source** l’est aussi dans l’espace privé : le
+mode source permet de modifier tout contenu que l’éditeur visuel ne sait pas représenter. Sur le
+site public et dans les forums, il peut être retiré ; l’éditeur s’ouvre alors toujours en mode
+visuel.
+
+!!! note "Une préférence d’interface, pas une interdiction"
+    Retirer un bouton n’interdit pas le contenu correspondant. Un texte qui contient déjà du code,
+    un modèle ou un emoji s’affiche et s’enregistre comme avant, et le mode source permet toujours
+    de l’écrire. Pour interdire des modèles dans les forums, utilisez les réglages de SPIP.
+
+Le réglage d’un bouton apporté par un plugin est conservé quand ce plugin est désactivé, puis
+réactivé.
+
 ## Quand un champ manque
 
 L’éditeur équipe les champs éditables dont SPIP traite le contenu avec les raccourcis typographiques,

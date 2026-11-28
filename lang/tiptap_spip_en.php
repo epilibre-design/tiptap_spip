@@ -27,6 +27,17 @@ return [
 
 	// C
 	'cfg_activation' => 'Activation',
+	'cfg_boutons' => 'Toolbar',
+	'cfg_boutons_bouton' => 'Button',
+	'cfg_boutons_conditionnel_langues' => 'shown only when the text contains a multi',
+	'cfg_boutons_conditionnel_multi' => 'shown only on a multilingual site or when the text contains a multi',
+	'cfg_boutons_espace_forum' => 'Forums',
+	'cfg_boutons_espace_prive' => 'Private area',
+	'cfg_boutons_espace_public' => 'Public site',
+	'cfg_boutons_explication' => 'Buttons shown in each area. Removing a button also removes its keyboard shortcut and its typing shortcut, without forbidding the matching content: a text containing it is displayed and saved as before.',
+	'cfg_boutons_fixes' => 'Bold and italic are always shown, as is source mode in the private area: it lets you edit any content the visual editor cannot represent.',
+	'cfg_boutons_forums' => 'The “Forums” column applies to forum forms on the public site; forums in the private area follow the “Private area” column.',
+	'cfg_boutons_sans_public' => 'The “Public site” and “Forums” columns will apply once the editor is enabled on the public site or in Crayons.',
 	'cfg_champs' => 'Fields using the editor',
 	'cfg_champs_explication' => 'Fields of editorial objects that open in the visual editor. Unchecked fields keep the SPIP toolbar.',
 	'cfg_coller_images' => 'Paste images and drop documents: each file is added to the object’s documents and inserted as &lt;docN&gt;',

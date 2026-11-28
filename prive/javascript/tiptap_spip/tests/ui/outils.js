@@ -31,13 +31,13 @@ export let wrapper = null;
 
 /**
  * Éditeur monté comme par main.js, avec ou sans services, avec ou sans extensions tierces, avec ou
- * sans catalogue des modèles ({ url, modeles }).
+ * sans catalogue des modèles ({ url, modeles }), avec ou sans boutons désactivés (Set).
  */
-export const monter = (source, services = null, { tierces = [], catalogue = null, ui: autres = {} } = {}) => {
+export const monter = (source, services = null, { tierces = [], catalogue = null, ui: autres = {}, desactives } = {}) => {
 	document.body.innerHTML = '<div class="tts-editor"><div class="tts-content"></div></div>';
 	wrapper = document.querySelector('.tts-editor');
 	const ui = Object.assign(creerInterface({ editor: () => editor, wrapper, services, catalogue }), autres);
-	editor = createEditor({ element: wrapper.querySelector('.tts-content'), source, ui, tierces });
+	editor = createEditor({ element: wrapper.querySelector('.tts-content'), source, ui, tierces, desactives });
 	return { editor, ui };
 };
 

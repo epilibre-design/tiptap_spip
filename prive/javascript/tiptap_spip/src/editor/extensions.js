@@ -1,4 +1,5 @@
 import { creerFournisseurEmoji } from '../emojis/fournisseur.js';
+import { extensionsSansDeclencheurs, sansDeclencheurs } from './boutons.js';
 import { Extension, InputRule, isMarkActive, Mark, Node } from '@tiptap/core';
 import { retenirFournisseurs } from '../suggestions/fabrique.js';
 import Blockquote from '@tiptap/extension-blockquote';
@@ -740,18 +741,22 @@ const SpipNoteNumbers = Extension.create({
 /** Atomes dont un clic ou Entrée ouvre le popover : action de l'interface (nœuds bruts : leur source). */
 const POPOVERS = { spipNote: 'editNote', spipMultiInline: 'editMulti', spipIdiome: 'editIdiome', spipRawInline: 'editRaw', spipRaw: 'editRaw' };
 
-/** Raccourcis clavier de l'interface (spec 06 §6). */
+/** Raccourcis de l'interface et bouton de barre auquel chacun appartient. */
+const RACCOURCIS_UI = [['Mod-k', 'openLink', 'lien'], ['Mod-Alt-n', 'editNote', 'note'], ['Mod-Alt-g', 'openGlossary', 'glossaire'], ['Mod-Alt-m', 'editModel', 'modele']];
+
+/**
+ * Raccourcis clavier de l'interface (spec 06 §6). desactives : boutons désactivés de l'espace, dont
+ * le raccourci et la règle de saisie sont retirés.
+ */
 const SpipUi = Extension.create({
 	name: 'spipUi',
-	addOptions: () => ({ ui: null }),
+	addOptions: () => ({ ui: null, desactives: new Set() }),
 	addKeyboardShortcuts() {
 		// une touche n'est consommée que si le popover s'ouvre
 		const ouvrir = (action) => () => Boolean(this.options.ui?.[action]?.(null));
 		return {
-			'Mod-k': ouvrir('openLink'),
-			'Mod-Alt-n': ouvrir('editNote'),
-			'Mod-Alt-g': ouvrir('openGlossary'),
-			'Mod-Alt-m': ouvrir('editModel'),
+			...Object.fromEntries(RACCOURCIS_UI.filter(([, , bouton]) => !this.options.desactives.has(bouton))
+				.map(([touche, action]) => [touche, ouvrir(action)])),
 			// Entrée sur un atome sélectionné (note, multi, idiome) : son popover (spec 05 §1, §5)
 			Enter: ({ editor }) => {
 				const { selection } = editor.state;
@@ -775,6 +780,7 @@ const SpipUi = Extension.create({
 	},
 	// [[ tapé : ouvre une note vide (spec 05 §1), sans laisser les crochets
 	addInputRules() {
+		if (this.options.desactives.has('note')) return [];
 		return [new InputRule({
 			find: /\[\[$/,
 			handler: ({ state, range }) => {
@@ -792,16 +798,20 @@ const SpipUi = Extension.create({
  * schéma range les marks d'un texte dans l'ordre de déclaration.
  *
  * @param {{ headingLevels?: number[], ui?: { previews?, titles?, editModel?, openLink? } | null,
- *           tierces?: import('@tiptap/core').AnyExtension[], markdown?: boolean, citations?: boolean }} options
+ *           tierces?: import('@tiptap/core').AnyExtension[], markdown?: boolean, citations?: boolean,
+ *           desactives?: Set<string> }} options
  *        ui : interface de l'instance ; avec `previews` et `titles` (services serveur présents), les
  *        modèles sont prévisualisés et les liens sans texte affichent leur titre ; tierces :
  *        extensions des plugins (spec 07), ajoutées à la fin ou à la place de l'extension du cœur
  *        de même nom ; markdown : blocs <md> lus (plugin Markdown actif, configuration du serveur) ;
  *        citations : citations courtes <quote> lues (plugin citations_bb actif, configuration du
- *        serveur)
+ *        serveur) ; desactives : boutons désactivés de l'espace (src/editor/boutons.js), dont les
+ *        déclencheurs sont retirés sans changer le schéma
  */
-export function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui = null, tierces = [], markdown = Boolean(config().markdown), citations = Boolean(config().citations) } = {}) {
-	const coeur = extensionsDuCoeur({ headingLevels, ui, markdown, citations });
+export function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui = null, tierces = [], markdown = Boolean(config().markdown), citations = Boolean(config().citations), desactives = new Set() } = {}) {
+	const sans = extensionsSansDeclencheurs(desactives);
+	const coeur = extensionsDuCoeur({ headingLevels, ui, markdown, citations, desactives })
+		.map((e) => (sans.has(e.name) ? sansDeclencheurs(e) : e));
 	return retenirFournisseurs(avecTierces(coeur, tierces), { duCoeur: new Set(coeur) });
 }
 
@@ -824,7 +834,7 @@ function avecTierces(extensions, tierces) {
 	return [...resultat, ...ajoutees];
 }
 
-function extensionsDuCoeur({ headingLevels, ui, markdown, citations }) {
+function extensionsDuCoeur({ headingLevels, ui, markdown, citations, desactives }) {
 	const withView = (node, view, enabled) => (enabled ? node.extend({ addNodeView: () => view(ui) }) : node);
 	return [
 		SpipDocument,
@@ -879,8 +889,9 @@ function extensionsDuCoeur({ headingLevels, ui, markdown, citations }) {
 		UndoRedo,
 		SpipEdition,
 		SpipAnomalies,
-		SpipUi.configure({ ui }),
-		creerFournisseurEmoji({ ui }),
+		SpipUi.configure({ ui, desactives }),
+		// suggestion « : » : absente avec le bouton emoji désactivé
+		...(desactives.has('emoji') ? [] : [creerFournisseurEmoji({ ui })]),
 		SpipPasteImage.configure({ ui }),
 		// collage sûr des notes et des multis (spec durcissement, O2)
 		SpipCollageSur,
@@ -896,11 +907,12 @@ const NoteDocument = SpipDocument.extend({ content: '(paragraph | bulletList | o
  * Schéma du sous-éditeur d'une note (spec 05 §1) : celui de l'éditeur, sans notes, avec seulement
  * les blocs permis dans une note.
  *
- * @param {{ ui?: object | null, tierces?: object[] }} options  ui : interface du sous-éditeur (lien,
- *        glossaire…) ; tierces : extensions tierces de l'éditeur
+ * @param {{ ui?: object | null, tierces?: object[], desactives?: Set<string> }} options  ui : interface
+ *        du sous-éditeur (lien, glossaire…) ; tierces : extensions tierces de l'éditeur ; desactives :
+ *        boutons désactivés de l'éditeur parent
  */
-export function noteExtensions({ ui = null, tierces = [] } = {}) {
-	return coreExtensions({ ui, tierces })
+export function noteExtensions({ ui = null, tierces = [], desactives } = {}) {
+	return coreExtensions({ ui, tierces, desactives })
 		.filter((e) => !['spipNote', 'spipNoteNumbers'].includes(e.name))
 		.map((e) => (e.name === 'doc' ? NoteDocument : e));
 }
@@ -913,11 +925,12 @@ const PartieDocument = SpipDocument.extend({ content: 'paragraph' });
  * multi en ligne (pas de multi dans un multi), avec un seul paragraphe (les blocs, multi bloc
  * compris, restent déclarés mais inaccessibles).
  *
- * @param {{ ui?: object | null, tierces?: object[] }} options  ui : interface du sous-éditeur (lien,
- *        glossaire…) ; tierces : extensions tierces de l'éditeur
+ * @param {{ ui?: object | null, tierces?: object[], desactives?: Set<string> }} options  ui : interface
+ *        du sous-éditeur (lien, glossaire…) ; tierces : extensions tierces de l'éditeur ; desactives :
+ *        boutons désactivés de l'éditeur parent
  */
-export function partieExtensions({ ui = null, tierces = [] } = {}) {
-	return coreExtensions({ ui, tierces })
+export function partieExtensions({ ui = null, tierces = [], desactives } = {}) {
+	return coreExtensions({ ui, tierces, desactives })
 		.filter((e) => e.name !== 'spipMultiInline')
 		.map((e) => (e.name === 'doc' ? PartieDocument : e));
 }

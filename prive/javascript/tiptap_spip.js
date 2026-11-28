@@ -22178,6 +22178,55 @@ function creerFournisseurEmoji({ ui: ui2 } = {}) {
   });
 }
 
+// src/editor/boutons.js
+var BOUTONS_FIXES = Object.freeze({
+  prive: Object.freeze(["gras", "italique", "source"]),
+  public: Object.freeze(["gras", "italique"]),
+  forum: Object.freeze(["gras", "italique"])
+});
+var EXTENSIONS_PAR_BOUTON = Object.freeze({
+  titre: ["heading"],
+  liste: ["bulletList", "orderedList"],
+  citation: ["blockquote"],
+  cadre: ["codeBlock"],
+  barre: ["strike"],
+  exposant: ["superscript"],
+  indice: ["subscript"],
+  code: ["code"],
+  glossaire: ["spipGlossary"]
+});
+function boutonsDesactives(espace) {
+  const liste = config().boutonsDesactives?.[espace];
+  const fixes = BOUTONS_FIXES[espace] ?? BOUTONS_FIXES.public;
+  return new Set((Array.isArray(liste) ? liste : []).filter((nom) => typeof nom === "string" && !fixes.includes(nom)));
+}
+var nomComposant = (item) => item === "|" ? null : typeof item === "string" ? item : item?.composant ?? null;
+function filtrerBarre(barre, desactives) {
+  const resultat = [];
+  for (const item of barre ?? []) {
+    if (item === "|") {
+      if (resultat.length && resultat.at(-1) !== "|") resultat.push(item);
+    } else if (!desactives.has(nomComposant(item))) {
+      resultat.push(item);
+    }
+  }
+  if (resultat.at(-1) === "|") resultat.pop();
+  return resultat;
+}
+function extensionsSansDeclencheurs(desactives) {
+  return new Set([...desactives].flatMap((bouton) => EXTENSIONS_PAR_BOUTON[bouton] ?? []));
+}
+function sansDeclencheurs(extension) {
+  return extension.extend({
+    addInputRules: () => [],
+    addPasteRules: () => [],
+    addKeyboardShortcuts() {
+      const parent = this.parent?.() ?? {};
+      return Object.fromEntries(Object.entries(parent).filter(([touche]) => !touche.startsWith("Mod-")));
+    }
+  });
+}
+
 // node_modules/@tiptap/core/dist/jsx-runtime/jsx-runtime.js
 var jsxElements = /* @__PURE__ */ new WeakSet();
 var jsxFragments = /* @__PURE__ */ new WeakSet();
@@ -29280,16 +29329,14 @@ var SpipNoteNumbers = Extension.create({
   }
 });
 var POPOVERS = { spipNote: "editNote", spipMultiInline: "editMulti", spipIdiome: "editIdiome", spipRawInline: "editRaw", spipRaw: "editRaw" };
+var RACCOURCIS_UI = [["Mod-k", "openLink", "lien"], ["Mod-Alt-n", "editNote", "note"], ["Mod-Alt-g", "openGlossary", "glossaire"], ["Mod-Alt-m", "editModel", "modele"]];
 var SpipUi = Extension.create({
   name: "spipUi",
-  addOptions: () => ({ ui: null }),
+  addOptions: () => ({ ui: null, desactives: /* @__PURE__ */ new Set() }),
   addKeyboardShortcuts() {
     const ouvrir = (action) => () => Boolean(this.options.ui?.[action]?.(null));
     return {
-      "Mod-k": ouvrir("openLink"),
-      "Mod-Alt-n": ouvrir("editNote"),
-      "Mod-Alt-g": ouvrir("openGlossary"),
-      "Mod-Alt-m": ouvrir("editModel"),
+      ...Object.fromEntries(RACCOURCIS_UI.filter(([, , bouton]) => !this.options.desactives.has(bouton)).map(([touche, action]) => [touche, ouvrir(action)])),
       // Entrée sur un atome sélectionné (note, multi, idiome) : son popover (spec 05 §1, §5)
       Enter: ({ editor }) => {
         const { selection } = editor.state;
@@ -29313,6 +29360,7 @@ var SpipUi = Extension.create({
   },
   // [[ tapé : ouvre une note vide (spec 05 §1), sans laisser les crochets
   addInputRules() {
+    if (this.options.desactives.has("note")) return [];
     return [new InputRule({
       find: /\[\[$/,
       handler: ({ state, range }) => {
@@ -29323,8 +29371,9 @@ var SpipUi = Extension.create({
     })];
   }
 });
-function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui: ui2 = null, tierces = [], markdown = Boolean(config().markdown), citations = Boolean(config().citations) } = {}) {
-  const coeur = extensionsDuCoeur({ headingLevels, ui: ui2, markdown, citations });
+function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui: ui2 = null, tierces = [], markdown = Boolean(config().markdown), citations = Boolean(config().citations), desactives = /* @__PURE__ */ new Set() } = {}) {
+  const sans = extensionsSansDeclencheurs(desactives);
+  const coeur = extensionsDuCoeur({ headingLevels, ui: ui2, markdown, citations, desactives }).map((e) => sans.has(e.name) ? sansDeclencheurs(e) : e);
   return retenirFournisseurs(avecTierces(coeur, tierces), { duCoeur: new Set(coeur) });
 }
 function avecTierces(extensions, tierces) {
@@ -29341,7 +29390,7 @@ function avecTierces(extensions, tierces) {
   }
   return [...resultat, ...ajoutees];
 }
-function extensionsDuCoeur({ headingLevels, ui: ui2, markdown, citations }) {
+function extensionsDuCoeur({ headingLevels, ui: ui2, markdown, citations, desactives }) {
   const withView = (node2, view, enabled) => enabled ? node2.extend({ addNodeView: () => view(ui2) }) : node2;
   return [
     SpipDocument,
@@ -29396,8 +29445,9 @@ function extensionsDuCoeur({ headingLevels, ui: ui2, markdown, citations }) {
     UndoRedo,
     SpipEdition,
     SpipAnomalies,
-    SpipUi.configure({ ui: ui2 }),
-    creerFournisseurEmoji({ ui: ui2 }),
+    SpipUi.configure({ ui: ui2, desactives }),
+    // suggestion « : » : absente avec le bouton emoji désactivé
+    ...desactives.has("emoji") ? [] : [creerFournisseurEmoji({ ui: ui2 })],
     SpipPasteImage.configure({ ui: ui2 }),
     // collage sûr des notes et des multis (spec durcissement, O2)
     SpipCollageSur,
@@ -29406,12 +29456,12 @@ function extensionsDuCoeur({ headingLevels, ui: ui2, markdown, citations }) {
   ];
 }
 var NoteDocument = SpipDocument.extend({ content: "(paragraph | bulletList | orderedList | spipModelBlock)+" });
-function noteExtensions({ ui: ui2 = null, tierces = [] } = {}) {
-  return coreExtensions({ ui: ui2, tierces }).filter((e) => !["spipNote", "spipNoteNumbers"].includes(e.name)).map((e) => e.name === "doc" ? NoteDocument : e);
+function noteExtensions({ ui: ui2 = null, tierces = [], desactives } = {}) {
+  return coreExtensions({ ui: ui2, tierces, desactives }).filter((e) => !["spipNote", "spipNoteNumbers"].includes(e.name)).map((e) => e.name === "doc" ? NoteDocument : e);
 }
 var PartieDocument = SpipDocument.extend({ content: "paragraph" });
-function partieExtensions({ ui: ui2 = null, tierces = [] } = {}) {
-  return coreExtensions({ ui: ui2, tierces }).filter((e) => e.name !== "spipMultiInline").map((e) => e.name === "doc" ? PartieDocument : e);
+function partieExtensions({ ui: ui2 = null, tierces = [], desactives } = {}) {
+  return coreExtensions({ ui: ui2, tierces, desactives }).filter((e) => e.name !== "spipMultiInline").map((e) => e.name === "doc" ? PartieDocument : e);
 }
 
 // src/editor/regles.js
@@ -29736,7 +29786,7 @@ function allerRetour(source, extensions = []) {
 }
 
 // src/editor/createEditor.js
-function createEditor({ element: element2, source, ui: ui2 = null, tierces = [], extensions = coreExtensions({ ui: ui2, tierces }), editorProps = {} }) {
+function createEditor({ element: element2, source, ui: ui2 = null, tierces = [], desactives = /* @__PURE__ */ new Set(), extensions = coreExtensions({ ui: ui2, tierces, desactives }), editorProps = {} }) {
   const regles = reglesSpip(extensions);
   const content = toEditorJSON(source, getSchema(extensions), regles);
   const editor = new Editor({
@@ -29749,7 +29799,7 @@ function createEditor({ element: element2, source, ui: ui2 = null, tierces = [],
       throw error;
     }
   });
-  editor.tiptapSpip = { regles, tierces };
+  editor.tiptapSpip = { regles, tierces, desactives };
   return editor;
 }
 
@@ -30451,8 +30501,13 @@ function barreDuTextarea(textarea) {
   if (textarea.dataset.ttsToolbar) return textarea.dataset.ttsToolbar;
   if (dansFormulaireModele(textarea)) return "modele";
   if (textarea.classList.contains("inserer_barre_edition")) return "edition";
-  if (textarea.classList.contains("inserer_barre_forum") || textarea.closest(".formulaire_forum")) return "forum";
+  if (dansForum(textarea)) return "forum";
   return ["texte", "chapo"].includes(contexte2(textarea).champ) ? "edition" : "minimale";
+}
+var dansForum = (textarea) => textarea.classList.contains("inserer_barre_forum") || Boolean(textarea.closest(".formulaire_forum"));
+function espaceDuTextarea(textarea, { prive = false } = {}) {
+  if (prive) return "prive";
+  return dansForum(textarea) ? "forum" : "public";
 }
 
 // src/spip/parametre.js
@@ -33499,6 +33554,7 @@ function multiEnLigne(contexte3, existant) {
   liste.className = "tts-multi__parties";
   popover2.actions.before(liste);
   const tierces = editor.tiptapSpip?.tierces ?? [];
+  const desactives = editor.tiptapSpip?.desactives ?? /* @__PURE__ */ new Set();
   const schema = getSchema(partieExtensions({ tierces }));
   const ajouter = (lang, origine) => {
     const ligne = document.createElement("div");
@@ -33525,7 +33581,7 @@ function multiEnLigne(contexte3, existant) {
     };
     const sous = new Editor({
       element: zone,
-      extensions: partieExtensions({ ui: sousUi, tierces }),
+      extensions: partieExtensions({ ui: sousUi, tierces, desactives }),
       content,
       editorProps: { attributes: { class: "tts-prosemirror", "aria-label": label("multi_texte") } }
     });
@@ -33533,9 +33589,11 @@ function multiEnLigne(contexte3, existant) {
     l.sous = sous;
     l.sousUi = sousUi;
     lierContexteSuggestions(sous, { wrapper, parent: popover2 });
-    const accesEmoji = creerBoutonEmoji({ editor: sous, ouvrir: sousUi.openEmoji });
-    accesEmoji.element.classList.add("tts-emoji-acces");
-    zone.prepend(accesEmoji.element);
+    if (!desactives.has("emoji")) {
+      const accesEmoji = creerBoutonEmoji({ editor: sous, ouvrir: sousUi.openEmoji });
+      accesEmoji.element.classList.add("tts-emoji-acces");
+      zone.prepend(accesEmoji.element);
+    }
     sous.on("update", () => {
       l.modifie = true;
     });
@@ -33795,7 +33853,8 @@ function openNotePopover(contexte3, pos = null) {
     editModel: (p) => openModelPopover(enfant(), p),
     editRaw: (p) => openRawPopover(enfant(), p)
   };
-  const extensions = noteExtensions({ ui: sousUi, tierces: editor.tiptapSpip?.tierces ?? [] });
+  const desactives = editor.tiptapSpip?.desactives ?? /* @__PURE__ */ new Set();
+  const extensions = noteExtensions({ ui: sousUi, tierces: editor.tiptapSpip?.tierces ?? [], desactives });
   let content;
   try {
     content = schemaJSON({ type: "doc", content: origine?.length ? origine : initial ?? [{ type: "paragraph" }] }, getSchema(extensions));
@@ -33814,9 +33873,11 @@ function openNotePopover(contexte3, pos = null) {
   });
   sous.tiptapSpip = editor.tiptapSpip;
   lierContexteSuggestions(sous, { wrapper, parent: popover2 });
-  const accesEmoji = creerBoutonEmoji({ editor: sous, ouvrir: sousUi.openEmoji });
-  accesEmoji.element.classList.add("tts-emoji-acces");
-  titre.after(accesEmoji.element);
+  if (!desactives.has("emoji")) {
+    const accesEmoji = creerBoutonEmoji({ editor: sous, ouvrir: sousUi.openEmoji });
+    accesEmoji.element.classList.add("tts-emoji-acces");
+    titre.after(accesEmoji.element);
+  }
   popover2.sous = sous;
   popover2.sousUi = sousUi;
   let modifie = false;
@@ -34463,12 +34524,14 @@ var Instance = class {
     });
     this.ui = creerInterface({ editor: () => this.editor, wrapper: this.wrapper, services: this.servicesPrets, catalogue: catalogueDe(textarea) });
     const nomBarre = barreDuTextarea(textarea);
+    this.desactives = boutonsDesactives(espaceDuTextarea(textarea, config()));
     const codec = dansFormulaireModele(textarea) ? { lire: lireParametre, ecrire: echapperParametre } : void 0;
     this.editor = createEditor2({
       element: this.content,
       source: codec ? codec.lire(textarea.value) : textarea.value,
       ui: this.ui,
       tierces: extensionsTierces(nomBarre),
+      desactives: this.desactives,
       // zone éditable nommée comme le champ SPIP (spec 06 §7)
       editorProps: { attributes: { class: "tts-prosemirror", style: `min-height: ${rows * 1.5}em`, "aria-label": nomDuChamp(textarea), "aria-multiline": "true" } }
     });
@@ -34478,7 +34541,7 @@ var Instance = class {
     const barres = config().toolbars ?? barres_default;
     this.toolbar = new Toolbar({
       ctx: { editor: this.editor, ui: this.ui, instance: this },
-      barre: barres[nomBarre] ?? barres.minimale ?? barres_default.minimale,
+      barre: filtrerBarre(barres[nomBarre] ?? barres.minimale ?? barres_default.minimale, this.desactives),
       element: this.toolbarElement
     });
     this.majBarre = () => this.toolbar.maj();
@@ -34534,7 +34597,7 @@ var Instance = class {
     this.wrapper.append(textarea, this.etat.element);
     textarea.hidden = true;
     this.wrapper.addEventListener("keydown", (event) => this.raccourci(event), true);
-    if ((lirePreference() ?? config().mode) === "source") this.toggleMode({ focus: false });
+    if (!this.desactives.has("source") && (lirePreference() ?? config().mode) === "source") this.toggleMode({ focus: false });
   }
   /** Mode affiché : visual ou source. */
   mode() {
@@ -34556,13 +34619,18 @@ var Instance = class {
     document.documentElement.classList.toggle("tts-plein-ecran", plein);
     this.toolbar.maj();
   }
-  /** Mod-Shift-E : bascule source ; F11 : plein écran ; Échap : sortie du plein écran. */
+  /**
+   * Mod-Shift-E : bascule source ; F11 : plein écran ; Échap : sortie du plein écran. Les deux
+   * premiers sont inactifs avec leur bouton désactivé.
+   */
   raccourci(event) {
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.shiftKey && !event.altKey && event.key.toLowerCase() === "e") {
+      if (this.desactives.has("source")) return;
       event.preventDefault();
       this.toggleMode();
     } else if (event.key === "F11" && !mod && !event.altKey && !event.shiftKey) {
+      if (this.desactives.has("pleinEcran")) return;
       event.preventDefault();
       this.togglePleinEcran();
     } else if (event.key === "Escape" && this.pleinEcran()) {

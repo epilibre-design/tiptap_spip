@@ -97,6 +97,40 @@
 				</div>
 			</div>
 		</fieldset>
+		[(#REM) boutons de la barre par espace (privé, public, forums) : cochés = affichés ; les boutons
+			fixes sont cochés et grisés, non envoyés (traiter() ne les retire jamais) ]
+		<fieldset>
+			<legend><:tiptap_spip:cfg_boutons:></legend>
+			<p class="explication"><:tiptap_spip:cfg_boutons_explication:></p>
+			<p class="explication"><:tiptap_spip:cfg_boutons_fixes:></p>
+			<p class="explication"><:tiptap_spip:cfg_boutons_forums:></p>
+			[(#ENV{public}|=={oui}|ou{#ENV{crayons}|=={oui}}|non)<p class="explication"><:tiptap_spip:cfg_boutons_sans_public:></p>]
+			[<span class="erreur_message">(#ENV*{erreurs/boutons})</span>]
+			<input type="hidden" name="boutons_envoyes" value="oui" />
+			<div class="editer editer_boutons[ (#ENV*{erreurs/boutons}|oui)erreur]">
+				<table class="spip tts-cfg-boutons">
+					<thead>
+						<tr>
+							<th scope="col"><:tiptap_spip:cfg_boutons_bouton:></th>
+							<BOUCLE_espaces_titres(DATA){source tableau, #ENV{_espaces}}>
+							<th scope="col" id="tts_cfg_espace_#VALEUR">[(#VAL{tiptap_spip:cfg_boutons_espace_}|concat{#VALEUR}|_T)]</th>
+							</BOUCLE_espaces_titres>
+						</tr>
+					</thead>
+					<tbody>
+						<BOUCLE_boutons(DATA){source tableau, #ENV{_boutons}}>
+						<tr>
+							<th scope="row" id="tts_cfg_bouton_#CLE">#VALEUR[(#CLE|=={multi}|oui)<br /><small><:tiptap_spip:cfg_boutons_conditionnel_multi:></small>][(#CLE|=={langues}|oui)<br /><small><:tiptap_spip:cfg_boutons_conditionnel_langues:></small>]</th>
+							<BOUCLE_cases(DATA){source tableau, #ENV{_espaces}}>
+							#SET{fixe,#ENV{_boutons_fixes}|table_valeur{#VALEUR}|find{#_boutons:CLE}}
+							<td><input type="checkbox" class="checkbox" name="boutons\[#VALEUR\]\[\]" id="tts_cfg_bouton_#_boutons:CLE[_(#VALEUR)]" value="#_boutons:CLE" aria-labelledby="tts_cfg_bouton_#_boutons:CLE tts_cfg_espace_#VALEUR"[ (#GET{fixe}|oui)checked="checked" disabled="disabled"][(#GET{fixe}|non)[ (#ENV{boutons}|table_valeur{#VALEUR}|find{#_boutons:CLE}|oui)checked="checked"]] /></td>
+							</BOUCLE_cases>
+						</tr>
+						</BOUCLE_boutons>
+					</tbody>
+				</table>
+			</div>
+		</fieldset>
 		<p class="boutons"><input type="submit" class="btn submit" value="<:bouton_enregistrer:>" /></p>
 	</div></form>
 	]

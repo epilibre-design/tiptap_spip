@@ -54,6 +54,45 @@ function tiptap_spip_barres_json($valeur = null): string {
 	return (string) json_encode(tiptap_spip_barres() ?: null, TIPTAP_SPIP_JSON);
 }
 
+/** Clé de langue du libellé de chaque composant de barre du cœur (src/ui/composants.js). */
+const TIPTAP_SPIP_LIBELLES_BOUTONS = [
+	'annuler' => 'outil_annuler', 'retablir' => 'outil_retablir',
+	'titre' => 'outil_titre', 'liste' => 'outil_liste', 'citation' => 'outil_citation', 'poesie' => 'outil_poesie', 'cadre' => 'outil_cadre',
+	'gras' => 'gras', 'italique' => 'italique', 'barre' => 'outil_barre', 'exposant' => 'outil_exposant', 'indice' => 'outil_indice', 'code' => 'outil_code',
+	'lien' => 'lien', 'note' => 'note', 'glossaire' => 'glossaire', 'abbr' => 'abbr', 'modele' => 'modele',
+	'alignement' => 'outil_alignement', 'tableau' => 'outil_tableau', 'guillemets' => 'outil_guillemets', 'caracteres' => 'outil_caracteres', 'emoji' => 'emoji',
+	'multi' => 'multi', 'langues' => 'langue_affichee',
+	'source' => 'mode_source', 'pleinEcran' => 'outil_plein_ecran',
+];
+
+/**
+ * Boutons proposés dans la configuration : les composants de toutes les barres (après le pipeline
+ * tiptap_spip_toolbars), dans l'ordre de première apparition, sans les séparateurs. Libellé : celui
+ * de l'interface pour le cœur ; pour un composant tiers, la chaîne outil_<nom> ou <nom> du pipeline
+ * tiptap_spip_i18n, sinon son nom.
+ *
+ * @return array<string, string> nom → libellé
+ */
+function tiptap_spip_boutons_configurables(): array {
+	$i18n = null;
+	$boutons = [];
+	foreach (tiptap_spip_barres() as $barre) {
+		foreach ((array) $barre as $item) {
+			$nom = is_array($item) ? ($item['composant'] ?? null) : $item;
+			if (!is_string($nom) || !preg_match('/^\w+$/', $nom) || isset($boutons[$nom])) {
+				continue;
+			}
+			if (isset(TIPTAP_SPIP_LIBELLES_BOUTONS[$nom])) {
+				$boutons[$nom] = _T('tiptap_spip:' . TIPTAP_SPIP_LIBELLES_BOUTONS[$nom]);
+			} else {
+				$i18n ??= tiptap_spip_i18n();
+				$boutons[$nom] = $i18n['outil_' . $nom] ?? $i18n[$nom] ?? $nom;
+			}
+		}
+	}
+	return $boutons;
+}
+
 /** Configuration du catalogue local versionné ; indisponibilité limitée aux emojis. */
 function tiptap_spip_emojis_json($ignore = ''): string {
 	$racine = 'prive/javascript/tiptap_spip_emoji/';

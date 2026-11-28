@@ -202,6 +202,45 @@ describe('tiptap_spip_init', () => {
 		expect([...document.querySelectorAll('.tts-toolbar .tts-outil')].map((b) => b.getAttribute('aria-label'))).toEqual(['Gras', 'Note']);
 	});
 
+	it('boutons désactivés de l\'espace : privé, forum, public', () => {
+		const outils = (textarea) => [...textarea.closest('.tts-editor').querySelectorAll('.tts-toolbar > .tts-outil, .tts-toolbar > * > .tts-outil')]
+			.map((b) => [...b.classList].find((c) => c.startsWith('tts-outil--'))?.slice(11)).filter(Boolean);
+		const toolbars = { edition: ['gras', 'italique', 'emoji', 'modele', '|', 'source'], forum: ['gras', 'emoji', 'modele', '|', 'source'] };
+		const boutonsDesactives = { prive: ['emoji', 'source', 'gras'], public: ['modele'], forum: ['source'] };
+		const forum = '<div class="formulaire_spip formulaire_forum"><form><textarea name="texte">b</textarea></form></div>';
+		const contact = '<div class="formulaire_contact"><form><textarea class="inserer_barre_edition" name="texte">c</textarea></form></div>';
+
+		// privé : gras et source fixes, emoji retiré, y compris dans un forum interne
+		globalThis.spipConfig = { tiptap_spip: { prive: true, toolbars, boutonsDesactives } };
+		page(forum);
+		tiptap_spip_init();
+		expect(outils(document.querySelector('textarea'))).toEqual(['gras', 'modele', 'source']);
+		for (const instance of [...instances]) instance.destroy();
+
+		// public : liste du forum dans un formulaire de forum, liste publique ailleurs
+		globalThis.spipConfig = { tiptap_spip: { prive: false, public: true, toolbars, boutonsDesactives } };
+		page(forum + contact);
+		tiptap_spip_init();
+		const [tForum, tContact] = document.querySelectorAll('textarea');
+		expect(outils(tForum)).toEqual(['gras', 'emoji', 'modele']);
+		expect(outils(tContact)).toEqual(['gras', 'italique', 'emoji', 'source']);
+	});
+
+	it('source désactivé : ni Mod-Shift-E, ni ouverture en mode source ; plein écran désactivé : ni F11', () => {
+		localStorage.setItem('tiptap_spip.mode', 'source');
+		globalThis.spipConfig = { tiptap_spip: { prive: false, public: true, mode: 'source', boutonsDesactives: { public: ['source', 'pleinEcran'] } } };
+		page('<form><textarea class="inserer_barre_edition" name="texte">a</textarea></form>');
+		tiptap_spip_init();
+		const instance = [...instances][0];
+		expect(instance.mode()).toBe('visual');
+		const event = new KeyboardEvent('keydown', { key: 'E', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
+		instance.editor.view.dom.dispatchEvent(event);
+		expect(instance.mode()).toBe('visual');
+		instance.editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'F11', bubbles: true, cancelable: true }));
+		expect(instance.pleinEcran()).toBe(false);
+		expect(document.querySelector('.tts-outil--source')).toBeNull();
+	});
+
 	it('mode mémorisé : rouvert en source ; stockage indisponible : mode visuel', () => {
 		page('<textarea class="inserer_barre_edition">a</textarea>');
 		tiptap_spip_init();

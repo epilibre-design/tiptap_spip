@@ -101,7 +101,9 @@ export function openNotePopover(contexte, pos = null) {
 		editRaw: (p) => openRawPopover(enfant(), p),
 	};
 	// extensions tierces de l'éditeur : le contenu de la note peut en contenir
-	const extensions = noteExtensions({ ui: sousUi, tierces: editor.tiptapSpip?.tierces ?? [] });
+	// boutons désactivés de l'éditeur parent : mêmes raccourcis, règles et emojis retirés
+	const desactives = editor.tiptapSpip?.desactives ?? new Set();
+	const extensions = noteExtensions({ ui: sousUi, tierces: editor.tiptapSpip?.tierces ?? [], desactives });
 	let content;
 	try {
 		content = schemaJSON({ type: 'doc', content: origine?.length ? origine : initial ?? [{ type: 'paragraph' }] }, getSchema(extensions));
@@ -120,9 +122,11 @@ export function openNotePopover(contexte, pos = null) {
 	});
 	sous.tiptapSpip = editor.tiptapSpip;
 	lierContexteSuggestions(sous, { wrapper, parent: popover });
-	const accesEmoji = creerBoutonEmoji({ editor: sous, ouvrir: sousUi.openEmoji });
-	accesEmoji.element.classList.add('tts-emoji-acces');
-	titre.after(accesEmoji.element);
+	if (!desactives.has('emoji')) {
+		const accesEmoji = creerBoutonEmoji({ editor: sous, ouvrir: sousUi.openEmoji });
+		accesEmoji.element.classList.add('tts-emoji-acces');
+		titre.after(accesEmoji.element);
+	}
 	// exposé pour les tests et les extensions
 	popover.sous = sous;
 	popover.sousUi = sousUi;
