@@ -21,6 +21,10 @@ const SOURCES = [
 	'x <quote>a <quote>b</quote> c</quote> y',
 	'<quote>\nIl dit <quote>oui</quote>.\n</quote>',
 	'Texte[[Il dit <quote>oui</quote>.]]',
+	'x <quote>a [<quote>b</quote>->art1] c</quote> y',
+	'x <quote>a [[n <quote>m</quote>]] b</quote> y',
+	'x <quote>a [[n `u\nv` m]] b</quote> y',
+	'x <quote>a [`u\nv`->art1] b</quote> y',
 ];
 
 describe('écriture des citations courtes', () => {

@@ -37,6 +37,12 @@ describe('mark spipQuote', () => {
 		expect(ecrit()).toBe('avant <quote>a [b->art1] {{c}} d</quote> après');
 	});
 
+	it('citation dans un lien cité : une seule mark, document valide, deux <q> imbriqués', () => {
+		monterCitations('x <quote>a [<quote>b</quote>->art1] c</quote> y');
+		expect(editor.view.dom.querySelectorAll('q.spip')).toHaveLength(1);
+		expect(ecrit()).toBe('x <quote>a [<quote>b</quote>->art1] c</quote> y');
+	});
+
 	it('sans l\'option : balises brutes, pas de <q>', () => {
 		monterCitations('avant <quote>a</quote> après', false);
 		expect(editor.view.dom.querySelector('q')).toBeNull();
@@ -129,6 +135,13 @@ describe('commande basculerCitation', () => {
 		monterCitations('a[[n\n\nm]] b');
 		editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
 		expect(editor.can().basculerCitation()).toBe(false);
+	});
+	it('possible avec du code en backticks multiligne (mis de côté par SPIP)', () => {
+		monterCitations('a `u\nv` b');
+		editor.commands.setTextSelection({ from: 1, to: editor.state.doc.content.size - 1 });
+		expect(editor.can().basculerCitation()).toBe(true);
+		editor.commands.basculerCitation();
+		expect(ecrit()).toBe('<quote>a `u\nv` b</quote>');
 	});
 	it('sans l\'option : bloc citation, même avec une sélection', () => {
 		monterCitations('Il dit oui.', false);

@@ -1,5 +1,5 @@
 import { lireRegle } from './aides.js';
-import { OUVRANTE, citationsLues, conversionsDuPlugin, sautsVisibles } from './citations.js';
+import { OUVRANTE, citationsLues, planCitations } from './citations.js';
 import { parseInline } from './inline.js';
 import { lireIntertitre, niveauHtmlLu } from './intertitres.js';
 import { node, text } from './json.js';
@@ -108,10 +108,7 @@ function multiBlock(src, masked) {
  * Le plugin le convertit en <q> avant que SPIP ne voie un bloc : le segment est un paragraphe.
  */
 function citationEnTete(src, msk, regions) {
-	if (!citationsLues() || !msk.startsWith(OUVRANTE)) return false;
-	const fin = sautsVisibles(src, regions)[0] ?? src.length;
-	const balises = [...msk.slice(0, fin).matchAll(/<(\/?)quote>/g)].map((m) => (m[1] ? 'close' : 'open'));
-	return conversionsDuPlugin(balises)?.[0] === 'ouvre';
+	return citationsLues() && msk.startsWith(OUVRANTE) && planCitations(src, regions).niveau.get(0) === 'ouvre';
 }
 
 function containerBlock(src, msk, regions) {

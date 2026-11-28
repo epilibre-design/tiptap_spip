@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CITATION, ECRITURE, citationsLues, conversionsDuPlugin, sautsVisibles } from '../../src/spip/citations.js';
-import { protect } from '../../src/spip/protect.js';
 import { avecRegles, creerRegle } from '../../src/spip/regles.js';
 
 const balises = (s) => [...s].map((c) => (c === 'o' ? 'open' : 'close'));
@@ -26,13 +25,17 @@ describe('conversionsDuPlugin', () => {
 });
 
 describe('sautsVisibles', () => {
-	const sauts = (s) => sautsVisibles(s, protect(s).regions);
+	const sauts = (s) => sautsVisibles(s);
 	it('les sauts de html et des backticks sont mis de côté, ceux du code et d\'une note comptent', () => {
 		expect(sauts('a\nb')).toEqual([1]);
 		expect(sauts('a <html>u\nv</html> b')).toEqual([]);
 		expect(sauts('a `u\nv` b')).toEqual([]);
 		expect(sauts('a <code>u\nv</code> b')).toEqual([9]);
 		expect(sauts('a [[n\n\nm]] b')).toEqual([5, 6]);
+	});
+	it('les sauts de backticks dans une note ou un lien sont mis de côté (oracle, cas 17 et 18)', () => {
+		expect(sauts('a [[n `u\nv` m]] b')).toEqual([]);
+		expect(sauts('a [`u\nv`->art1] b')).toEqual([]);
 	});
 });
 

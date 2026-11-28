@@ -71,6 +71,29 @@ describe('lecture des citations courtes', () => {
 		]) expect(marques(lire(source)), source).toBe(false);
 	});
 
+	it('ligne entière, liens compris (oracle, cas 16, 19, 20) : citation dans un lien cité, intérieure et brute', () => {
+		const lien = { type: 'spipLink', attrs: { href: 'art1', newWindow: false } };
+		expect(lire('x <quote>a [<quote>b</quote>->art1] c</quote> y')).toEqual([p(
+			text('x '), text('a ', [Q]), brut('<quote>', [Q, lien]), text('b', [Q, lien]), brut('</quote>', [Q, lien]), text(' c', [Q]), text(' y'),
+		)]);
+		// paire à cheval sur le lien : rendu cassé par SPIP, rien n'est lu
+		expect(marques(lire('x [a <quote>b->art1] c</quote> y'))).toBe(false);
+		expect(marques(lire('x <quote>a [b</quote> c->art1] y'))).toBe(false);
+		expect(marques(lire('x <quote>a [b</quote>->art1] c</quote> y'))).toBe(false);
+	});
+
+	it('citation dans une note citée (oracle, cas 21) : lue des deux côtés', () => {
+		const [para] = lire('x <quote>a [[n <quote>m</quote>]] b</quote> y');
+		expect(para.content[1]).toEqual(text('a ', [Q]));
+		expect(para.content[2].marks).toEqual([Q]);
+		expect(para.content[2].attrs.content[0].content).toEqual([text('n '), text('m', [Q])]);
+	});
+
+	it('backticks multilignes dans une note ou un lien cités (oracle, cas 17 et 18) : citation lue', () => {
+		expect(marques(lire('x <quote>a [[n `u\nv` m]] b</quote> y'))).toBe(true);
+		expect(marques(lire('x <quote>a [`u\nv`->art1] b</quote> y'))).toBe(true);
+	});
+
 	it('html multiligne dans une citation : ses sauts sont mis de côté, la citation est lue', () => {
 		expect(marques(lire('x <quote>a <html>u\nv</html> b</quote> y'))).toBe(true);
 	});

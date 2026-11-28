@@ -1,6 +1,5 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { CITATION, sautsVisibles } from '../spip/citations.js';
-import { protect } from '../spip/protect.js';
 import { avecRegles } from '../spip/regles.js';
 import { serializeInline } from '../spip/serialize.js';
 import { label } from '../ui/labels.js';
@@ -15,14 +14,19 @@ import { label } from '../ui/labels.js';
  * plugin ? Les sauts de ligne (hardBreak) n'en font pas : ils s'écrivent <br /> dans une citation.
  */
 export function ecritureMultiligne(nodes, regles = []) {
-	const sans = nodes.filter((n) => n.type !== 'hardBreak').map(({ marks: _, ...n }) => n);
+	// la citation retirée, les autres marks gardées : un code en backticks peut contenir un saut de
+	// ligne, que SPIP met de côté
+	const sans = nodes.filter((n) => n.type !== 'hardBreak').map(({ marks = [], ...n }) => {
+		const autres = marks.filter((m) => m.type !== CITATION);
+		return autres.length ? { ...n, marks: autres } : n;
+	});
 	let ecrit;
 	try {
 		ecrit = avecRegles(regles, () => serializeInline(sans));
 	} catch {
 		return false;
 	}
-	return sautsVisibles(ecrit, protect(ecrit).regions).length > 0;
+	return sautsVisibles(ecrit).length > 0;
 }
 
 export const porteCitation = (n) => Boolean(n?.marks.some((m) => m.type.name === CITATION));
