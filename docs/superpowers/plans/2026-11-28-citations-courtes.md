@@ -23,9 +23,10 @@ squelette SPIP de configuration, fichiers de langue SPIP.
   rien ne change (lecture, bouton, collage, anomalies).
 - Seules les balises exactes `<quote>` et `</quote>`, en minuscules, sans attribut, sont lues
   (regex du plugin : `/<quote>(.*?)<\/quote>/`, trois passes, sans drapeau `s`).
-- Ouverture et fermeture sur la même ligne visible ; les retours à la ligne de `<code>`, `<cadre>`,
-  `<html>`, `<math>`, des backticks et des blocs `<md>` ne comptent pas (mis de côté par SPIP avant
-  `pre_propre`) ; ceux des notes, liens, modèles, multis comptent.
+- Ouverture et fermeture sur la même ligne visible ; seuls les retours à la ligne de `<html>` et
+  des backticks ne comptent pas (oracle : rendus corrects) ; ceux de `<code>`, `<cadre>` (rendus en
+  bloc, paragraphe coupé), `<math>` (non protégé), des blocs `<md>`, des notes, liens, modèles,
+  multis comptent.
 - `spipQuote` : première mark du schéma et de `MARK_ORDER`.
 - Le texte écrit d'une citation courte ne contient aucun retour à la ligne visible : un
   `hardBreak` y s'écrit `<br />`, les autres contenus multilignes sont refusés dans l'éditeur.
@@ -87,7 +88,7 @@ rm -rf /src/jetables/v4.4.31/tmp/cache/skel
 | 5 | `x <quote>1<quote>2<quote>3<quote>4</quote></quote></quote></quote> y` | un `<quote>` reste : bloc `<blockquote>` cassé |
 | 6 | `x <quote>a<br />b</quote> y` | `<q>a<br />b</q>` |
 | 7 | `x <quote>a [[note\n\nsuite]]</quote> y` | aucun `<q>` |
-| 8 | `x <quote>a <code>u\nv</code> b</quote> y` | `<q>` présent (code mis de côté) |
+| 8 | `x <quote>a <code>u\nv</code> b</quote> y` | `<q>` présent (code mis de côté) — relevé : bloc de code qui coupe le paragraphe |
 | 9 | `x <quote>a\nb</quote> y` | aucun `<q>` |
 | 10 | `x [Il dit <quote>oui</quote>->https://example.org] y` | `<a …>Il dit <q>oui</q></a>` |
 | 11 | `x <QUOTE>a</QUOTE> y` | aucun `<q>` |
@@ -153,9 +154,11 @@ describe('conversionsDuPlugin', () => {
 
 describe('sautsVisibles', () => {
 	const sauts = (s) => sautsVisibles(s, protect(s).regions);
-	it('les sauts du code sont mis de côté, ceux d\'une note comptent', () => {
+	it('les sauts de html et des backticks sont mis de côté, ceux du code et d\'une note comptent', () => {
 		expect(sauts('a\nb')).toEqual([1]);
-		expect(sauts('a <code>u\nv</code> b')).toEqual([]);
+		expect(sauts('a <html>u\nv</html> b')).toEqual([]);
+		expect(sauts('a `u\nv` b')).toEqual([]);
+		expect(sauts('a <code>u\nv</code> b')).toEqual([9]);
 		expect(sauts('a [[n\n\nm]] b')).toEqual([5, 6]);
 	});
 });
@@ -229,19 +232,24 @@ export function conversionsDuPlugin(balises) {
 	});
 }
 
-/** Zones que SPIP met de côté avant pre_propre : leurs sauts de ligne ne coupent pas une citation. */
-const A_PART = new Set(['block', 'backtick']);
+/**
+ * Zones dont les sauts de ligne ne coupent pas une citation : <html> et backticks, mis de côté
+ * avant pre_propre et rendus en ligne. <code> et <cadre> multilignes sont aussi mis de côté, mais
+ * rendus en bloc, ce qui coupe le paragraphe au milieu du <q> (oracle, cas 8) : leurs sauts
+ * comptent, comme ceux de <math> (non protégé) et des blocs <md>.
+ */
+const aPart = (r) => r.kind === 'backtick' || (r.kind === 'block' && r.data.tag === 'html');
 
 /**
- * Positions des sauts de ligne que voit le plugin : hors code, cadre, html, math, backticks et
- * blocs du niveau echappe (<md>). Ceux des notes, liens, modèles et multis comptent.
+ * Positions des sauts de ligne qui empêchent une citation courte : tous, sauf ceux de <html> et
+ * des backticks.
  *
  * @param {string} source
  * @param {import('./protect.js').Region[]} regions  positions relatives à source
  * @returns {number[]}
  */
 export function sautsVisibles(source, regions) {
-	const zones = regions.filter((r) => A_PART.has(r.kind) || (r.kind === 'extension' && r.data.echappe));
+	const zones = regions.filter(aPart);
 	const out = [];
 	for (let i = source.indexOf('\n'); i >= 0; i = source.indexOf('\n', i + 1)) {
 		if (!zones.some((z) => z.start <= i && i < z.end)) out.push(i);
@@ -364,11 +372,12 @@ describe('lecture des citations courtes', () => {
 			'x <quote lang="en">a</quote> y',
 			'x <code><quote>a</quote></code> y',
 			'x `<quote>a</quote>` y',
+			'x <quote>a <code>u\nv</code> b</quote> y',
 		]) expect(marques(lire(source)), source).toBe(false);
 	});
 
-	it('code multiligne dans une citation : ses sauts sont mis de côté, la citation est lue', () => {
-		expect(marques(lire('x <quote>a <code>u\nv</code> b</quote> y'))).toBe(true);
+	it('html multiligne dans une citation : ses sauts sont mis de côté, la citation est lue', () => {
+		expect(marques(lire('x <quote>a <html>u\nv</html> b</quote> y'))).toBe(true);
 	});
 });
 ```

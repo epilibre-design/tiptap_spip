@@ -92,6 +92,11 @@ Cas inchangés :
 - ouverture et fermeture sur des lignes différentes : bloc citation ou anomalie, comme
   aujourd'hui (la segmentation de `segment.js` reste celle des blocs) ;
 - `<quote>` dans `<code>`, `<cadre>`, backticks, `<html>` : protégé, reste tel quel.
+- citation qui contient un retour à la ligne, y compris dans un `<code>`, un `<cadre>` ou un
+  `<math>` : non lue. Le plugin convertit autour d'un `<code>` ou `<cadre>` multiligne, mais SPIP
+  le rend en bloc et coupe le paragraphe au milieu du `<q>` ; `<math>` n'est pas protégé à ce
+  stade. Seuls les retours à la ligne de `<html>` et des backticks, rendus en ligne, sont admis
+  (oracle : `docs/superpowers/experiments/2026-11-28-citations-oracle.md`).
 
 Imbrication. La regex du plugin est non gourmande : sur `<quote>a <quote>b</quote> c</quote>`, la
 première passe associe le premier `<quote>` au premier `</quote>`, et le HTML n'est bien imbriqué
