@@ -233,7 +233,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Base des tests d'intégration : fixtures créées dans la base du site jetable et supprimées après
- * chaque test, métas et session posées dans le processus seulement.
+ * chaque test, métas et session posées dans le processus seulement (cache des métas réécrit après
+ * chaque test, voir tearDown).
  */
 abstract class SiteTestCase extends TestCase {
 	private array $crees = ['spip_forum' => [], 'spip_articles' => [], 'spip_rubriques' => [], 'spip_auteurs' => []];
@@ -289,6 +290,12 @@ abstract class SiteTestCase extends TestCase {
 			}
 		}
 		$this->metas = [];
+		// SPIP 5 réécrit le cache des métas avec toutes celles du processus à chaque ecrire_meta() :
+		// une écriture pendant le test y aurait laissé les valeurs posées ici ; réécrit avec les
+		// valeurs restaurées (SPIP 4.4 ne fait que dater le cache)
+		include_spip('inc/meta');
+		ecrire_meta('tts_integration_temoin', '1');
+		effacer_meta('tts_integration_temoin');
 		$this->deconnecter();
 	}
 
@@ -382,6 +389,24 @@ final class HarnaisTest extends SiteTestCase {
 		$this->assertSame('Bonjour', sql_getfetsel('texte', 'spip_forum', 'id_forum=' . $id));
 		$this->assertSame('oui', tiptap_spip_config()['public']);
 		$this->assertSame(TTS_DEPOT, realpath(_DIR_PLUGIN_TIPTAP_SPIP));
+	}
+
+	public function testMetasDuProcessusAbsentesDuCacheApresLeTest(): void {
+		// SPIP 5 réécrit le cache des métas avec toutes celles du processus à chaque ecrire_meta()
+		include_spip('inc/meta');
+		$this->meta('tts_harnais_fuite', 'processus');
+		ecrire_meta('tts_harnais_temoin', '1');
+		try {
+			$this->tearDown();
+			foreach (array_filter([_DIR_TMP . 'cache/config/spip.config.store.meta.php', defined('_FILE_META') ? _FILE_META : '']) as $cache) {
+				if (is_file($cache)) {
+					$this->assertStringNotContainsString('tts_harnais_fuite', (string) file_get_contents($cache), $cache);
+				}
+			}
+		} finally {
+			effacer_meta('tts_harnais_temoin');
+			$this->setUp();
+		}
 	}
 }
 ```
@@ -3406,6 +3431,7 @@ git commit -m "Envoyer un identifiant par fichier et la clé du forum, sans surv
 - Create: `tests/e2e/plugin/tts_test/tts_forum_ajax.html`
 - Modify: `prive/javascript/tiptap_spip/tests/e2e/site.js`
 - Create: `prive/javascript/tiptap_spip/tests/e2e/forum.e2e.js`
+- Modify: `prive/javascript/tiptap_spip/tests/e2e/nettoyage.js` (formats des forums remis en fin de suite)
 
 **Interfaces:**
 - Consumes: tout le lot (Tasks 1 à 9).
@@ -3416,12 +3442,15 @@ git commit -m "Envoyer un identifiant par fichier et la clé du forum, sans surv
 
 Dans `tests/e2e/site.php` :
 
-1. ajouter `'forum', 'messages', 'en_attente', 'image', 'statut_forum'` à la liste des commandes
+1. ajouter `'forum', 'forum_restaurer', 'messages', 'en_attente', 'image', 'statut_forum'` à la liste des commandes
    acceptées et au message d’usage, et documenter dans l’en-tête :
 
 ```php
  *   SPIP_ROOT=<site> php tests/e2e/site.php forum <id_article> <pos|pri|abo|non> [formats]
- *     règle le forum de l'article et les formats acceptés des forums (jpg,png,gif par défaut).
+ *     règle le forum de l'article et les formats acceptés des forums (jpg,png,gif par défaut) ;
+ *     la première fois, garde la valeur d'origine des formats.
+ *   SPIP_ROOT=<site> php tests/e2e/site.php forum_restaurer
+ *     remet les formats d'origine (fin de suite, nettoyage.js).
  *   SPIP_ROOT=<site> php tests/e2e/site.php messages <id_article>
  *     messages de forum de l'article, en JSON, avec leurs documents liés (id_document, vu) et
  *     le statut de chacun.
@@ -3439,7 +3468,25 @@ Dans `tests/e2e/site.php` :
 if ($commande === 'forum') {
 	sql_updateq('spip_articles', ['accepter_forum' => (string) ($argv[3] ?? 'pos')], 'id_article=' . (int) ($argv[2] ?? 0));
 	include_spip('inc/meta');
+	// valeur d'origine lue en base (le cache des métas peut être périmé en CLI) et gardée une seule
+	// fois par site, même si Playwright relance son processus : remise par forum_restaurer
+	$sauvegarde = _DIR_TMP . 'tts_e2e_formats_forum.json';
+	if (!is_file($sauvegarde)) {
+		$ligne = sql_fetsel('valeur', 'spip_meta', "nom='formats_documents_forum'");
+		file_put_contents($sauvegarde, json_encode($ligne ? (string) $ligne['valeur'] : null));
+	}
 	ecrire_meta('formats_documents_forum', (string) ($argv[4] ?? 'jpg,png,gif'));
+	exit(0);
+}
+
+if ($commande === 'forum_restaurer') {
+	$sauvegarde = _DIR_TMP . 'tts_e2e_formats_forum.json';
+	if (is_file($sauvegarde)) {
+		include_spip('inc/meta');
+		$valeur = json_decode((string) file_get_contents($sauvegarde), true);
+		$valeur === null ? effacer_meta('formats_documents_forum') : ecrire_meta('formats_documents_forum', (string) $valeur);
+		unlink($sauvegarde);
+	}
 	exit(0);
 }
 
@@ -3527,6 +3574,7 @@ export const messages = (id) => JSON.parse(php(['messages', String(id)]));
 export const enAttente = (idAuteur) => JSON.parse(php(['en_attente', String(idAuteur)]));
 export const imageBase64 = (format = 'png') => php(['image', format]);
 export const statutForum = (id, statut) => php(['statut_forum', String(id), statut]);
+export const restaurerForum = () => php(['forum_restaurer']);
 ```
 
 - [ ] **Step 4: Écrire les parcours**
@@ -3538,20 +3586,15 @@ Créer `prive/javascript/tiptap_spip/tests/e2e/forum.e2e.js` :
 // anonyme, autre membre ; prévisualisation et confirmation natives, rattachement au nouveau message.
 // Usage et serveur : cf. article.e2e.js ; le plugin tts_test fournit les pages tts_forum(_ajax).
 import { expect, test } from '@playwright/test';
-import { activer, configure, configurer, creerAuteur, enAttente, forum, imageBase64, lireConfig, messages, module, php, publier, statutForum } from './site.js';
+import { activer, configure, configurer, creerAuteur, enAttente, forum, imageBase64, messages, module, php, publier, statutForum } from './site.js';
 
 configure(test);
 
-// formats des forums réglés par forum() : méta du site, remise à sa valeur en fin de fichier
-let formatsAvant = '';
-
+// formats des forums réglés par forum() : remis à leur valeur d'origine en fin de suite (nettoyage.js)
 test.beforeAll(() => {
 	activer('tts_test');
 	configurer('tiptap_spip/public', 'oui');
-	formatsAvant = lireConfig('formats_documents_forum').trim();
 });
-
-test.afterAll(() => configurer('formats_documents_forum', formatsAvant));
 
 /** Article publié à forum ouvert, et session du membre (ou aucune) dans le navigateur. */
 async function ouvrir(page, { membre = true, accepter = 'pos', ajax = false, idAuteur } = {}) {
@@ -3812,7 +3855,7 @@ Expected: tous les tests existants passent encore (envois éditoriaux, collage, 
 
 ```bash
 cd /src/tiptap-spip
-git add tests/e2e/site.php tests/e2e/plugin/tts_test/tts_forum.html tests/e2e/plugin/tts_test/tts_forum_ajax.html prive/javascript/tiptap_spip/tests/e2e/site.js prive/javascript/tiptap_spip/tests/e2e/forum.e2e.js
+git add tests/e2e/site.php tests/e2e/plugin/tts_test/tts_forum.html tests/e2e/plugin/tts_test/tts_forum_ajax.html prive/javascript/tiptap_spip/tests/e2e/site.js prive/javascript/tiptap_spip/tests/e2e/forum.e2e.js prive/javascript/tiptap_spip/tests/e2e/nettoyage.js
 git commit -m "Ajouter les parcours de bout en bout du dépôt dans les forums publics"
 ```
 
