@@ -1192,7 +1192,7 @@ require_once dirname(__DIR__, 2) . '/inc/tiptap_spip_forum.php';
 final class ForumTest extends TestCase
 {
 	/** corriger_extension() de SPIP, réduite aux cas utiles ici. */
-	private static function corriger(string $e): string {
+	public static function corriger(string $e): string {
 		return ['jpeg' => 'jpg', 'htm' => 'html', 'tiff' => 'tif'][$e] ?? $e;
 	}
 
