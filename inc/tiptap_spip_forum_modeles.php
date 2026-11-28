@@ -19,13 +19,17 @@ const TIPTAP_SPIP_FORUM_PASSAGES = 3;
 
 /**
  * Document désigné par une occurrence du collecteur, ou null : autre modèle, identifiant non
- * numérique, ou paramètre id / id_… (inclure_modele() les fusionne après l'identifiant :
- * <doc1|id=3> affiche le document 3). Clé lue comme creer_contexte_de_modele(), sans la casse.
+ * numérique, paramètre id / id_… (inclure_modele() les fusionne après l'identifiant :
+ * <doc1|id=3> affiche le document 3), ou « < » dans les paramètres. Clé lue comme
+ * creer_contexte_de_modele(), sans la casse.
  *
  * @param array{type: string, id: mixed, params: mixed} $occurrence
  */
 function tiptap_spip_forum_designe(array $occurrence): ?int {
 	if (!in_array(strtolower((string) $occurrence['type']), TIPTAP_SPIP_FORUM_MODELES, true) || !ctype_digit((string) $occurrence['id'])) {
+		return null;
+	}
+	if (str_contains((string) ($occurrence['params'] ?? ''), '<')) {
 		return null;
 	}
 	foreach (explode('|', (string) ($occurrence['params'] ?? '')) as $parametre) {

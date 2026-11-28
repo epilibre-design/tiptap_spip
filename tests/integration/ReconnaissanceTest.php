@@ -31,7 +31,10 @@ final class ReconnaissanceTest extends SiteTestCase {
 			'id_en_parametre_seul' => ["<doc|id_document=$b>", []],
 			'id_en_parametre_court' => ["<doc$a|id=$b>", []],
 			'id_majuscule' => ["<doc$a| ID =$b>", []],
-			'modele_dans_parametre' => ["<doc$a|<doc$b>>", [$a]],
+			// « < » dans les paramètres : l'occurrence ne désigne rien
+			'modele_dans_parametre' => ["<doc$a|<doc$b>>", []],
+			'modele_dans_titre' => ["<doc$a|legende|titre=<article1>>", []],
+			'html_dans_parametre' => ["<doc$a|titre=<b>x</b>>", []],
 			'lien_autour' => ["[<doc$b>->https://example.org]", [$b]],
 			'lien_vers_document' => ["[voir->doc$b]", []],
 			'note' => ["Texte[[note <doc$b>]]", [$b]],
@@ -62,11 +65,12 @@ final class ReconnaissanceTest extends SiteTestCase {
 	#[DataProvider('cas')]
 	public function testNeutralisationCoherenteAvecLaReconnaissance(string $texte, array $attendus): void {
 		// rien de permis : plus aucun document désigné ; tout permis : mêmes documents, et texte
-		// inchangé sauf les occurrences qui ne désignent rien (paramètre id), toujours neutralisées
+		// inchangé sauf les occurrences qui ne désignent rien (paramètre id, « < » dans les
+		// paramètres), toujours neutralisées
 		$this->assertSame([], tiptap_spip_forum_documents(tiptap_spip_forum_neutraliser($texte, [])));
 		$neutralise = tiptap_spip_forum_neutraliser($texte, $attendus);
 		$this->assertSame($attendus, tiptap_spip_forum_documents($neutralise));
-		if (in_array($this->dataName(), ['id_en_parametre', 'id_en_parametre_seul', 'id_en_parametre_court', 'id_majuscule'], true)) {
+		if (in_array($this->dataName(), ['id_en_parametre', 'id_en_parametre_seul', 'id_en_parametre_court', 'id_majuscule', 'modele_dans_parametre', 'modele_dans_titre', 'html_dans_parametre'], true)) {
 			$this->assertNotSame($texte, $neutralise);
 		} else {
 			$this->assertSame($texte, $neutralise);

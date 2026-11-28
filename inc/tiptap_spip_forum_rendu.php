@@ -7,8 +7,8 @@
  *
  * Deux protections : un filtre, placé autour de interdit_html() dans chaque traitement de la table
  * forums, neutralise les raccourcis non permis avant propre() ou typo() ; une garde dans
- * recuperer_fond contrôle tout modèle de document calculé pendant ce traitement, à toute profondeur
- * (bloc vide qui recolle un raccourci, titre de document qui en contient un). C'est la garde qui
+ * recuperer_fond contrôle tout modèle calculé pendant ce traitement, à toute profondeur (bloc vide
+ * qui recolle un raccourci, titre de document qui en contient un). C'est la garde qui
  * garantit la règle ; le filtre donne l'affichage exact et évite le calcul.
  */
 
@@ -96,11 +96,47 @@ function tiptap_spip_forum_permis(): array {
 }
 
 /**
- * Garde à l'inclusion (pipeline recuperer_fond) : pendant le traitement d'un champ de forum, un
- * modèle de document dont id ou id_document n'est pas permis est remplacé par son raccourci littéral.
+ * Modèle autre qu'un document autorisé par SPIP dans un texte de forum (politique des modèles
+ * publics) ; $nom est celui du squelette, éventuellement suivi d'un sous-type (<article1|mots> :
+ * article_mots), dont le type du raccourci est alors un préfixe. SPIP 4.4.23 n'a pas
+ * modele_autorise_dans_texte() : même règle, lue sur ses listes.
+ */
+function tiptap_spip_forum_modele_autorise(string $nom): bool {
+	include_spip('inc/modeles');
+	$types = [$nom];
+	for ($i = strpos($nom, '_'); $i !== false; $i = strpos($nom, '_', $i + 1)) {
+		$types[] = substr($nom, 0, $i);
+	}
+	foreach ($types as $type) {
+		if (function_exists('modele_autorise_dans_texte')) {
+			if (modele_autorise_dans_texte($type, ['contexte_public' => 'forum'])) {
+				return true;
+			}
+		} elseif (function_exists('modeles_publics_autorises')) {
+			$interdits = function_exists('modeles_publics_interdits') ? modeles_publics_interdits() : ['formulaire'];
+			if (!in_array($type, $interdits, true) && in_array($type, modeles_publics_autorises('forum'), true)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * Garde à l'inclusion (pipeline recuperer_fond) : pendant le traitement d'un champ de forum, à toute
+ * profondeur, un modèle de document dont id ou id_document n'est pas permis, ou tout autre modèle
+ * que SPIP n'autorise pas dans un forum, est remplacé par son raccourci littéral.
  */
 function tiptap_spip_forum_garder(array $flux): array {
-	if (empty($GLOBALS['tiptap_spip_forum_gardes']) || !preg_match(TIPTAP_SPIP_FORUM_FONDS_DOCUMENT, (string) ($flux['args']['fond'] ?? ''))) {
+	$fond = (string) ($flux['args']['fond'] ?? '');
+	if (empty($GLOBALS['tiptap_spip_forum_gardes']) || !str_starts_with($fond, 'modeles/')) {
+		return $flux;
+	}
+	if (!preg_match(TIPTAP_SPIP_FORUM_FONDS_DOCUMENT, $fond)) {
+		$nom = strtolower(substr($fond, strlen('modeles/')));
+		if (!tiptap_spip_forum_modele_autorise($nom)) {
+			$flux['data']['texte'] = '&lt;' . spip_htmlspecialchars($nom) . '&gt;';
+		}
 		return $flux;
 	}
 	$contexte = $flux['args']['contexte'] ?? [];

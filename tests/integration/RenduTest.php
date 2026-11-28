@@ -123,13 +123,44 @@ final class RenduTest extends SiteTestCase {
 			$this->assertSame('&lt;doc' . $this->d['B'] . '&gt;', $flux['data']['texte']);
 			$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'modeles/image', 'contexte' => ['id_document' => (string) $this->d['B']]], 'data' => ['texte' => '<img src="x">']]);
 			$this->assertSame('&lt;doc' . $this->d['B'] . '&gt;', $flux['data']['texte']);
+			// tout autre modèle, à toute profondeur : seulement s'il est autorisé par SPIP dans un forum
 			$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'modeles/article', 'contexte' => ['id' => '1']], 'data' => ['texte' => 'x']]);
-			$this->assertSame('x', $flux['data']['texte'], 'autre modèle non concerné');
+			$this->assertSame('&lt;article&gt;', $flux['data']['texte'], 'modèle non autorisé dans les forums');
+			$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'modeles/article_mots', 'contexte' => ['id' => '1']], 'data' => ['texte' => 'x']]);
+			$this->assertSame('&lt;article_mots&gt;', $flux['data']['texte'], 'sous-type d’un modèle non autorisé');
+			$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'inclure/entete', 'contexte' => []], 'data' => ['texte' => 'x']]);
+			$this->assertSame('x', $flux['data']['texte'], 'squelette hors modeles/ non concerné');
 		} finally {
 			$GLOBALS['tiptap_spip_forum_gardes'] = [];
 		}
 		$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'modeles/doc', 'contexte' => ['id' => (string) $this->d['B']]], 'data' => ['texte' => 'x']]);
 		$this->assertSame('x', $flux['data']['texte'], 'hors traitement de forum : rien');
+	}
+
+	public function testModeleNonAutoriseJamaisCalcule(): void {
+		// aucun modèle non autorisé n'est calculé, à toute profondeur
+		$dossier = _DIR_RACINE . 'squelettes-dist/modeles';
+		$nom = 'tts_sonde_' . strtr(bin2hex(random_bytes(4)), '0123456789', 'abcdefghij');
+		file_put_contents("$dossier/$nom.html", 'MARQUEUR_MODELE_ARBITRAIRE');
+		try {
+			$this->assertNotFalse(trouve_modele($nom), 'modèle témoin trouvé par SPIP');
+			$a = $this->d['A'];
+			foreach (["<doc$a|legende|titre=<{$nom}1>>", "<doc$a|titre=<{$nom}1>>", "<{$nom}1>"] as $texte) {
+				$id = $this->message($this->article, $this->membre, $texte, 'publie', ['titre' => $texte]);
+				$this->lierAuMessage($id, 'A');
+				$html = recuperer_fond($this->fond, ['id_forum' => $id]);
+				$this->assertStringNotContainsString('MARQUEUR_MODELE_ARBITRAIRE', $html, $texte);
+			}
+			// garde seule (filtre contourné) : le modèle témoin n'est pas calculé dans un traitement
+			$GLOBALS['tiptap_spip_forum_gardes'] = [['ligne' => ['id_forum' => 0], 'session' => 0, 'permis' => []]];
+			try {
+				$this->assertStringNotContainsString('MARQUEUR_MODELE_ARBITRAIRE', propre("<{$nom}1>"));
+			} finally {
+				$GLOBALS['tiptap_spip_forum_gardes'] = [];
+			}
+		} finally {
+			@unlink("$dossier/$nom.html");
+		}
 	}
 
 	public function testDocumentPermisDontLeTitreContientUnRaccourci(): void {

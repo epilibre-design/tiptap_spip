@@ -70,7 +70,7 @@ final class ContributionTest extends SiteTestCase {
 		$fichier = basename((string) sql_getfetsel('fichier', 'spip_documents', 'id_document=' . $p));
 		$this->assertStringContainsString($fichier, $html);
 		$refus = [];
-		foreach (["<doc$autre>", "<doc$article_doc>", '<doc999999999>', '<article1>', "<doc$p|id=$autre>", "<doc$p> <doc$p>"] as $modele) {
+		foreach (["<doc$autre>", "<doc$article_doc>", '<doc999999999>', '<article1>', "<doc$p|id=$autre>", "<doc$p> <doc$p>", "<doc$p|legende|titre=<article1>>"] as $modele) {
 			set_request('modele', $modele);
 			$refus[$modele] = formulaires_tiptap_spip_verifier_dist(...$this->args());
 		}
