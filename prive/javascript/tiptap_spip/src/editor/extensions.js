@@ -26,6 +26,7 @@ import { parseGlossary, serializeGlossary } from '../spip/glossary.js';
 import { FERMETURE, MARKDOWN, markdownTokenizer, parseMarkdown, renderMarkdown } from '../spip/markdown.js';
 import { serializeIdiome } from '../spip/multi.js';
 import { SpipAnomalies } from './anomalies.js';
+import { refusCitations } from './citations.js';
 import { coloration, colorationActive } from './coloration.js';
 import { SpipEdition } from './edition.js';
 import { SpipPasteImage } from './marqueurEnvoi.js';
@@ -340,7 +341,12 @@ const SpipQuote = Mark.create({
 		};
 	},
 });
-const SpipQuoteLu = SpipQuote.configure({ lue: true }).extend({ renderSpip: ECRITURE });
+const SpipQuoteLu = SpipQuote.configure({ lue: true }).extend({
+	renderSpip: ECRITURE,
+	addProseMirrorPlugins() {
+		return [refusCitations(this.editor)];
+	},
+});
 
 /** Lien sans texte [->art12] : le titre est calculé par SPIP (affiché par L2c), la cible en attendant. */
 const SpipLinkAuto = Node.create({

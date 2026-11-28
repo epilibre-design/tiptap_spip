@@ -917,7 +917,8 @@ const ecrireNote = (html) => sousEditeur().commands.setContent(html, { emitUpdat
 describe('note dans une citation courte', () => {
 	it('nouvelle note au milieu : elle prend la citation ; deux paragraphes : erreur, popover ouvert', () => {
 		const { ui } = monter('Il dit <quote>oui</quote>.');
-		editor.commands.setTextSelection(apres('Il dit o'));
+		// après le « o » cité (« Il dit » et « oui » sont deux nœuds de texte)
+		editor.commands.setTextSelection(apres('Il dit ') + 1);
 		ui.editNote(null);
 		ecrireNote('<p>n</p><p>m</p>');
 		valider();

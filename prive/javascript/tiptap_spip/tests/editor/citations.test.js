@@ -6,6 +6,7 @@ import { coreExtensions } from '../../src/editor/extensions.js';
 import { reglesSpip } from '../../src/editor/regles.js';
 import { serialize } from '../../src/spip/serialize.js';
 import { anomaliesDuDocument } from '../../src/editor/anomalies.js';
+import { node, text } from '../../src/spip/json.js';
 
 let editor = null;
 afterEach(() => editor?.destroy());
@@ -68,5 +69,29 @@ describe('anomalies et citations courtes', () => {
 		expect(cles()).toContain('citation');
 		monterCitations('x <quote>a</quote> y', false);
 		expect(cles()).toEqual(['citation', 'fermeture']);
+	});
+});
+
+
+describe('citation multiligne refusée', () => {
+	const noteDe = (...paragraphes) => ({ type: 'spipNote', attrs: { content: paragraphes.map((t) => node('paragraph', null, [text(t)])) }, marks: [{ type: 'spipQuote' }] });
+	// position ProseMirror : indice dans le texte + 1 (ouverture du paragraphe) ; + 1 : après le « o »
+	const dans = () => editor.state.doc.textContent.indexOf('oui') + 2;
+
+	it('note de deux paragraphes dans une citation : refusée, message ; d\'un paragraphe : acceptée', () => {
+		monterCitations('Il dit <quote>oui</quote>.');
+		const refus = [];
+		editor.on('refus', ({ message }) => refus.push(message));
+		editor.commands.insertContentAt(dans(), noteDe('n', 'm'));
+		expect(ecrit()).toBe('Il dit <quote>oui</quote>.');
+		expect(refus).toEqual(['Une citation courte doit tenir sur une ligne : retirez la citation ou simplifiez cet élément.']);
+		editor.commands.insertContentAt(dans(), noteDe('n'));
+		expect(ecrit()).toBe('Il dit <quote>o[[n]]ui</quote>.');
+	});
+
+	it('document entier remplacé (API) : accepté tel quel', () => {
+		monterCitations('x');
+		editor.commands.setContent({ type: 'doc', content: [node('paragraph', null, [text('a', [{ type: 'spipQuote' }]), noteDe('n', 'm')])] });
+		expect(ecrit()).toBe('<quote>a[[n\n\nm]]</quote>');
 	});
 });

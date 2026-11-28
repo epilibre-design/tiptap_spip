@@ -120,6 +120,7 @@ export const DEFAUTS = {
 	etat_anomalie: '1 anomalie de syntaxe',
 	etat_anomalies: '@nb@ anomalies de syntaxe',
 	markdown_fermeture: 'Un bloc Markdown ne peut pas contenir </md>, qui le fermerait.',
+	citation_multiligne: 'Une citation courte doit tenir sur une ligne : retirez la citation ou simplifiez cet élément.',
 	brut: 'Source SPIP',
 	brut_source: 'Source SPIP, relue quand on applique',
 	brut_invalide: 'Ce texte ne peut pas remplacer la source à cet endroit.',

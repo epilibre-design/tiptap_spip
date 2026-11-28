@@ -53,6 +53,7 @@ return [
 	'champ_descriptif' => 'Description',
 	'champ_ps' => 'Postscript',
 	'champ_texte' => 'Text',
+	'citation_multiligne' => 'A short quotation must fit on one line: remove the quotation or simplify this item.',
 
 	// D
 	'depot_indication' => 'Drop the files',
