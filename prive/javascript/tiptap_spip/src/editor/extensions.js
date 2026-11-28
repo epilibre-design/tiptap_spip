@@ -21,6 +21,7 @@ import { Dropcursor, Gapcursor, UndoRedo } from '@tiptap/extensions';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { ariaModele, idiomeView, linkAutoView, modelView, multiView } from '../nodeviews/views.js';
+import { CITATION, ECRITURE } from '../spip/citations.js';
 import { parseGlossary, serializeGlossary } from '../spip/glossary.js';
 import { FERMETURE, MARKDOWN, markdownTokenizer, parseMarkdown, renderMarkdown } from '../spip/markdown.js';
 import { serializeIdiome } from '../spip/multi.js';
@@ -318,6 +319,28 @@ const SpipAbbr = Mark.create({
 	parseHTML: () => [{ tag: 'abbr[title]' }],
 	renderHTML: ({ HTMLAttributes }) => ['abbr', { ...HTMLAttributes, class: 'tts-abbr' }, 0],
 });
+
+/**
+ * Citation courte du plugin citations_bb (src/spip/citations.js), rendue <q> : guillemets du
+ * navigateur selon la langue. Toujours dans le schéma ; lue (source et HTML collé) et proposée par
+ * le bouton Citation seulement avec l'option citations, qui déclare son écriture SPIP : la
+ * présence de cette règle active la lecture dans le parseur.
+ */
+const SpipQuote = Mark.create({
+	name: CITATION,
+	addOptions: () => ({ lue: false }),
+	parseHTML() {
+		return this.options.lue ? [{ tag: 'q' }] : [];
+	},
+	renderHTML: () => ['q', { class: 'spip' }, 0],
+	addCommands() {
+		return {
+			/** Bouton Citation (spec citations courtes §5) ; sans l'option : bloc citation seul. */
+			basculerCitation: () => ({ commands }) => commands.toggleBlockquote(),
+		};
+	},
+});
+const SpipQuoteLu = SpipQuote.configure({ lue: true }).extend({ renderSpip: ECRITURE });
 
 /** Lien sans texte [->art12] : le titre est calculé par SPIP (affiché par L2c), la cible en attendant. */
 const SpipLinkAuto = Node.create({
@@ -739,14 +762,16 @@ const SpipUi = Extension.create({
  * schéma range les marks d'un texte dans l'ordre de déclaration.
  *
  * @param {{ headingLevels?: number[], ui?: { previews?, titles?, editModel?, openLink? } | null,
- *           tierces?: import('@tiptap/core').AnyExtension[], markdown?: boolean }} options
+ *           tierces?: import('@tiptap/core').AnyExtension[], markdown?: boolean, citations?: boolean }} options
  *        ui : interface de l'instance ; avec `previews` et `titles` (services serveur présents), les
  *        modèles sont prévisualisés et les liens sans texte affichent leur titre ; tierces :
  *        extensions des plugins (spec 07), ajoutées à la fin ou à la place de l'extension du cœur
- *        de même nom ; markdown : blocs <md> lus (plugin Markdown actif, configuration du serveur)
+ *        de même nom ; markdown : blocs <md> lus (plugin Markdown actif, configuration du serveur) ;
+ *        citations : citations courtes <quote> lues (plugin citations_bb actif, configuration du
+ *        serveur)
  */
-export function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui = null, tierces = [], markdown = Boolean(config().markdown) } = {}) {
-	const coeur = extensionsDuCoeur({ headingLevels, ui, markdown });
+export function coreExtensions({ headingLevels = [2, 3, 4, 5, 6], ui = null, tierces = [], markdown = Boolean(config().markdown), citations = Boolean(config().citations) } = {}) {
+	const coeur = extensionsDuCoeur({ headingLevels, ui, markdown, citations });
 	return retenirFournisseurs(avecTierces(coeur, tierces), { duCoeur: new Set(coeur) });
 }
 
@@ -769,7 +794,7 @@ function avecTierces(extensions, tierces) {
 	return [...resultat, ...ajoutees];
 }
 
-function extensionsDuCoeur({ headingLevels, ui, markdown }) {
+function extensionsDuCoeur({ headingLevels, ui, markdown, citations }) {
 	const withView = (node, view, enabled) => (enabled ? node.extend({ addNodeView: () => view(ui) }) : node);
 	return [
 		SpipDocument,
@@ -807,7 +832,8 @@ function extensionsDuCoeur({ headingLevels, ui, markdown }) {
 		SpipLangues,
 		withView(SpipModel, modelView, Boolean(ui?.previews)),
 		withView(SpipModelBlock, modelView, Boolean(ui?.previews)),
-		// marks : ordre canonique de MARK_ORDER
+		// marks : ordre canonique de MARK_ORDER ; citation en tête, une seule enveloppe <q>
+		citations ? SpipQuoteLu : SpipQuote,
 		SpipLink,
 		Bold,
 		Italic,

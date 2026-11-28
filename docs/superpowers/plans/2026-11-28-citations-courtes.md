@@ -660,6 +660,7 @@ let editor = null;
 afterEach(() => editor?.destroy());
 
 const monterCitations = (source, citations = true) => {
+	editor?.destroy();
 	editor = createEditor({ element: document.createElement('div'), source, extensions: coreExtensions({ citations }) });
 	return editor;
 };
@@ -691,11 +692,13 @@ describe('mark spipQuote', () => {
 	});
 
 	it('HTML collé : <q> lu seulement avec l\'option', () => {
+		// collage réel (presse-papiers ProseMirror) : insertContent refuse les éléments inconnus
+		const coller = (html) => editor.view.pasteHTML(html, new Event('paste'));
 		monterCitations('x');
-		editor.commands.insertContent('<p>dit <q>oui</q></p>');
+		coller('<p>dit <q>oui</q></p>');
 		expect(ecrit()).toContain('<quote>oui</quote>');
 		monterCitations('x', false);
-		editor.commands.insertContent('<p>dit <q>oui</q></p>');
+		coller('<p>dit <q>oui</q></p>');
 		expect(ecrit()).not.toContain('quote');
 		expect(ecrit()).toContain('oui');
 	});
