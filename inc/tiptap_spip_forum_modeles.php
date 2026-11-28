@@ -14,6 +14,9 @@ if (!defined('_ECRIRE_INC_VERSION')) {
 /** Modèles qui affichent un document. */
 const TIPTAP_SPIP_FORUM_MODELES = ['doc', 'img', 'emb'];
 
+/** Passages de neutralisation avant le marquage de tous les modèles de document. */
+const TIPTAP_SPIP_FORUM_PASSAGES = 3;
+
 /**
  * Document désigné par une occurrence du collecteur, ou null : autre modèle, identifiant non
  * numérique, ou paramètre id / id_… (inclure_modele() les fusionne après l'identifiant :
@@ -73,13 +76,17 @@ function tiptap_spip_forum_neutraliser(string $texte, array $permis): string {
 		$id = tiptap_spip_forum_designe($occurrence);
 		return $id !== null && in_array($id, $permis, true) ? null : "<\u{200b}" . substr($brut, 1);
 	};
-	// jusqu'au point fixe : neutraliser <doc1|<doc2>> découvre <doc2> ; chaque passage marque au
-	// moins un « < » de plus, la boucle se termine
-	do {
+	// neutraliser <doc1|<doc2>> découvre <doc2> : on répète, mais chaque passage relit tout le texte
+	// et n'en découvre qu'un niveau ; au-delà de quelques niveaux, tout « < » suivi de doc, img ou emb
+	// est marqué, en temps linéaire (aucun modèle de document ne subsiste, même permis)
+	for ($passage = 0; $passage < TIPTAP_SPIP_FORUM_PASSAGES; $passage++) {
 		$avant = $texte;
 		$texte = $collecteur->remplacer($texte, $marquer);
-	} while ($texte !== $avant);
-	return $texte;
+		if ($texte === $avant) {
+			return $texte;
+		}
+	}
+	return preg_replace('/<(?=doc|img|emb)/i', "<\u{200b}", $texte);
 }
 
 /** Document désigné si $modele est exactement une occurrence de modèle de document, sinon null. */

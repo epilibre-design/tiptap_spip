@@ -80,6 +80,18 @@ final class ReconnaissanceTest extends SiteTestCase {
 		$this->assertSame([], tiptap_spip_forum_documents(tiptap_spip_forum_neutraliser('<doc1|<doc2|<doc3>>>', [])));
 	}
 
+	public function testNeutralisationBorneeDesImbricationsProfondes(): void {
+		// 2 048 niveaux en 16 Kio : un passage par niveau prenait près d'une minute
+		$texte = str_repeat('<doc11|', 2048) . '<doc33>' . str_repeat('>', 2048);
+		$debut = microtime(true);
+		$neutralise = tiptap_spip_forum_neutraliser($texte, [33]);
+		$this->assertLessThan(2.0, microtime(true) - $debut);
+		$this->assertSame([], tiptap_spip_forum_documents($neutralise));
+		$this->assertSame(2049, substr_count($neutralise, "<\u{200b}"));
+		// au-delà des passages, un document permis est neutralisé lui aussi
+		$this->assertSame("<\u{200b}doc22> <\u{200b}doc1|<\u{200b}doc2|<\u{200b}doc3|<\u{200b}doc4>>>>", tiptap_spip_forum_neutraliser('<doc22> <doc1|<doc2|<doc3|<doc4>>>>', [22]));
+	}
+
 	public function testNeutralisationParMarque(): void {
 		$this->assertSame("<doc11> <\u{200b}doc33|center>", tiptap_spip_forum_neutraliser('<doc11> <doc33|center>', [11]));
 		$this->assertSame("<\u{200b}doc11|id=11>", tiptap_spip_forum_neutraliser('<doc11|id=11>', [11]));
