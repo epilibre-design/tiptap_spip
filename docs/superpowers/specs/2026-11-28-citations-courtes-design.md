@@ -1,6 +1,7 @@
 # Citations courtes (`<quote>` en ligne)
 
-Statut : design validé par le demandeur, à planifier. Ticket :
+Statut : design validé par le demandeur, révisé après la relecture de Codex (ordre des marks,
+relecture de `<br />`, contenus multilignes refusés, collage HTML, imbrication, bouton), à planifier. Ticket :
 [tiptap_spip#21](https://git.spip.net/spip-contrib-extensions/tiptap_spip/-/work_items/21).
 
 ## Besoin
@@ -57,8 +58,17 @@ une syntaxe du cœur) ; un plugin de liaison séparé comme tiptap_faq (trop lou
   l'éditeur ; une règle CSS reprend pour le français les guillemets de `citations_bb.css`
   (`«\00A0` / `\00A0»`, puis “ ” au niveau intérieur).
 - `excludes` par défaut : la mark ne se contient pas elle-même.
-- Ordre dans `sortMarks` : `spipQuote` est la mark la plus extérieure après les liens, pour une
-  écriture stable (`<quote>{{…}}</quote>` plutôt que `{{<quote>…</quote>}}`).
+- Rang dans le schéma : `spipQuote` est la **première** mark du schéma, avant `spipLink` et toutes
+  les autres (priorité d'extension). Le `DOMSerializer` de ProseMirror compare les marks ouvertes
+  par position, dans l'ordre du schéma : classée après le lien, la citation `avant [lien] après`
+  s'afficherait en trois `<q>`, donc trois paires de guillemets, dans l'éditeur et au copier.
+  L'enveloppe `<q>` doit rester unique quelles que soient les marks à l'intérieur.
+- `MARK_ORDER` (`src/spip/json.js`) : `spipQuote` en tête. L'écriture SPIP ne fragmente pas (la
+  mark la plus longue s'ouvre à l'extérieur) ; cet ordre ne départage que les étendues égales :
+  `<quote>[x->url]</quote>` plutôt que `[<quote>x</quote>->url]`.
+- Lecture HTML (`parseHTML`, collage) : `q` n'est reconnu que si l'option `citations` est active.
+  Sans elle, un `<q>` collé ne crée pas la mark (son texte est gardé), sans quoi l'écriture
+  produirait un `<quote>` qui coupe le paragraphe au rendu.
 
 ### 3. Lecture (option active)
 
@@ -82,21 +92,40 @@ Cas inchangés :
 - ouverture et fermeture sur des lignes différentes : bloc citation ou anomalie, comme
   aujourd'hui (la segmentation de `segment.js` reste celle des blocs) ;
 - `<quote>` dans `<code>`, `<cadre>`, backticks, `<html>` : protégé, reste tel quel ;
-- `<quote>` imbriqué dans une citation courte : le plugin le convertit (trois passes), mais la
-  mark ne peut pas se contenir ; le `<quote>…</quote>` intérieur reste en source brute, écrit tel
-  quel, sans anomalie.
+- `<quote>` dans `<code>`, `<cadre>`, backticks, `<html>` : protégé, reste tel quel.
 
-Le rendu exact du plugin (imbrication, `<quote>` au début d'un paragraphe suivi de texte, citation
-qui chevauche une note ou un lien) est vérifié sur un site e2e SPIP 4.4 avec `citations_bb`
-installé, qui sert d'oracle. Une citation dont la conversion par le plugin produirait du HTML mal
-imbriqué reste brute.
+Imbrication. La regex du plugin est non gourmande : sur `<quote>a <quote>b</quote> c</quote>`, la
+première passe associe le premier `<quote>` au premier `</quote>`, et le HTML n'est bien imbriqué
+qu'après la deuxième. Le parseur rejoue donc exactement les trois passes du plugin sur la ligne
+pour décider de ce qui est converti, au lieu d'apparier les balises lui-même :
+
+- tout converti et bien imbriqué (profondeurs 2 et 3 attendues) : la citation la plus extérieure
+  porte la mark ; les `<quote>…</quote>` intérieurs, que la mark ne peut contenir, restent en
+  source brute, écrite telle quelle, **sans anomalie** (cf. §6) ;
+- des `<quote>` restent non convertis après trois passes (profondeur 4 et plus) ou le résultat est
+  mal imbriqué : toute la ligne reste brute, avec l'anomalie actuelle, car SPIP rend les restes en
+  bloc.
+
+Le rendu exact du plugin (profondeurs 2, 3 et 4, `<quote>` au début d'un paragraphe suivi de
+texte, citation qui chevauche une note ou un lien) est vérifié sur un site e2e SPIP 4.4 avec
+`citations_bb` installé, qui sert d'oracle, avant de figer ces règles.
+
+Saut de ligne. Dans une citation courte, `<br />` est relu comme un `hardBreak` (hors cellule et
+intertitre, il est aujourd'hui un fragment brut), pour que l'écriture du §4 fasse l'aller-retour.
 
 ### 4. Écriture
 
-- La mark s'écrit `<quote>…</quote>`, que l'option soit active ou non (un JSON qui la contient
-  vient forcément d'une lecture avec le plugin).
-- Un saut de ligne (`hardBreak`) dans une citation courte s'écrit `<br />`, pour que la citation
-  reste sur une ligne : sinon le plugin ne la convertit plus et SPIP la rendrait en bloc.
+- La mark s'écrit `<quote>…</quote>`, que l'option soit active ou non. Sans l'option, l'éditeur ne
+  la crée pas (bouton inchangé, collage HTML ignoré) ; un JSON fourni par l'API qui la contient
+  reste de la responsabilité de l'appelant (documenté pour les développeurs).
+- Un saut de ligne (`hardBreak`) dans une citation courte s'écrit `<br />`, relu en `hardBreak`
+  (§3), pour que la citation reste sur une ligne : sinon le plugin ne la convertit plus et SPIP la
+  rendrait en bloc.
+- Contrat : le texte écrit d'une citation courte ne contient **aucun retour à la ligne**. Hors
+  `hardBreak`, un élément en ligne peut en produire : note de plusieurs paragraphes ou à saut de
+  ligne `_ `, modèle à paramètres multilignes, fragment brut contenant un retour à la ligne. Ces
+  combinaisons sont **refusées** dans l'éditeur (§5 bis), jamais transformées silencieusement.
+  Un document qui en contiendrait malgré tout (API) est écrit tel quel.
 - Le contenu de la citation suit les règles d'écriture en ligne habituelles (échappements,
   marks).
 
@@ -113,23 +142,50 @@ Option active, même bouton, même libellé, même icône :
 | Sélection non vide dans un seul bloc de texte | bascule de la citation courte sur la sélection |
 | Sélection sur plusieurs blocs | bascule du bloc citation |
 
-Le bouton est actif dans un bloc citation ou dans une citation courte ; « possible » quand l'une
-des deux commandes l'est. Pas de nouveau raccourci clavier ni de règle de saisie.
+Le bouton est actif dans un bloc citation ou dans une citation courte. « Possible » teste la
+commande que la situation choisirait (ligne du tableau), non l'une ou l'autre des deux : le bouton
+n'est jamais disponible pour une action impossible. Pas de nouveau raccourci clavier ni de règle
+de saisie.
+
+### 5 bis. Refus des contenus multilignes
+
+- Bouton : la bascule de citation courte est impossible (bouton indisponible) sur une sélection
+  qui contient un élément dont l'écriture compte un retour à la ligne.
+- Modification d'un élément déjà dans une citation courte (formulaire de note, de modèle, édition
+  d'un fragment brut) : une validation qui rendrait son écriture multiligne est refusée, avec un
+  message dans la barre d'état par le mécanisme existant (`editor.emit('refus', …)`, comme
+  `markdown_fermeture`). Nouvelle chaîne de langue, par exemple `citation_multiligne` : « Une
+  citation courte doit tenir sur une ligne : retirez la citation ou simplifiez cet élément. »
+- Collage dans une citation courte d'un contenu qui en produirait : refusé de la même façon.
 
 ### 6. Anomalies
 
-Option active : un `<quote>` en ligne fermé sur la même ligne devient une citation courte et n'est
-plus un nœud brut. Les autres `<quote>` bruts restent signalés comme aujourd'hui. Sans l'option,
-rien ne change.
+Option active :
+
+- un `<quote>` en ligne converti par le plugin devient une citation courte et n'est plus un nœud
+  brut ;
+- les `<quote>…</quote>` intérieurs d'une citation courte (imbrication convertie, §3) restent bruts
+  mais **ne sont pas signalés** : le plugin les rend en `<q>` imbriqués ;
+- les autres `<quote>` bruts (fermeture sur une autre ligne, profondeur 4 et plus, attribut,
+  majuscules) restent signalés comme aujourd'hui.
+
+Sans l'option, rien ne change.
 
 ## Tests
 
 - Vitest parseur et sérialiseur, avec et sans l'option : exemple du ticket en aller-retour,
   paragraphe réduit à une citation, citation dans un bloc citation, dans une note, protégée dans
-  du code, imbrication, ouverture et fermeture sur deux lignes, `hardBreak` écrit `<br />`.
+  du code, imbrication (profondeurs 2, 3, 4), ouverture et fermeture sur deux lignes ;
+  aller-retour après modification avec des `hardBreak` au début, au milieu et à la fin ; citation
+  contenant un lien et un gras (une seule enveloppe, écriture stable).
+- Vitest du rendu éditeur : `avant [lien] après` dans une citation donne un seul `<q>`.
+- Vitest du collage HTML : `<q>` crée la mark avec l'option, du texte simple sans.
+- Vitest des refus : sélection contenant une note multiligne (bouton indisponible), note d'une
+  citation rendue multiligne (refus et message).
 - Vitest des anomalies : plus de signalement pour une citation courte lue, signalement conservé
   sans l'option.
-- Vitest des commandes du bouton : les quatre situations du tableau, état actif.
+- Vitest des commandes du bouton : les quatre situations du tableau, état actif, « possible »
+  propre à chaque situation.
 - Oracle : rendu du site e2e 4.4 avec `citations_bb` pour les cas limites de la lecture.
 - Configuration : `citations` vrai avec le plugin actif, faux sinon.
 
