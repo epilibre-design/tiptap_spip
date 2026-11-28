@@ -31,7 +31,10 @@
  *   SPIP_ROOT=<site> php tests/e2e/site.php documents <objet> <id_objet>
  *     documents liés à l'objet, en JSON : [{"id_document": …, "mode": …, "extension": …}].
  *   SPIP_ROOT=<site> php tests/e2e/site.php forum <id_article> <pos|pri|abo|non> [formats]
- *     règle le forum de l'article et les formats acceptés des forums (jpg,png,gif par défaut).
+ *     règle le forum de l'article et les formats acceptés des forums (jpg,png,gif par défaut) ;
+ *     la première fois, garde la valeur d'origine des formats.
+ *   SPIP_ROOT=<site> php tests/e2e/site.php forum_restaurer
+ *     remet les formats d'origine (fin de suite, nettoyage.js).
  *   SPIP_ROOT=<site> php tests/e2e/site.php messages <id_article>
  *     messages de forum de l'article, en JSON, avec leurs documents liés (id_document, vu) et
  *     le statut de chacun.
@@ -45,7 +48,7 @@
 
 $root = rtrim((string) getenv('SPIP_ROOT'), '/');
 $commande = $argv[1] ?? '';
-if ($root === '' || !is_dir($root . '/ecrire') || !in_array($commande, ['preparer', 'texte', 'modifier', 'document', 'auteur', 'inserer', 'publier', 'activer', 'config', 'effacer_config', 'lire_config', 'documents', 'forum', 'messages', 'en_attente', 'image', 'statut_forum'], true)) {
+if ($root === '' || !is_dir($root . '/ecrire') || !in_array($commande, ['preparer', 'texte', 'modifier', 'document', 'auteur', 'inserer', 'publier', 'activer', 'config', 'effacer_config', 'lire_config', 'documents', 'forum', 'forum_restaurer', 'messages', 'en_attente', 'image', 'statut_forum'], true)) {
 	fwrite(STDERR, "Usage : SPIP_ROOT=<site jetable> php tests/e2e/site.php preparer <agent> [titre] [id_auteur] | texte <id_article> | modifier <id_article> [champ] | document <id_article> | auteur <statut> | inserer <table> <champs JSON> | publier <id_article> | activer <préfixe>… | config <clé> <valeur> | effacer_config <clé> | lire_config <clé> | documents <objet> <id_objet> | forum <id_article> <pos|pri|abo|non> [formats] | messages <id_article> | en_attente <id_auteur> | image <png|jpg> | statut_forum <id_forum> <statut>\n");
 	exit(2);
 }
@@ -155,7 +158,25 @@ if ($commande === 'document') {
 if ($commande === 'forum') {
 	sql_updateq('spip_articles', ['accepter_forum' => (string) ($argv[3] ?? 'pos')], 'id_article=' . (int) ($argv[2] ?? 0));
 	include_spip('inc/meta');
+	// valeur d'origine lue en base (le cache des métas peut être périmé en CLI) et gardée une seule
+	// fois par site, même si Playwright relance son processus : remise par forum_restaurer
+	$sauvegarde = _DIR_TMP . 'tts_e2e_formats_forum.json';
+	if (!is_file($sauvegarde)) {
+		$ligne = sql_fetsel('valeur', 'spip_meta', "nom='formats_documents_forum'");
+		file_put_contents($sauvegarde, json_encode($ligne ? (string) $ligne['valeur'] : null));
+	}
 	ecrire_meta('formats_documents_forum', (string) ($argv[4] ?? 'jpg,png,gif'));
+	exit(0);
+}
+
+if ($commande === 'forum_restaurer') {
+	$sauvegarde = _DIR_TMP . 'tts_e2e_formats_forum.json';
+	if (is_file($sauvegarde)) {
+		include_spip('inc/meta');
+		$valeur = json_decode((string) file_get_contents($sauvegarde), true);
+		$valeur === null ? effacer_meta('formats_documents_forum') : ecrire_meta('formats_documents_forum', (string) $valeur);
+		unlink($sauvegarde);
+	}
 	exit(0);
 }
 

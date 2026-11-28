@@ -39,6 +39,7 @@ export const messages = (id) => JSON.parse(php(['messages', String(id)]));
 export const enAttente = (idAuteur) => JSON.parse(php(['en_attente', String(idAuteur)]));
 export const imageBase64 = (format = 'png') => php(['image', format]);
 export const statutForum = (id, statut) => php(['statut_forum', String(id), statut]);
+export const restaurerForum = () => php(['forum_restaurer']);
 
 /** Fins de ligne telles que le navigateur les soumet. */
 export const crlf = (s) => s.replace(/\r?\n/g, '\r\n');

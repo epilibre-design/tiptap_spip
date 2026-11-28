@@ -2,20 +2,15 @@
 // anonyme, autre membre ; prévisualisation et confirmation natives, rattachement au nouveau message.
 // Usage et serveur : cf. article.e2e.js ; le plugin tts_test fournit les pages tts_forum(_ajax).
 import { expect, test } from '@playwright/test';
-import { activer, configure, configurer, creerAuteur, enAttente, forum, imageBase64, lireConfig, messages, module, php, publier, statutForum } from './site.js';
+import { activer, configure, configurer, creerAuteur, enAttente, forum, imageBase64, messages, module, php, publier, statutForum } from './site.js';
 
 configure(test);
 
-// formats des forums réglés par forum() : méta du site, remise à sa valeur en fin de fichier
-let formatsAvant = '';
-
+// formats des forums réglés par forum() : remis à leur valeur d'origine en fin de suite (nettoyage.js)
 test.beforeAll(() => {
 	activer('tts_test');
 	configurer('tiptap_spip/public', 'oui');
-	formatsAvant = lireConfig('formats_documents_forum').trim();
 });
-
-test.afterAll(() => configurer('formats_documents_forum', formatsAvant));
 
 /** Article publié à forum ouvert, et session du membre (ou aucune) dans le navigateur. */
 async function ouvrir(page, { membre = true, accepter = 'pos', ajax = false, idAuteur } = {}) {
