@@ -20176,128 +20176,9 @@ function creerRegle(definition) {
 }
 var reglesDuNiveau = (niveau) => actives.filter((r) => r.niveau === niveau).map((r, i2) => ({ r, i: i2 })).sort((a, b) => a.r.priorite - b.r.priorite || a.i - b.i).map(({ r }) => r);
 
-// src/spip/citations.js
-var CITATION = "spipQuote";
-var OUVRANTE = "<quote>";
-var FERMANTE = "</quote>";
-var ECRITURE = { open: OUVRANTE, close: FERMANTE };
-var citationsLues = () => regleDe(CITATION) !== null;
-function conversionsDuPlugin(balises) {
-  const convertie = balises.map(() => false);
-  for (let passe = 0; passe < 3; passe++) {
-    let depuis = 0;
-    for (; ; ) {
-      const a = balises.findIndex((b2, k) => k >= depuis && b2 === "open" && !convertie[k]);
-      const b = a < 0 ? -1 : balises.findIndex((x, k) => k > a && x === "close" && !convertie[k]);
-      if (b < 0) break;
-      convertie[a] = true;
-      convertie[b] = true;
-      depuis = b + 1;
-    }
-  }
-  if (balises.some((b, k) => b === "open" && !convertie[k])) return null;
-  let profondeur = 0;
-  return balises.map((b, k) => {
-    if (!convertie[k]) return "reste";
-    if (b === "open") return profondeur++ === 0 ? "ouvre" : "interieure";
-    return --profondeur === 0 ? "ferme" : "interieure";
-  });
-}
-var aPart = (r) => r.kind === "backtick" || r.kind === "block" && r.data.tag === "html";
-function sautsVisibles(source, regions) {
-  const zones = regions.filter(aPart);
-  const out = [];
-  for (let i2 = source.indexOf("\n"); i2 >= 0; i2 = source.indexOf("\n", i2 + 1)) {
-    if (!zones.some((z) => z.start <= i2 && i2 < z.end)) out.push(i2);
-  }
-  return out;
-}
-
-// src/spip/models.js
-function parseModel(source) {
-  const m = source.match(RE_MODELE_SEUL);
-  if (!m || !m[2] && !m[3]) return null;
-  const params = (m[3] ?? "").split("|").slice(1).map((piece) => {
-    const kv = piece.match(/^([\w-]+)=([\s\S]*)$/);
-    return kv ? { key: kv[1], value: kv[2] } : { key: null, value: piece };
-  });
-  return { name: m[1], id: m[2], params, source };
-}
-var sameShape = (a, b) => a && b && a.name === b.name && a.id === b.id && JSON.stringify(a.params) === JSON.stringify(b.params);
-function serializeModel(model) {
-  if (typeof model.source === "string" && sameShape(parseModel(model.source), model)) return model.source;
-  const params = model.params.map(({ key, value }) => `|${key === null ? value : `${key}=${value}`}`).join("");
-  return `<${model.name}${model.id ?? ""}${params}>`;
-}
-
-// src/spip/multi.js
-var OUVRANT = "<multi>".length;
-var FERMANT = "</multi>".length;
-function parseMulti(src, masked = src) {
-  const fin = src.length - FERMANT;
-  const marqueurs = (s) => [...s.slice(OUVRANT, fin).matchAll(RE_LANGUE_MULTI)].length;
-  if (marqueurs(src) !== marqueurs(masked)) return null;
-  if (fin === OUVRANT) return [];
-  const parts = [];
-  let lang = null;
-  let debut = OUVRANT;
-  for (const m of masked.slice(OUVRANT, fin).matchAll(RE_LANGUE_MULTI)) {
-    const pos = OUVRANT + m.index;
-    if (lang !== null || pos > debut) parts.push({ lang, start: debut, end: pos });
-    lang = m[1];
-    debut = pos + m[0].length;
-  }
-  parts.push({ lang, start: debut, end: fin });
-  return parts;
-}
-var BARRE_FINALE = /(?<!\\)(?:\\\\)*\\$/;
-function serializeMulti(parts) {
-  const ordre = [...parts.filter((p) => !p.lang), ...parts.filter((p) => p.lang)];
-  const texte2 = (t, k) => k < ordre.length - 1 ? t.replace(/\\?\[$/, "&#91;") : t;
-  return `<multi>${ordre.map(({ lang, texte: t }, k) => (lang ? `[${lang}]` : "") + texte2(t, k)).join("")}</multi>`;
-}
-function parseIdiome(src) {
-  const m = src.match(RE_IDIOME_SEUL);
-  if (!m) return null;
-  return m[1] === void 0 ? { cle: m[2] } : { module: m[1], cle: m[2] };
-}
-var serializeIdiome = ({ module, cle: cle2 }) => `<:${module ? `${module}:` : ""}${cle2}:>`;
-
-// src/spip/notes.js
-var BLOCS = /* @__PURE__ */ new Set(["paragraph", "bulletList", "orderedList", "spipModelBlock"]);
-var contenuNoteVide = (content) => (content ?? []).every((bloc) => {
-  if (bloc.type !== "paragraph") return false;
-  return (bloc.content ?? []).every((n) => {
-    if (n.marks?.length) return false;
-    return n.type === "hardBreak" || n.type === "text" && /^[ \t\n\r\0\v]*$/.test(n.text);
-  });
-});
-function parseNote(src, masked = src) {
-  const m = masked.match(RE_NOTE_SEULE);
-  if (!m) return null;
-  const [, , ref, , texte2] = m;
-  const morceau = (i2) => src.slice(m.indices[i2][0], m.indices[i2][1]);
-  const nom = ref === void 0 ? null : morceau(3);
-  let name = null;
-  let contenu = morceau(1);
-  if (ref !== void 0) {
-    const ferme = texte2.includes(`</${nom}>`);
-    if (ferme && !/^[\w-]*$/.test(nom)) return null;
-    if (!ferme || new RegExp(`<${nom}\\W.*</${nom}>`).test(texte2)) {
-      name = nom;
-      contenu = morceau(4);
-    }
-  }
-  const fin = contenu.match(/(?<!\\)(?:\\\\)*\\[ \t\n\r\0\x0B]*$/)?.[0] ?? "";
-  const invisible = fin === "" ? "" : fin.slice(fin.lastIndexOf("\\"));
-  const doc4 = parse(contenu.slice(0, contenu.length - invisible.length));
-  if (!doc4.content.every((b) => BLOCS.has(b.type))) return null;
-  return { name, content: doc4.content, lead: doc4.attrs.spipLead, trail: doc4.attrs.spipTrail + invisible };
-}
-
 // src/spip/protect.js
 var FILL = "\uE000";
-function protect(source) {
+function protect(source, { echappement = false } = {}) {
   let masked = source;
   let regions = [];
   let nouvelles = [];
@@ -20380,6 +20261,7 @@ function protect(source) {
       inner: decodeCode(source.slice(start + openTag.length, end - closeLength))
     });
   });
+  if (echappement) return { masked, regions };
   scan(RE_ECHAPPEMENT, (m, start, end) => add(start, end, "escape", { char: m[1], raccourci: true }));
   scanRegles("block");
   const echappements = () => regions.filter((r) => r.kind === "escape" && r.data.raccourci);
@@ -20441,6 +20323,159 @@ function regionsIn(regions, start, end) {
     if (r.end <= end) dedans.push({ ...r, start: r.start - start, end: r.end - start });
   }
   return dedans;
+}
+
+// src/spip/citations.js
+var CITATION = "spipQuote";
+var OUVRANTE = "<quote>";
+var FERMANTE = "</quote>";
+var ECRITURE = { open: OUVRANTE, close: FERMANTE };
+var citationsLues = () => regleDe(CITATION) !== null;
+function apparier(balises) {
+  const partenaire = balises.map(() => -1);
+  for (let passe = 0; passe < 3; passe++) {
+    let depuis = 0;
+    for (; ; ) {
+      const a = balises.findIndex((b2, k) => k >= depuis && b2 === "open" && partenaire[k] < 0);
+      const b = a < 0 ? -1 : balises.findIndex((x, k) => k > a && x === "close" && partenaire[k] < 0);
+      if (b < 0) break;
+      partenaire[a] = b;
+      partenaire[b] = a;
+      depuis = b + 1;
+    }
+  }
+  if (balises.some((b, k) => b === "open" && partenaire[k] < 0)) return null;
+  const ouverts = [];
+  const paire = balises.map(() => -1);
+  const roles = balises.map((b, k) => {
+    if (partenaire[k] < 0) return "reste";
+    if (b === "open") {
+      ouverts.push(k);
+      return ouverts.length === 1 ? "ouvre" : "interieure";
+    }
+    const o = ouverts.pop();
+    paire[o] = k;
+    paire[k] = o;
+    return ouverts.length === 0 ? "ferme" : "interieure";
+  });
+  return { roles, paire };
+}
+var aPart = (r) => r.kind === "backtick" || r.kind === "block" && r.data.tag === "html";
+var sauts = (source, zones) => {
+  const out = [];
+  for (let i2 = source.indexOf("\n"); i2 >= 0; i2 = source.indexOf("\n", i2 + 1)) {
+    if (!zones.some((z) => z.start <= i2 && i2 < z.end)) out.push(i2);
+  }
+  return out;
+};
+var sautsVisibles = (source) => sauts(source, protect(source, { echappement: true }).regions.filter(aPart));
+var CONTEXTES = /* @__PURE__ */ new Set(["link", "note"]);
+function planCitations(source, regions) {
+  const { masked, regions: echappees } = protect(source, { echappement: true });
+  const coupures = sauts(source, echappees.filter(aPart));
+  const zoneDe = (pos) => regions.find((r) => r.start <= pos && pos < r.end) ?? null;
+  const balises = [...masked.matchAll(/<(\/?)quote>/g)].map((m) => ({
+    pos: m.index,
+    t: m[1] ? "close" : "open",
+    zone: zoneDe(m.index),
+    ligne: coupures.filter((c) => c < m.index).length
+  }));
+  const niveau = /* @__PURE__ */ new Map();
+  const dans = /* @__PURE__ */ new Map();
+  const lignes2 = /* @__PURE__ */ new Map();
+  for (const b of balises) lignes2.set(b.ligne, [...lignes2.get(b.ligne) ?? [], b]);
+  for (const ligne of lignes2.values()) {
+    const paires = apparier(ligne.map((b) => b.t));
+    const lue = paires !== null && ligne.every((b, k) => (b.zone === null || CONTEXTES.has(b.zone.kind)) && (paires.paire[k] < 0 || ligne[paires.paire[k]].zone === b.zone));
+    ligne.forEach((b, k) => {
+      const role = lue ? paires.roles[k] : "reste";
+      if (b.zone === null) niveau.set(b.pos, role);
+      else dans.set(b.zone, [...dans.get(b.zone) ?? [], role]);
+    });
+  }
+  return { niveau, dans };
+}
+
+// src/spip/models.js
+function parseModel(source) {
+  const m = source.match(RE_MODELE_SEUL);
+  if (!m || !m[2] && !m[3]) return null;
+  const params = (m[3] ?? "").split("|").slice(1).map((piece) => {
+    const kv = piece.match(/^([\w-]+)=([\s\S]*)$/);
+    return kv ? { key: kv[1], value: kv[2] } : { key: null, value: piece };
+  });
+  return { name: m[1], id: m[2], params, source };
+}
+var sameShape = (a, b) => a && b && a.name === b.name && a.id === b.id && JSON.stringify(a.params) === JSON.stringify(b.params);
+function serializeModel(model) {
+  if (typeof model.source === "string" && sameShape(parseModel(model.source), model)) return model.source;
+  const params = model.params.map(({ key, value }) => `|${key === null ? value : `${key}=${value}`}`).join("");
+  return `<${model.name}${model.id ?? ""}${params}>`;
+}
+
+// src/spip/multi.js
+var OUVRANT = "<multi>".length;
+var FERMANT = "</multi>".length;
+function parseMulti(src, masked = src) {
+  const fin = src.length - FERMANT;
+  const marqueurs = (s) => [...s.slice(OUVRANT, fin).matchAll(RE_LANGUE_MULTI)].length;
+  if (marqueurs(src) !== marqueurs(masked)) return null;
+  if (fin === OUVRANT) return [];
+  const parts = [];
+  let lang = null;
+  let debut = OUVRANT;
+  for (const m of masked.slice(OUVRANT, fin).matchAll(RE_LANGUE_MULTI)) {
+    const pos = OUVRANT + m.index;
+    if (lang !== null || pos > debut) parts.push({ lang, start: debut, end: pos });
+    lang = m[1];
+    debut = pos + m[0].length;
+  }
+  parts.push({ lang, start: debut, end: fin });
+  return parts;
+}
+var BARRE_FINALE = /(?<!\\)(?:\\\\)*\\$/;
+function serializeMulti(parts) {
+  const ordre = [...parts.filter((p) => !p.lang), ...parts.filter((p) => p.lang)];
+  const texte2 = (t, k) => k < ordre.length - 1 ? t.replace(/\\?\[$/, "&#91;") : t;
+  return `<multi>${ordre.map(({ lang, texte: t }, k) => (lang ? `[${lang}]` : "") + texte2(t, k)).join("")}</multi>`;
+}
+function parseIdiome(src) {
+  const m = src.match(RE_IDIOME_SEUL);
+  if (!m) return null;
+  return m[1] === void 0 ? { cle: m[2] } : { module: m[1], cle: m[2] };
+}
+var serializeIdiome = ({ module, cle: cle2 }) => `<:${module ? `${module}:` : ""}${cle2}:>`;
+
+// src/spip/notes.js
+var BLOCS = /* @__PURE__ */ new Set(["paragraph", "bulletList", "orderedList", "spipModelBlock"]);
+var contenuNoteVide = (content) => (content ?? []).every((bloc) => {
+  if (bloc.type !== "paragraph") return false;
+  return (bloc.content ?? []).every((n) => {
+    if (n.marks?.length) return false;
+    return n.type === "hardBreak" || n.type === "text" && /^[ \t\n\r\0\v]*$/.test(n.text);
+  });
+});
+function parseNote(src, masked = src) {
+  const m = masked.match(RE_NOTE_SEULE);
+  if (!m) return null;
+  const [, , ref, , texte2] = m;
+  const morceau = (i2) => src.slice(m.indices[i2][0], m.indices[i2][1]);
+  const nom = ref === void 0 ? null : morceau(3);
+  let name = null;
+  let contenu = morceau(1);
+  if (ref !== void 0) {
+    const ferme = texte2.includes(`</${nom}>`);
+    if (ferme && !/^[\w-]*$/.test(nom)) return null;
+    if (!ferme || new RegExp(`<${nom}\\W.*</${nom}>`).test(texte2)) {
+      name = nom;
+      contenu = morceau(4);
+    }
+  }
+  const fin = contenu.match(/(?<!\\)(?:\\\\)*\\[ \t\n\r\0\x0B]*$/)?.[0] ?? "";
+  const invisible = fin === "" ? "" : fin.slice(fin.lastIndexOf("\\"));
+  const doc4 = parse(contenu.slice(0, contenu.length - invisible.length));
+  if (!doc4.content.every((b) => BLOCS.has(b.type))) return null;
+  return { name, content: doc4.content, lead: doc4.attrs.spipLead, trail: doc4.attrs.spipTrail + invisible };
 }
 
 // src/config.js
@@ -20954,8 +20989,8 @@ var LINK_ENTITIES = { ...ENTITIES, "#124": "|", "#93": "]" };
 var entityRegex = (entities) => new RegExp(`^&(${Object.keys(entities).join("|")});`);
 var RE_ENTITY = entityRegex(ENTITIES);
 var RE_LINK_ENTITY = entityRegex(LINK_ENTITIES);
-function parseInline(source, masked, regions, { lineStart = false, link = false, uneLigne = false, bords = true } = {}) {
-  return buildNodes(tokenize(source, masked, regions, lineStart, link, uneLigne, bords));
+function parseInline(source, masked, regions, { lineStart = false, link = false, uneLigne = false, bords = true, citations = null } = {}) {
+  return buildNodes(tokenize(source, masked, regions, lineStart, link, uneLigne, bords, citations));
 }
 function maskCode(part) {
   let masked = part;
@@ -20966,13 +21001,13 @@ function maskCode(part) {
   }
   return masked;
 }
-function linkToken(region, src) {
+function linkToken(region, src, citations = null) {
   const atts = parseLinkAtts(region.data.part, maskCode(region.data.part));
   if (!atts) return { t: "raw", v: src };
   const attrs = { href: region.data.href, bulle: atts.bulle, hreflang: atts.hreflang, newWindow: region.data.newWindow };
   if (atts.text.trim() === "") return { t: "node", node: node("spipLinkAuto", attrs) };
   const { masked, regions } = protect(atts.text);
-  return { t: "link", mark: { type: "spipLink", attrs }, children: parseInline(atts.text, masked, regions, { link: true }) };
+  return { t: "link", mark: { type: "spipLink", attrs }, children: parseInline(atts.text, masked, regions, { link: true, citations }) };
 }
 function jetonTiers(region, src) {
   const regle = regleDe(region.data.regle);
@@ -21014,10 +21049,11 @@ function multiNode(src, masked) {
 function noteNode({ name, content, lead, trail }) {
   return node("spipNote", { ...name === null ? {} : { name }, content, spipLead: lead, spipTrail: trail });
 }
-function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
+function tokenize(source, masked, regions, lineStart, link, uneLigne, bords, imposes) {
   const reEntity = link ? RE_LINK_ENTITY : RE_ENTITY;
   const entities = link ? LINK_ENTITIES : ENTITIES;
   const citations = citationsLues();
+  const plan = citations && !link && source.includes("<quote>") ? planCitations(source, regions) : null;
   const tokens = [];
   const regionAt = new Map(regions.map((r) => [r.start, r]));
   let buf = "";
@@ -21052,7 +21088,7 @@ function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
       } else if (region.kind === "backtick" && region.data.ticks.length < 3 && region.data.code.trim() !== "") {
         push({ t: "code", v: region.data.code.trim() });
       } else if (region.kind === "link") {
-        push(linkToken(region, src));
+        push(linkToken(region, src, plan?.dans.get(region) ?? null));
       } else if (MARKED[region.kind] && !link && (marque = markedToken(region, src))) {
         push(marque);
       } else if (region.kind === "note" && (note = parseNote(src, region.data.masked))) {
@@ -21133,23 +21169,12 @@ function tokenize(source, masked, regions, lineStart, link, uneLigne, bords) {
     }
   }
   flush();
-  return citations ? lireCitations(tokens, source, regions) : tokens;
+  if (!citations) return tokens;
+  const balises = tokens.filter((tk) => tk.mark === CITATION);
+  const roles = link ? imposes?.length === balises.length ? imposes : balises.map(() => "reste") : balises.map((tk) => plan?.niveau.get(tk.pos) ?? "reste");
+  return lireCitations(tokens, new Map(balises.map((tk, k) => [tk, roles[k]])));
 }
-function lireCitations(tokens, source, regions) {
-  const sauts = sautsVisibles(source, regions);
-  const ligne = (pos) => sauts.filter((s) => s < pos).length;
-  const parLigne = /* @__PURE__ */ new Map();
-  for (const tk of tokens) {
-    if (tk.mark !== CITATION) continue;
-    const l = ligne(tk.pos);
-    if (!parLigne.has(l)) parLigne.set(l, []);
-    parLigne.get(l).push(tk);
-  }
-  const roles = /* @__PURE__ */ new Map();
-  for (const balises of parLigne.values()) {
-    const r = conversionsDuPlugin(balises.map((tk) => tk.t));
-    balises.forEach((tk, k) => roles.set(tk, r ? r[k] : "reste"));
-  }
+function lireCitations(tokens, roles) {
   let dedans = false;
   return tokens.map((tk) => {
     if (tk.mark === CITATION) {
@@ -21421,10 +21446,7 @@ function multiBlock(src, masked) {
   return [node("spipMultiBlock", null, parts)];
 }
 function citationEnTete(src, msk, regions) {
-  if (!citationsLues() || !msk.startsWith(OUVRANTE)) return false;
-  const fin = sautsVisibles(src, regions)[0] ?? src.length;
-  const balises = [...msk.slice(0, fin).matchAll(/<(\/?)quote>/g)].map((m) => m[1] ? "close" : "open");
-  return conversionsDuPlugin(balises)?.[0] === "ouvre";
+  return citationsLues() && msk.startsWith(OUVRANTE) && planCitations(src, regions).niveau.get(0) === "ouvre";
 }
 function containerBlock(src, msk, regions) {
   let m;
@@ -21910,7 +21932,8 @@ var Popover = class _Popover {
   /**
    * @param {{ editor: import('@tiptap/core').Editor, wrapper: HTMLElement, titre: string,
    *           onSubmit: () => boolean|void, parent?: Popover, onClose?: () => void }} options
-   *        onSubmit renvoie false pour garder le popover ouvert ; editor : celui qui reprend le focus
+   *        onSubmit renvoie false pour garder le popover ouvert, comme un refus (événement refus) de
+   *        l'éditeur pendant son exécution ; editor : celui qui reprend le focus
    */
   constructor({ editor, wrapper, titre, className, onSubmit, parent = null, onClose = null }) {
     this.editor = editor;
@@ -21948,7 +21971,19 @@ var Popover = class _Popover {
     this.form.append(this.erreur, this.actions);
     this.form.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (onSubmit() !== false) this.close();
+      let refus = null;
+      const noter = ({ message }) => {
+        refus ?? (refus = message);
+      };
+      editor?.on("refus", noter);
+      let resultat;
+      try {
+        resultat = onSubmit();
+      } finally {
+        editor?.off("refus", noter);
+      }
+      if (refus !== null) this.error(refus);
+      else if (resultat !== false) this.close();
     });
     this.form.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
@@ -28052,14 +28087,17 @@ var SpipAnomalies = Extension.create({
 
 // src/editor/citations.js
 function ecritureMultiligne(nodes, regles = []) {
-  const sans = nodes.filter((n) => n.type !== "hardBreak").map(({ marks: _, ...n }) => n);
+  const sans = nodes.filter((n) => n.type !== "hardBreak").map(({ marks = [], ...n }) => {
+    const autres = marks.filter((m) => m.type !== CITATION);
+    return autres.length ? { ...n, marks: autres } : n;
+  });
   let ecrit;
   try {
     ecrit = avecRegles(regles, () => serializeInline(sans));
   } catch {
     return false;
   }
-  return sautsVisibles(ecrit, protect(ecrit).regions).length > 0;
+  return sautsVisibles(ecrit).length > 0;
 }
 var porteCitation = (n) => Boolean(n?.marks.some((m) => m.type.name === CITATION));
 function citationsCassees(doc4, regles = []) {

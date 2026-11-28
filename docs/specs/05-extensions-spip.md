@@ -295,16 +295,20 @@ Avec le plugin citations_bien_balisees (`citations_bb`, option `citations` de la
 
 - Lecture : l'extension ne déclare son écriture SPIP (`renderSpip`) qu'avec l'option ; la présence de
   cette règle active la lecture, y compris dans les analyses imbriquées (note, lien). Le parseur
-  rejoue les trois passes non gourmandes du plugin (`/<quote>(.*?)<\/quote>/`) sur chaque ligne :
-  la citation la plus extérieure porte la mark, les `<quote>` intérieurs convertis restent bruts sans
-  anomalie ; une ligne où une ouverture resterait (profondeur 4) n'est pas lue.
-- Ligne : seuls les retours à la ligne de `<html>` et des backticks ne coupent pas la citation
-  (`<code>` et `<cadre>` multilignes sont rendus en bloc, `<math>` n'est pas protégé à ce stade).
+  rejoue les trois passes non gourmandes du plugin (`/<quote>(.*?)<\/quote>/`) sur chaque ligne,
+  balises du texte des liens et des notes comprises (`planCitations`) : la citation la plus
+  extérieure porte la mark, les `<quote>` intérieurs convertis restent bruts sans anomalie. Une
+  ligne où une ouverture resterait (profondeur 4), où un `<q>` produit serait à cheval sur un lien
+  ou une note, n'est pas lue.
+- Ligne : seuls les retours à la ligne de `<html>` et des backticks ne coupent pas la citation, où
+  qu'ils soient (`<code>` et `<cadre>` multilignes sont rendus en bloc, `<math>` n'est pas protégé à
+  ce stade).
 - Écriture : `<quote>…</quote>` ; un `hardBreak` dans la citation s'écrit `<br />`, relu en
   `hardBreak`.
 - Refus : une modification qui rendrait une citation multiligne (note de plusieurs paragraphes,
-  modèle multiligne, collage) est refusée avec le message `citation_multiligne`. Un remplacement
-  complet du document n'est pas filtré.
+  modèle multiligne, collage) est refusée avec le message `citation_multiligne` ; un popover dont la
+  validation est refusée reste ouvert avec la saisie. Un remplacement complet du document n'est pas
+  filtré.
 - API : la mark s'écrit `<quote>…</quote>` même sans le plugin ; un JSON qui la contient sur un site
   sans citations_bb est de la responsabilité de l'appelant (SPIP rendrait un bloc).
 

@@ -181,14 +181,18 @@ Sans l'option, rien ne change.
 - La lecture est activée par la règle d'écriture de `spipQuote` (`renderSpip`, déclarée seulement
   avec l'option) : `citationsLues()` dans `src/spip/citations.js`. Les analyses imbriquées en
   héritent comme de toute règle.
-- Les balises sont analysées dans leur contexte : texte d'un lien, d'une note. Le plugin, lui, voit
-  la ligne entière ; une divergence (citation qui chevauche un lien ou une note) laisse les balises
-  brutes, donc l'anomalie actuelle.
+- Les rôles des balises sont décidés sur la ligne entière, balises du texte des liens et des notes
+  comprises, comme le plugin (`planCitations`), puis imposés au texte d'un lien : une citation dans
+  un lien lui-même cité reste brute, sous la citation extérieure (oracle, cas 16). Une paire du HTML
+  produit à cheval sur un lien ou une note (cas 19 et 20), ou une balise dans une autre zone
+  (modèle, multi…), laisse toute la ligne brute, donc l'anomalie actuelle.
 - Une note insérée au milieu d'une citation courte prend la mark, pour ne pas couper la citation
   en deux.
-- Retours à la ligne admis : seulement ceux de `<html>` et des backticks (oracle, cas 8 et 14).
-- Limite connue : les popovers de modèle et de fragment brut se ferment même quand le filtre de
-  refus rejette la modification ; la saisie est alors perdue (le message de refus s'affiche).
+- Retours à la ligne admis : seulement ceux de `<html>` et des backticks (oracle, cas 8 et 14), où
+  qu'ils soient, notes et liens compris (cas 17 et 18) ; les autres marks (code) sont gardées pour
+  en juger.
+- Un popover dont la validation est refusée par un filtre de l'éditeur (événement `refus`) reste
+  ouvert, avec la saisie et le motif.
 
 ## Tests
 

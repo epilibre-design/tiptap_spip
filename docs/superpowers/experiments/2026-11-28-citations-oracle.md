@@ -26,6 +26,20 @@ Cas complémentaires (zones protégées multilignes) :
 | 14 | `x <quote>a <math>u\nv</math> b</quote> y` | bloc `<blockquote>` : `<math>` n'est pas mis de côté avant `pre_propre` |
 | 15 | `x <quote>a <code>uv</code> b</quote> y` | `<p>x <q>a <code …>uv</code> b</q> y</p>` (correct) |
 
+Cas relevés après la relecture de Codex (balises et protections dans un lien ou une note) :
+
+| # | Source | Rendu obtenu |
+|---|---|---|
+| 16 | `x <quote>a [<quote>b</quote>->art1] c</quote> y` | `<p>x <q>a <a …><q>b</q></a> c</q> y</p>` (correct) |
+| 17 | ``x <quote>a [[n `u\nv` m]] b</quote> y`` | `<p>x <q>a<span class="spip_note_ref">…</span> b</q> y</p>`, code multiligne dans la note (correct) |
+| 18 | ``x <quote>a [`u\nv`->art1] b</quote> y`` | `<p>x <q>a <a …><code …>u\nv</code></a> b</q> y</p>` (correct) |
+| 19 | `x [a <quote>b->art1] c</quote> y` | `<p>x <a …>a <q>b</a> c</q> y</p>` (HTML mal imbriqué) |
+| 20 | `x <quote>a [b</quote> c->art1] y` | `<p>x <q>a <a …>b</q> c</a> y</p>` (HTML mal imbriqué) |
+| 21 | `x <quote>a [[n <quote>m</quote>]] b</quote> y` | `<q>a<span …>[1]</span> b</q>`, note `n <q>m</q>` (correct) |
+
+Le plugin agit sur la ligne entière, après les liens et avant les notes : les balises du texte d'un
+lien ou d'une note comptent dans ses passes.
+
 ## Conséquence pour la lecture
 
 Les retours à la ligne mis de côté sans dommage sont seulement ceux de `<html>` et des backticks.
