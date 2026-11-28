@@ -7,6 +7,10 @@
  * session (formulaire_action_sign) : le JS ne peut viser ni un autre objet ni un autre champ.
  * L'éditeur poste en AJAX une opération et ses paramètres ; le résultat revient en JSON dans
  * message_ok, les erreurs de verifier() dans erreurs (cf. formulaires/tiptap_spip.html).
+ *
+ * Contexte de contribution (spec dépôt en forum) : #FORMULAIRE_TIPTAP_SPIP{objet, id_objet, champ,
+ * forum, id_parent, id_auteur} pour le formulaire de forum d'un membre. Seuls deposer_document et
+ * previsu_modele y sont ouverts ; le support et le parent ne sont jamais une cible de rattachement.
  */
 
 if (!defined('_ECRIRE_INC_VERSION')) {
@@ -17,6 +21,7 @@ include_spip('tiptap_spip_fonctions');
 include_spip('inc/tiptap_spip_depot');
 // dans le site public, autoriser() n'est pas chargé d'office (formulaire chargé à la demande, Crayons)
 include_spip('inc/autoriser');
+include_spip('inc/tiptap_spip_forum');
 
 /**
  * Vrai si l'auteur connecté peut utiliser les services pour ce champ.
@@ -38,7 +43,83 @@ function tiptap_spip_autoriser_services(string $objet, $id_objet, string $champ)
 		: autoriser('creer', $objet);
 }
 
-function formulaires_tiptap_spip_charger_dist($objet = '', $id_objet = 0, $champ = 'texte') {
+/**
+ * Contexte de contribution autorisé : forum public, pour le membre en session qui est celui du
+ * contexte signé, tant que le dépôt y reste disponible (recalculé à chaque appel).
+ */
+function tiptap_spip_autoriser_contribution(string $contribution, string $objet, int $id_objet, int $id_parent, int $id_auteur): bool {
+	if ($contribution !== 'forum' || $id_auteur <= 0 || $id_auteur !== (int) ($GLOBALS['visiteur_session']['id_auteur'] ?? 0)) {
+		return false;
+	}
+	return tiptap_spip_forum_disponible($objet, $id_objet, $id_parent);
+}
+
+/**
+ * verifier() du contexte de contribution (spec dépôt en forum, « Contrôles avant création ») :
+ * contexte et session, opération permise, puis pour un dépôt la clé native du forum, l'identifiant
+ * d'envoi et le fichier ; pour un aperçu, un seul modèle de document en attente du membre, avec la
+ * même réponse pour tout refus (Q07).
+ */
+function tiptap_spip_verifier_contribution(string $objet, int $id_objet, string $contribution, int $id_parent, int $id_auteur): array {
+	if (!tiptap_spip_autoriser_contribution($contribution, $objet, $id_objet, $id_parent, $id_auteur)) {
+		return ['message_erreur' => _T('tiptap_spip:erreur_autorisation')];
+	}
+	switch (_request('operation')) {
+		case 'previsu_modele':
+			include_spip('inc/tiptap_spip_forum_attente');
+			$modele = (string) _request('modele');
+			$id = mb_strlen($modele) > 2000 ? null : tiptap_spip_forum_modele_seul($modele);
+			return $id !== null && in_array($id, tiptap_spip_forum_en_attente_ids($id_auteur), true) ? [] : ['modele' => _T('tiptap_spip:erreur_modele')];
+		case 'deposer_document':
+			include_spip('inc/securiser_action');
+			// clé que le formulaire de forum vérifie pour sa pièce jointe
+			if (!hash_equals(calculer_cle_action("ajouter-document-$objet-$id_objet"), (string) _request('cle_ajouter_document'))) {
+				return ['message_erreur' => _T('tiptap_spip:erreur_depot_indisponible')];
+			}
+			if (!preg_match('/^[0-9a-f]{32}$/', (string) _request('envoi'))) {
+				return ['message_erreur' => _T('tiptap_spip:erreur_depot_envoi')];
+			}
+			$extensions = tiptap_spip_forum_extensions();
+			$images = array_intersect_key(tiptap_spip_images_types(), array_flip($extensions));
+			if ($erreur = tiptap_spip_controler_document($_FILES, $images, $extensions)) {
+				return ['message_erreur' => $erreur];
+			}
+			$fichier = $_FILES['fichier'];
+			$extension = corriger_extension(strtolower(pathinfo((string) $fichier['name'], PATHINFO_EXTENSION)));
+			if ($erreur = tiptap_spip_forum_controler_image((string) $fichier['tmp_name'], $extension)) {
+				return ['message_erreur' => $erreur];
+			}
+			return [];
+		default:
+			return ['operation' => _T('tiptap_spip:erreur_operation')];
+	}
+}
+
+/**
+ * HTML d'un modèle de document en attente du membre : traitement TEXTE des forums, hors boucle, donc
+ * avec le filtre et la garde en mode prévisualisation (documents en attente du membre en session).
+ */
+function tiptap_spip_forum_previsu_modele(string $modele): string {
+	$GLOBALS['_FORCER_EXECUTER_DIRECTEMENT_BALISE_DYNAMIQUE'] = true;
+	$html = tiptap_spip_traitements_previsu($modele, 'TEXTE', 'forum');
+	unset($GLOBALS['_FORCER_EXECUTER_DIRECTEMENT_BALISE_DYNAMIQUE']);
+	return $html;
+}
+
+function formulaires_tiptap_spip_charger_dist($objet = '', $id_objet = 0, $champ = 'texte', $contribution = '', $id_parent = 0, $id_auteur = 0) {
+	if ((string) $contribution !== '') {
+		if (!tiptap_spip_autoriser_contribution((string) $contribution, (string) $objet, intval($id_objet), intval($id_parent), intval($id_auteur))) {
+			return false;
+		}
+		return [
+			'operation' => '',
+			'modele' => '',
+			'envoi' => '',
+			'cle_ajouter_document' => '',
+			'_depot' => tiptap_spip_forum_depot((string) $objet, intval($id_objet), intval($id_parent)),
+			'editable' => true,
+		];
+	}
 	if (!tiptap_spip_autoriser_services((string) $objet, $id_objet, (string) $champ)) {
 		return false;
 	}
@@ -56,7 +137,10 @@ function formulaires_tiptap_spip_charger_dist($objet = '', $id_objet = 0, $champ
 	];
 }
 
-function formulaires_tiptap_spip_verifier_dist($objet = '', $id_objet = 0, $champ = 'texte') {
+function formulaires_tiptap_spip_verifier_dist($objet = '', $id_objet = 0, $champ = 'texte', $contribution = '', $id_parent = 0, $id_auteur = 0) {
+	if ((string) $contribution !== '') {
+		return tiptap_spip_verifier_contribution((string) $objet, intval($id_objet), (string) $contribution, intval($id_parent), intval($id_auteur));
+	}
 	// verifier() passe avant charger() au POST : l'autorisation est refaite ici
 	if (!tiptap_spip_autoriser_services((string) $objet, $id_objet, (string) $champ)) {
 		return ['message_erreur' => _T('tiptap_spip:erreur_autorisation')];
@@ -118,8 +202,24 @@ function formulaires_tiptap_spip_verifier_dist($objet = '', $id_objet = 0, $cham
 	return $erreurs;
 }
 
-function formulaires_tiptap_spip_traiter_dist($objet = '', $id_objet = 0, $champ = 'texte') {
+function formulaires_tiptap_spip_traiter_dist($objet = '', $id_objet = 0, $champ = 'texte', $contribution = '', $id_parent = 0, $id_auteur = 0) {
 	$operation = _request('operation');
+	if ((string) $contribution !== '') {
+		if ($operation === 'deposer_document') {
+			include_spip('inc/tiptap_spip_forum_attente');
+			// _request() ne lit pas $_FILES : le fichier, contrôlé par verifier(), est lu directement
+			$resultat = tiptap_spip_forum_creer($_FILES['fichier'], intval($id_auteur), (string) _request('envoi'));
+			if (is_string($resultat)) {
+				return ['message_erreur' => $resultat, 'editable' => true];
+			}
+		} else {
+			$resultat = tiptap_spip_forum_previsu_modele((string) _request('modele'));
+		}
+		return [
+			'message_ok' => tiptap_spip_json(['operation' => $operation, 'resultat' => $resultat]),
+			'editable' => true,
+		];
+	}
 	if ($operation === 'deposer_document') {
 		// _request() ne lit pas $_FILES : le fichier, contrôlé par verifier(), est lu directement
 		$depot = tiptap_spip_deposer_document($_FILES['fichier'], (string) $objet, intval($id_objet));

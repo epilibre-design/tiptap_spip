@@ -93,6 +93,22 @@ function tiptap_spip_contextes(): array {
 	$contextes = [
 		// réglages d'identité du site : descriptif du site, sans objet
 		'configurer_identite' => static fn () => ['objet' => '', 'id_objet' => 0, 'champs' => ['descriptif_site']],
+		// forums publics (spec dépôt en forum) : membre connecté, dépôt disponible ; arguments de
+		// #FORMULAIRE_FORUM : objet, id_objet, id_forum (parent)
+		'forum' => static function (array $args): ?array {
+			$id_auteur = (int) ($GLOBALS['visiteur_session']['id_auteur'] ?? 0);
+			$objet = (string) ($args[0] ?? '');
+			$id_objet = (int) ($args[1] ?? 0);
+			$id_forum = (int) ($args[2] ?? 0);
+			if ($id_auteur <= 0) {
+				return null;
+			}
+			include_spip('inc/tiptap_spip_forum');
+			if (!tiptap_spip_forum_disponible($objet, $id_objet, $id_forum)) {
+				return null;
+			}
+			return ['objet' => $objet, 'id_objet' => $id_objet, 'champs' => ['texte'], 'contribution' => 'forum', 'id_parent' => $id_forum, 'id_auteur' => $id_auteur, 'barre' => 'forum'];
+		},
 	];
 	return pipeline('tiptap_spip_contextes', $contextes) ?: $contextes;
 }
@@ -104,9 +120,13 @@ function tiptap_spip_contextes(): array {
  * Un formulaire d'objet n'est pris en charge que pour un objet éditable ; ses champs sont ceux de la
  * configuration, éventuellement aucun.
  *
- * @return array{objet: string, id_objet: int, champs: string[], marquer: bool}|null  marquer : poser
- *         data-tts-toolbar sur les textareas des champs (le lancement JS ne les reconnaît pas seul) ;
- *         sinon (formulaires d'objet), data-tts-champs sur le formulaire : seuls ces champs sont équipés
+ * contribution : contexte de contribution du formulaire de services (spec dépôt en forum), vide pour
+ * l'édition d'un objet ; barre : barre d'outils posée par marquer.
+ *
+ * @return array{objet: string, id_objet: int, champs: string[], marquer: bool, contribution: string, id_parent: int, id_auteur: int, barre: string}|null
+ *         marquer : poser data-tts-toolbar sur les textareas des champs (le lancement JS ne les
+ *         reconnaît pas seul) ; sinon (formulaires d'objet), data-tts-champs sur le formulaire :
+ *         seuls ces champs sont équipés
  */
 function tiptap_spip_contexte_formulaire(string $form, array $args, array $contexte): ?array {
 	if (str_starts_with($form, 'editer_')) {
@@ -117,7 +137,7 @@ function tiptap_spip_contexte_formulaire(string $form, array $args, array $conte
 			return null;
 		}
 		$id_objet = intval($args['id'] ?? $args[0] ?? 0);
-		return ['objet' => $objet, 'id_objet' => max(0, $id_objet), 'champs' => $champs, 'marquer' => false];
+		return ['objet' => $objet, 'id_objet' => max(0, $id_objet), 'champs' => $champs, 'marquer' => false, 'contribution' => '', 'id_parent' => 0, 'id_auteur' => 0, 'barre' => 'minimale'];
 	}
 	$declares = tiptap_spip_contextes();
 	if (!isset($declares[$form]) || !is_callable($declares[$form])) {
@@ -132,6 +152,10 @@ function tiptap_spip_contexte_formulaire(string $form, array $args, array $conte
 		'id_objet' => max(0, intval($c['id_objet'] ?? 0)),
 		'champs' => array_values(array_map('strval', $c['champs'])),
 		'marquer' => true,
+		'contribution' => (string) ($c['contribution'] ?? ''),
+		'id_parent' => max(0, intval($c['id_parent'] ?? 0)),
+		'id_auteur' => max(0, intval($c['id_auteur'] ?? 0)),
+		'barre' => preg_match('/^\w+$/', (string) ($c['barre'] ?? '')) ? (string) $c['barre'] : 'minimale',
 	];
 }
 
@@ -156,6 +180,9 @@ function tiptap_spip_formulaire_fond($flux) {
 			'objet' => $c['objet'],
 			'id_objet' => $c['id_objet'],
 			'champ' => $champ,
+			'contribution' => $c['contribution'],
+			'id_parent' => $c['id_parent'],
+			'id_auteur' => $c['id_auteur'],
 		]);
 	}
 	// formulaire d'objet : le lancement JS n'équipe que les champs configurés
@@ -172,7 +199,7 @@ function tiptap_spip_formulaire_fond($flux) {
 		foreach ($c['champs'] as $champ) {
 			$data = preg_replace(
 				'/<textarea\b(?![^>]*\bdata-tts-toolbar=)(?=[^>]*\bname=([\'"])' . preg_quote($champ, '/') . '\1)/i',
-				'<textarea data-tts-toolbar="minimale"',
+				'<textarea data-tts-toolbar="' . $c['barre'] . '"',
 				$data
 			);
 		}
