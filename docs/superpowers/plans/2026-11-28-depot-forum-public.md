@@ -495,7 +495,10 @@ final class ReconnaissanceTest extends SiteTestCase {
 			'id_en_parametre_seul' => ["<doc|id_document=$b>", []],
 			'id_en_parametre_court' => ["<doc$a|id=$b>", []],
 			'id_majuscule' => ["<doc$a| ID =$b>", []],
-			'modele_dans_parametre' => ["<doc$a|<doc$b>>", [$a]],
+			// « < » dans les paramètres : l'occurrence ne désigne rien
+			'modele_dans_parametre' => ["<doc$a|<doc$b>>", []],
+			'modele_dans_titre' => ["<doc$a|legende|titre=<article1>>", []],
+			'html_dans_parametre' => ["<doc$a|titre=<b>x</b>>", []],
 			'lien_autour' => ["[<doc$b>->https://example.org]", [$b]],
 			'lien_vers_document' => ["[voir->doc$b]", []],
 			'note' => ["Texte[[note <doc$b>]]", [$b]],
@@ -526,11 +529,12 @@ final class ReconnaissanceTest extends SiteTestCase {
 	#[DataProvider('cas')]
 	public function testNeutralisationCoherenteAvecLaReconnaissance(string $texte, array $attendus): void {
 		// rien de permis : plus aucun document désigné ; tout permis : mêmes documents, et texte
-		// inchangé sauf les occurrences qui ne désignent rien (paramètre id), toujours neutralisées
+		// inchangé sauf les occurrences qui ne désignent rien (paramètre id, « < » dans les
+		// paramètres), toujours neutralisées
 		$this->assertSame([], tiptap_spip_forum_documents(tiptap_spip_forum_neutraliser($texte, [])));
 		$neutralise = tiptap_spip_forum_neutraliser($texte, $attendus);
 		$this->assertSame($attendus, tiptap_spip_forum_documents($neutralise));
-		if (in_array($this->dataName(), ['id_en_parametre', 'id_en_parametre_seul', 'id_en_parametre_court', 'id_majuscule'], true)) {
+		if (in_array($this->dataName(), ['id_en_parametre', 'id_en_parametre_seul', 'id_en_parametre_court', 'id_majuscule', 'modele_dans_parametre', 'modele_dans_titre', 'html_dans_parametre'], true)) {
 			$this->assertNotSame($texte, $neutralise);
 		} else {
 			$this->assertSame($texte, $neutralise);
@@ -609,13 +613,17 @@ const TIPTAP_SPIP_FORUM_PASSAGES = 3;
 
 /**
  * Document désigné par une occurrence du collecteur, ou null : autre modèle, identifiant non
- * numérique, ou paramètre id / id_… (inclure_modele() les fusionne après l'identifiant :
- * <doc1|id=3> affiche le document 3). Clé lue comme creer_contexte_de_modele(), sans la casse.
+ * numérique, paramètre id / id_… (inclure_modele() les fusionne après l'identifiant :
+ * <doc1|id=3> affiche le document 3), ou « < » dans les paramètres. Clé lue comme
+ * creer_contexte_de_modele(), sans la casse.
  *
  * @param array{type: string, id: mixed, params: mixed} $occurrence
  */
 function tiptap_spip_forum_designe(array $occurrence): ?int {
 	if (!in_array(strtolower((string) $occurrence['type']), TIPTAP_SPIP_FORUM_MODELES, true) || !ctype_digit((string) $occurrence['id'])) {
+		return null;
+	}
+	if (str_contains((string) ($occurrence['params'] ?? ''), '<')) {
 		return null;
 	}
 	foreach (explode('|', (string) ($occurrence['params'] ?? '')) as $parametre) {
@@ -862,13 +870,44 @@ final class RenduTest extends SiteTestCase {
 			$this->assertSame('&lt;doc' . $this->d['B'] . '&gt;', $flux['data']['texte']);
 			$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'modeles/image', 'contexte' => ['id_document' => (string) $this->d['B']]], 'data' => ['texte' => '<img src="x">']]);
 			$this->assertSame('&lt;doc' . $this->d['B'] . '&gt;', $flux['data']['texte']);
+			// tout autre modèle, à toute profondeur : seulement s'il est autorisé par SPIP dans un forum
 			$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'modeles/article', 'contexte' => ['id' => '1']], 'data' => ['texte' => 'x']]);
-			$this->assertSame('x', $flux['data']['texte'], 'autre modèle non concerné');
+			$this->assertSame('&lt;article&gt;', $flux['data']['texte'], 'modèle non autorisé dans les forums');
+			$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'modeles/article_mots', 'contexte' => ['id' => '1']], 'data' => ['texte' => 'x']]);
+			$this->assertSame('&lt;article_mots&gt;', $flux['data']['texte'], 'sous-type d’un modèle non autorisé');
+			$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'inclure/entete', 'contexte' => []], 'data' => ['texte' => 'x']]);
+			$this->assertSame('x', $flux['data']['texte'], 'squelette hors modeles/ non concerné');
 		} finally {
 			$GLOBALS['tiptap_spip_forum_gardes'] = [];
 		}
 		$flux = tiptap_spip_forum_garder(['args' => ['fond' => 'modeles/doc', 'contexte' => ['id' => (string) $this->d['B']]], 'data' => ['texte' => 'x']]);
 		$this->assertSame('x', $flux['data']['texte'], 'hors traitement de forum : rien');
+	}
+
+	public function testModeleNonAutoriseJamaisCalcule(): void {
+		// aucun modèle non autorisé n'est calculé, à toute profondeur
+		$dossier = _DIR_RACINE . 'squelettes-dist/modeles';
+		$nom = 'tts_sonde_' . strtr(bin2hex(random_bytes(4)), '0123456789', 'abcdefghij');
+		file_put_contents("$dossier/$nom.html", 'MARQUEUR_MODELE_ARBITRAIRE');
+		try {
+			$this->assertNotFalse(trouve_modele($nom), 'modèle témoin trouvé par SPIP');
+			$a = $this->d['A'];
+			foreach (["<doc$a|legende|titre=<{$nom}1>>", "<doc$a|titre=<{$nom}1>>", "<{$nom}1>"] as $texte) {
+				$id = $this->message($this->article, $this->membre, $texte, 'publie', ['titre' => $texte]);
+				$this->lierAuMessage($id, 'A');
+				$html = recuperer_fond($this->fond, ['id_forum' => $id]);
+				$this->assertStringNotContainsString('MARQUEUR_MODELE_ARBITRAIRE', $html, $texte);
+			}
+			// garde seule (filtre contourné) : le modèle témoin n'est pas calculé dans un traitement
+			$GLOBALS['tiptap_spip_forum_gardes'] = [['ligne' => ['id_forum' => 0], 'session' => 0, 'permis' => []]];
+			try {
+				$this->assertStringNotContainsString('MARQUEUR_MODELE_ARBITRAIRE', propre("<{$nom}1>"));
+			} finally {
+				$GLOBALS['tiptap_spip_forum_gardes'] = [];
+			}
+		} finally {
+			@unlink("$dossier/$nom.html");
+		}
 	}
 
 	public function testDocumentPermisDontLeTitreContientUnRaccourci(): void {
@@ -917,8 +956,8 @@ Créer `inc/tiptap_spip_forum_rendu.php` (filtre, garde et nettoyage du prototyp
  *
  * Deux protections : un filtre, placé autour de interdit_html() dans chaque traitement de la table
  * forums, neutralise les raccourcis non permis avant propre() ou typo() ; une garde dans
- * recuperer_fond contrôle tout modèle de document calculé pendant ce traitement, à toute profondeur
- * (bloc vide qui recolle un raccourci, titre de document qui en contient un). C'est la garde qui
+ * recuperer_fond contrôle tout modèle calculé pendant ce traitement, à toute profondeur (bloc vide
+ * qui recolle un raccourci, titre de document qui en contient un). C'est la garde qui
  * garantit la règle ; le filtre donne l'affichage exact et évite le calcul.
  */
 
@@ -1006,11 +1045,47 @@ function tiptap_spip_forum_permis(): array {
 }
 
 /**
- * Garde à l'inclusion (pipeline recuperer_fond) : pendant le traitement d'un champ de forum, un
- * modèle de document dont id ou id_document n'est pas permis est remplacé par son raccourci littéral.
+ * Modèle autre qu'un document autorisé par SPIP dans un texte de forum (politique des modèles
+ * publics) ; $nom est celui du squelette, éventuellement suivi d'un sous-type (<article1|mots> :
+ * article_mots), dont le type du raccourci est alors un préfixe. SPIP 4.4.23 n'a pas
+ * modele_autorise_dans_texte() : même règle, lue sur ses listes.
+ */
+function tiptap_spip_forum_modele_autorise(string $nom): bool {
+	include_spip('inc/modeles');
+	$types = [$nom];
+	for ($i = strpos($nom, '_'); $i !== false; $i = strpos($nom, '_', $i + 1)) {
+		$types[] = substr($nom, 0, $i);
+	}
+	foreach ($types as $type) {
+		if (function_exists('modele_autorise_dans_texte')) {
+			if (modele_autorise_dans_texte($type, ['contexte_public' => 'forum'])) {
+				return true;
+			}
+		} elseif (function_exists('modeles_publics_autorises')) {
+			$interdits = function_exists('modeles_publics_interdits') ? modeles_publics_interdits() : ['formulaire'];
+			if (!in_array($type, $interdits, true) && in_array($type, modeles_publics_autorises('forum'), true)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * Garde à l'inclusion (pipeline recuperer_fond) : pendant le traitement d'un champ de forum, à toute
+ * profondeur, un modèle de document dont id ou id_document n'est pas permis, ou tout autre modèle
+ * que SPIP n'autorise pas dans un forum, est remplacé par son raccourci littéral.
  */
 function tiptap_spip_forum_garder(array $flux): array {
-	if (empty($GLOBALS['tiptap_spip_forum_gardes']) || !preg_match(TIPTAP_SPIP_FORUM_FONDS_DOCUMENT, (string) ($flux['args']['fond'] ?? ''))) {
+	$fond = (string) ($flux['args']['fond'] ?? '');
+	if (empty($GLOBALS['tiptap_spip_forum_gardes']) || !str_starts_with($fond, 'modeles/')) {
+		return $flux;
+	}
+	if (!preg_match(TIPTAP_SPIP_FORUM_FONDS_DOCUMENT, $fond)) {
+		$nom = strtolower(substr($fond, strlen('modeles/')));
+		if (!tiptap_spip_forum_modele_autorise($nom)) {
+			$flux['data']['texte'] = '&lt;' . spip_htmlspecialchars($nom) . '&gt;';
+		}
 		return $flux;
 	}
 	$contexte = $flux['args']['contexte'] ?? [];
@@ -2954,7 +3029,7 @@ final class ContributionTest extends SiteTestCase {
 		$fichier = basename((string) sql_getfetsel('fichier', 'spip_documents', 'id_document=' . $p));
 		$this->assertStringContainsString($fichier, $html);
 		$refus = [];
-		foreach (["<doc$autre>", "<doc$article_doc>", '<doc999999999>', '<article1>', "<doc$p|id=$autre>", "<doc$p> <doc$p>"] as $modele) {
+		foreach (["<doc$autre>", "<doc$article_doc>", '<doc999999999>', '<article1>', "<doc$p|id=$autre>", "<doc$p> <doc$p>", "<doc$p|legende|titre=<article1>>"] as $modele) {
 			set_request('modele', $modele);
 			$refus[$modele] = formulaires_tiptap_spip_verifier_dist(...$this->args());
 		}
