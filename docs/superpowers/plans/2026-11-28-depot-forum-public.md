@@ -2022,10 +2022,11 @@ git commit -m "Créer les documents en attente d'un membre sous verrou, avec quo
 - Consumes: `tiptap_spip_forum_documents()` (Task 2), `tiptap_spip_forum_verrou()`,
   `tiptap_spip_forum_liberer()`, `tiptap_spip_forum_en_attente()` (Task 5).
 - Produces:
-  - `tiptap_spip_forum_lier(int $id_document, int $id_forum, int $id_auteur): void` — liaison
-    `vu=oui` au message, retrait de `-id_auteur`, statut du document recalculé par Médias ;
+  - `tiptap_spip_forum_lier(int $id_document, int $id_forum, int $id_auteur): bool` — liaison
+    `vu=oui` au message, retrait de `-id_auteur` seulement si la liaison est lue en base, statut du
+    document recalculé par Médias ; `false` si la liaison n'est pas confirmée ;
   - `tiptap_spip_forum_rattacher(int $id_forum, int $id_auteur, string $texte, float $attente): ?array`
-    — documents rattachés, `null` si le verrou n’est pas obtenu ;
+    — documents dont le rattachement est confirmé, `null` si le verrou n’est pas obtenu ;
   - pipelines `tiptap_spip_post_insertion`, `tiptap_spip_post_edition` (ce dernier complété à la
     Task 7 pour la purge des vignettes).
 
@@ -2137,6 +2138,32 @@ final class RattachementTest extends SiteTestCase {
 		$this->assertSame(['forum:' . $id], $this->liens($p));
 	}
 
+	/**
+	 * Refus de toute liaison d'un document à un message (forum, id positif), le temps de $faire :
+	 * déclencheur SQLite temporaire, propre à la connexion du test.
+	 */
+	private function sansLiaisonAuMessage(callable $faire) {
+		$pdo = $GLOBALS['connexions'][0]['link'] ?? null;
+		if (!$pdo instanceof PDO || $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'sqlite') {
+			$this->markTestSkipped('site jetable SQLite requis');
+		}
+		$pdo->exec("CREATE TEMP TRIGGER tts_refus_liaison BEFORE INSERT ON spip_documents_liens WHEN NEW.objet = 'forum' AND NEW.id_objet > 0 BEGIN SELECT RAISE(ABORT, 'tts'); END");
+		try {
+			return $faire();
+		} finally {
+			$pdo->exec('DROP TRIGGER IF EXISTS tts_refus_liaison');
+		}
+	}
+
+	public function testEchecDeLiaisonDocumentGardeEnAttente(): void {
+		$p = $this->deposer($this->membre);
+		$id = $this->message($this->article, $this->membre, "<doc$p>");
+		$this->assertSame([], $this->sansLiaisonAuMessage(fn () => tiptap_spip_forum_rattacher($id, $this->membre, "<doc$p>", 0.5)), 'aucun rattachement annoncé');
+		$this->assertSame(['forum:' . (-$this->membre)], $this->liens($p), 'liaison d’attente conservée');
+		$this->assertSame([$p], tiptap_spip_forum_rattacher($id, $this->membre, "<doc$p>", 0.5), 'rattaché une fois la liaison possible');
+		$this->assertSame(['forum:' . $id], $this->liens($p));
+	}
+
 	public function testVerrouOccupeMessageCreeDocumentsEnAttente(): void {
 		$p = $this->deposer($this->membre);
 		$verrou = tiptap_spip_forum_verrou($this->membre, 0.0);
@@ -2167,14 +2194,23 @@ Ajouter à la fin de `inc/tiptap_spip_forum_attente.php` :
 ```php
 /**
  * Rattache un document en attente à un message : liaison vu=oui, retrait de -id_auteur, statut
- * recalculé par Médias (objet_associer() ne le fait pas). Sous le verrou du membre.
+ * recalculé par Médias (objet_associer() ne le fait pas). Sous le verrou du membre. La liaison
+ * d'attente n'est retirée qu'une fois la liaison au message lue en base : sinon le document, lié à
+ * rien, échapperait à la reprise et au nettoyage. objet_associer() rend 0 aussi pour un lien déjà
+ * présent : la base seule décide.
+ *
+ * @return bool  liaison au message confirmée
  */
-function tiptap_spip_forum_lier(int $id_document, int $id_forum, int $id_auteur): void {
+function tiptap_spip_forum_lier(int $id_document, int $id_forum, int $id_auteur): bool {
 	include_spip('action/editer_liens');
 	include_spip('action/editer_document');
 	objet_associer(['document' => $id_document], ['forum' => $id_forum], ['vu' => 'oui']);
+	if (!sql_countsel('spip_documents_liens', ['id_document=' . $id_document, "objet='forum'", 'id_objet=' . $id_forum])) {
+		return false;
+	}
 	sql_delete('spip_documents_liens', ['id_document=' . $id_document, "objet='forum'", 'id_objet=' . (-$id_auteur)]);
 	document_instituer($id_document);
+	return true;
 }
 
 /**
@@ -2193,11 +2229,13 @@ function tiptap_spip_forum_rattacher(int $id_forum, int $id_auteur, string $text
 		return null;
 	}
 	try {
-		$ids = array_values(array_intersect($designes, tiptap_spip_forum_en_attente_ids($id_auteur)));
-		foreach ($ids as $id_document) {
-			tiptap_spip_forum_lier($id_document, $id_forum, $id_auteur);
+		$rattaches = [];
+		foreach (array_intersect($designes, tiptap_spip_forum_en_attente_ids($id_auteur)) as $id_document) {
+			if (tiptap_spip_forum_lier($id_document, $id_forum, $id_auteur)) {
+				$rattaches[] = $id_document;
+			}
 		}
-		return $ids;
+		return $rattaches;
 	} finally {
 		tiptap_spip_forum_liberer($verrou);
 	}
@@ -2387,6 +2425,34 @@ final class NettoyageTest extends SiteTestCase {
 		$this->assertSame(['forum:' . $message], $this->liens($p));
 	}
 
+	/**
+	 * Refus de toute liaison d'un document à un message (forum, id positif), le temps de $faire :
+	 * déclencheur SQLite temporaire, propre à la connexion du test.
+	 */
+	private function sansLiaisonAuMessage(callable $faire) {
+		$pdo = $GLOBALS['connexions'][0]['link'] ?? null;
+		if (!$pdo instanceof PDO || $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'sqlite') {
+			$this->markTestSkipped('site jetable SQLite requis');
+		}
+		$pdo->exec("CREATE TEMP TRIGGER tts_refus_liaison BEFORE INSERT ON spip_documents_liens WHEN NEW.objet = 'forum' AND NEW.id_objet > 0 BEGIN SELECT RAISE(ABORT, 'tts'); END");
+		try {
+			return $faire();
+		} finally {
+			$pdo->exec('DROP TRIGGER IF EXISTS tts_refus_liaison');
+		}
+	}
+
+	public function testEchecDeLiaisonALaRepriseDocumentGardeEnAttente(): void {
+		$p = $this->deposer();
+		$this->vieillir($p, 3600);
+		$message = $this->message($this->article, $this->membre, "<doc$p>", 'publie', ['date_heure' => date('Y-m-d H:i:s', time() - 60)]);
+		$r = $this->sansLiaisonAuMessage(fn () => tiptap_spip_forum_entretenir($this->membre, time()));
+		$this->assertSame([], $r['repris']);
+		$this->assertSame(['forum:' . (-$this->membre)], $this->liens($p));
+		$this->assertSame([$p], tiptap_spip_forum_entretenir($this->membre, time())['repris']);
+		$this->assertSame(['forum:' . $message], $this->liens($p));
+	}
+
 	public function testTableDEnvoisEpuree(): void {
 		$p = $this->deposer();
 		$this->vieillir($p, 49 * 3600);
@@ -2506,8 +2572,10 @@ function tiptap_spip_forum_entretenir(int $id_auteur, int $maintenant): ?array {
 			foreach ($attente as $id_document => $d) {
 				foreach ($messages as $m) {
 					if ($m['date_heure'] >= $d['date'] && in_array($id_document, tiptap_spip_forum_documents((string) $m['texte']), true)) {
-						tiptap_spip_forum_lier($id_document, (int) $m['id_forum'], $id_auteur);
-						$repris[] = $id_document;
+						// échec : le document reste en attente, repris à la prochaine passe
+						if (tiptap_spip_forum_lier($id_document, (int) $m['id_forum'], $id_auteur)) {
+							$repris[] = $id_document;
+						}
 						continue 2;
 					}
 				}
