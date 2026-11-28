@@ -1847,7 +1847,7 @@ function tiptap_spip_forum_nom_aleatoire(string $nom, ?string $alea = null): str
 /**
  * Crée le document en attente du membre, ou rend celui d'un envoi déjà traité. Contrôles du service
  * déjà faits (contexte, session, disponibilité, clé, fichier) ; ici, sous le verrou : table d'envois,
- * quotas, création par Médias sous la seule exception joindredocument (Médias ≥ 4.4.18 la refuse à
+ * quotas, création par Médias sous la seule exception joindredocument (Médias ≥ 4.4.15 la refuse à
  * tous pour un forum, essai S04).
  *
  * @param array $fichier  $_FILES['fichier']
@@ -3765,7 +3765,7 @@ test.describe('membre connecté', () => {
 		await previsualiserPuisConfirmer(page);
 		const [message] = messages(id);
 		expect(message.documents.filter((d) => d.vu === 'oui')).toHaveLength(2);
-		// SPIP 4.4.31 et 5 abandonnent la pièce jointe native (essai S04, régression signalée) :
+		// SPIP 4.4.31 et 5 abandonnent la pièce jointe native (essai S04, medias#5049) :
 		// constater, sans l'imputer au plugin
 		test.info().annotations.push({ type: 'pièce jointe native', description: `${browserName} : ${message.documents.filter((d) => d.vu === 'non').length} pièce(s) jointe(s)` });
 	});
@@ -3961,11 +3961,11 @@ rendent le flux inchangé, temporairement, dans une copie locale non commitée).
 
 - [ ] **Step 5: Signalement en amont**
 
-Rejouer la pièce jointe native par un vrai POST sur `/src/jetables/v4.4.31` (formulaire de forum
-d’un membre, champ « Ajouter un document »), constater l’absence de document, puis mettre à jour
-`docs/superpowers/experiments/2026-11-28-forum-s04/signalement-amont.md` (statut : confirmé par un
-vrai POST). Ce brouillon reste hors du dépôt (exclu par `.git/info/exclude`, jamais commité).
-**Ne pas publier le ticket** : le texte est remis à Gilles, qui l’envoie.
+Le vrai POST de la pièce jointe native est fait par la Task 10 (document lié en 4.4.23, perdu en
+4.4.31 et 5). Le bug est déjà ouvert : [medias#5049](https://git.spip.net/spip/medias/-/work_items/5049).
+Pas de nouveau ticket : un commentaire (cause, piste de correction) est préparé dans
+`docs/superpowers/experiments/2026-11-28-forum-s04/signalement-amont.md`, hors du dépôt (exclu par
+`.git/info/exclude`, jamais commité). **Ne pas publier** : Gilles le publie.
 
 - [ ] **Step 6: Consigner et commiter**
 
@@ -3993,4 +3993,4 @@ git commit -m "docs: consigner la recette du dépôt dans les forums publics"
 | Identifiant d’envoi, clé native, survol neutre sans dépôt | 9 |
 | Parcours Playwright de la recette | 10 |
 | Documentation (configuration, Q01 accepté, `creer_htaccess`, `{vu=non}`, Escal) | 11 |
-| Ordre des plugins sur SPIP 5, coût, régression native signalée | 12 |
+| Ordre des plugins sur SPIP 5, coût, régression native (medias#5049) | 12 |

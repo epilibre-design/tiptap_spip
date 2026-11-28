@@ -181,7 +181,7 @@ test.describe('membre connecté', () => {
 		await previsualiserPuisConfirmer(page);
 		const [message] = messages(id);
 		expect(message.documents.filter((d) => d.vu === 'oui')).toHaveLength(2);
-		// SPIP 4.4.31 et 5 abandonnent la pièce jointe native (essai S04, régression signalée) :
+		// SPIP 4.4.31 et 5 abandonnent la pièce jointe native (essai S04, medias#5049) :
 		// constater, sans l'imputer au plugin
 		test.info().annotations.push({ type: 'pièce jointe native', description: `${browserName} : ${message.documents.filter((d) => d.vu === 'non').length} pièce(s) jointe(s)` });
 	});

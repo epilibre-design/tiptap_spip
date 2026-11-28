@@ -111,13 +111,13 @@ Le document est créé par l’API Médias (`ajouter_documents`), en mode `docum
 contrôles de type réel, de taille et de dimensions, et lié en **`forum` / `-id_auteur`**. Médias le
 crée au statut `prop` ([essai S04](../experiments/2026-11-28-forum-s04/RESULTATS.md)).
 
-Depuis Médias 4.4.18 (SPIP 4.4.31 et 5), `ajouter_documents` vérifie
+Depuis Médias 4.4.15 (SPIP 4.4.31 et 5), `ajouter_documents` vérifie
 `autoriser('joindredocument', 'forum', …)`, faux pour tout le monde sur un forum. Le service pose
 donc `autoriser_exception('joindredocument', 'forum', -id_auteur)` autour du **seul** appel à
 `ajouter_documents`, après tous ses propres contrôles, et la retire dans un `finally`. Aucune
 autorisation n’est élargie au-delà de cet appel. La même vérification casse la **pièce jointe native**
 du forum sur ces versions : le message est créé, la pièce jointe abandonnée sans message (essai S04,
-régression de SPIP indépendante du plugin, signalée en amont). C’est la
+régression de SPIP indépendante du plugin, [medias#5049](https://git.spip.net/spip/medias/-/work_items/5049)). C’est la
 convention de la boîte « Documents » pour un objet nouveau, déjà utilisée par
 `tiptap_spip_depot_id_lien()`. Cette liaison est la seule preuve d’appartenance ; un identifiant
 reçu du navigateur n’en est jamais une.

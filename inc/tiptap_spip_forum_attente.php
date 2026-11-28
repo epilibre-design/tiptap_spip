@@ -155,7 +155,7 @@ function tiptap_spip_forum_nom_aleatoire(string $nom, ?string $alea = null): str
 /**
  * Crée le document en attente du membre, ou rend celui d'un envoi déjà traité. Contrôles du service
  * déjà faits (contexte, session, disponibilité, clé, fichier) ; ici, sous le verrou : table d'envois,
- * quotas, création par Médias sous la seule exception joindredocument (Médias ≥ 4.4.18 la refuse à
+ * quotas, création par Médias sous la seule exception joindredocument (Médias ≥ 4.4.15 la refuse à
  * tous pour un forum, essai S04).
  *
  * @param array $fichier  $_FILES['fichier']
