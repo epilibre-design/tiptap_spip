@@ -1,0 +1,22 @@
+#CACHE{0}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+	<meta charset="#CHARSET">
+	<title>Forum tiptap_spip</title>
+	#INSERT_HEAD_CSS
+	#INSERT_HEAD
+</head>
+<body>
+	<main>
+		<BOUCLE_a(ARTICLES){id_article}>
+		<BOUCLE_m(FORUMS){id_article}{plat}{par id_forum}>
+		<article class="tts-message" data-id="#ID_FORUM"><h2>#TITRE</h2>#TEXTE</article>
+		</BOUCLE_m>
+		[(#REM) réponse : le formulaire prend son parent dans la boucle FORUMS englobante, comme
+		squelettes-dist/forum.html ; nouveau sujet sinon, comme squelettes-dist/article.html ]
+		<div class="ajax"><BOUCLE_reponse(CONDITION){si #ENV{id_forum}}><BOUCLE_parent(FORUMS){id_forum}>#FORMULAIRE_FORUM</BOUCLE_parent></BOUCLE_reponse>#FORMULAIRE_FORUM<//B_reponse></div>
+		</BOUCLE_a>
+	</main>
+</body>
+</html>
