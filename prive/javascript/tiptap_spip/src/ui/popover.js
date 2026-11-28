@@ -13,7 +13,8 @@ export class Popover {
 	/**
 	 * @param {{ editor: import('@tiptap/core').Editor, wrapper: HTMLElement, titre: string,
 	 *           onSubmit: () => boolean|void, parent?: Popover, onClose?: () => void }} options
-	 *        onSubmit renvoie false pour garder le popover ouvert ; editor : celui qui reprend le focus
+	 *        onSubmit renvoie false pour garder le popover ouvert, comme un refus (événement refus) de
+	 *        l'éditeur pendant son exécution ; editor : celui qui reprend le focus
 	 */
 	constructor({ editor, wrapper, titre, className, onSubmit, parent = null, onClose = null }) {
 		this.editor = editor;
@@ -52,7 +53,21 @@ export class Popover {
 		this.form.append(this.erreur, this.actions);
 		this.form.addEventListener('submit', (event) => {
 			event.preventDefault();
-			if (onSubmit() !== false) this.close();
+			// modification refusée par un filtre de l'éditeur (citation courte multiligne, </md> dans un
+			// bloc Markdown) : le popover reste ouvert avec la saisie et affiche le motif
+			let refus = null;
+			const noter = ({ message }) => {
+				refus ??= message;
+			};
+			editor?.on('refus', noter);
+			let resultat;
+			try {
+				resultat = onSubmit();
+			} finally {
+				editor?.off('refus', noter);
+			}
+			if (refus !== null) this.error(refus);
+			else if (resultat !== false) this.close();
 		});
 		this.form.addEventListener('keydown', (event) => {
 			if (event.key === 'Escape') {
