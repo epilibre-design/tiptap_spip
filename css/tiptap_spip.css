@@ -350,7 +350,25 @@ html.tts-plein-ecran :has(.tts-editor--plein-ecran) {
 	display: block;
 }
 
+/* Un modèle inline flottant doit flotter dans le paragraphe, comme dans le rendu SPIP. */
+.tts-model--flottant {
+	display: inline;
+}
+
 .tts-model.ProseMirror-selectednode {
+	outline: 2px solid #1a5fb4;
+}
+
+/* La boîte inline est vide : le contrôle et le contour suivent l'aperçu flottant. */
+.tts-model__flottant {
+	position: relative;
+}
+
+.tts-model--flottant.ProseMirror-selectednode {
+	outline: none;
+}
+
+.tts-model--flottant.ProseMirror-selectednode .tts-model__flottant {
 	outline: 2px solid #1a5fb4;
 }
 

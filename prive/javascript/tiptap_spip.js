@@ -27915,9 +27915,10 @@ var modelView = (ui2) => ({ node: node2, getPos }) => {
     dom.dataset.ttsModel = JSON.stringify(model);
     dom.title = source;
     for (const [nom, valeur] of Object.entries(ariaModele(model))) dom.setAttribute(nom, valeur);
+    dom.append(bouton);
     preview.replaceChildren(chip(source));
     dom.classList.add("tts-model--chargement");
-    dom.classList.remove("tts-model--erreur", "tts-model--vide");
+    dom.classList.remove("tts-model--erreur", "tts-model--vide", "tts-model--flottant");
     const demande = source;
     ui2.previews.get(demande).then(
       (html) => {
@@ -27929,6 +27930,19 @@ var modelView = (ui2) => ({ node: node2, getPos }) => {
           return;
         }
         preview.replaceChildren(fragment);
+        if (!block) {
+          const vue = dom.ownerDocument.defaultView;
+          const flottant = [...preview.children].find((el) => {
+            if (el.matches("img, input, hr, br, area, source, track, wbr, iframe, video, audio, canvas, svg")) return false;
+            const flottement = vue.getComputedStyle(el).cssFloat;
+            return flottement && flottement !== "none";
+          });
+          dom.classList.toggle("tts-model--flottant", Boolean(flottant));
+          if (flottant) {
+            flottant.classList.add("tts-model__flottant");
+            flottant.append(bouton);
+          }
+        }
       },
       () => {
         if (demande !== source) return;

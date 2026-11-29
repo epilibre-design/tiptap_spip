@@ -15,6 +15,9 @@
 
 ### Corrigé
 
+- Les modèles flottants intégrés à un paragraphe (notamment les exergues et les documents
+  alignés à gauche ou à droite) flottent dans la largeur du texte, au lieu d’être enfermés
+  dans une petite boîte d’aperçu (#20).
 - Les documents alignés à gauche ou à droite restent contenus dans l’éditeur, même lorsqu’ils
   constituent tout le contenu (#25).
 - Avec les retours à la ligne automatiques désactivés (`define('_AUTOBR', '')`), l’éditeur affiche
