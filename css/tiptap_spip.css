@@ -186,6 +186,13 @@ html.tts-plein-ecran :has(.tts-editor--plein-ecran) {
 	outline: none;
 }
 
+/* Englober les documents flottants, même lorsqu'ils sont seuls dans le contenu. */
+.tts-content .tts-prosemirror::after {
+	content: "";
+	display: block;
+	clear: both;
+}
+
 /* Avec _AUTOBR vide, le retour source vaut une espace, sauf entre deux vers. */
 .tts-retour-source {
 	white-space: normal;
