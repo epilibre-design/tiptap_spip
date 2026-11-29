@@ -18,6 +18,9 @@
 - Avec les retours à la ligne automatiques désactivés (`define('_AUTOBR', '')`), l’éditeur affiche
   un retour simple comme une espace, comme le site public, et le conserve dans la source (#23). Les
   vers d’une `<poesie>` restent sur des lignes distinctes ; les sauts manuels `_ ` ne changent pas.
+- Les boutons de raccourci de la colonne des documents joints (`<docN>`, `left`, `center`,
+  `right`) insèrent le modèle au curseur de l’éditeur visuel actif, ou à la place de la sélection,
+  au lieu de passer par le porte-plume (#24). En mode source, SPIP traite toujours le clic.
 
 ## [2.0.0-beta] - 2026-11-28
 
