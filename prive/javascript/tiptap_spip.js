@@ -34558,6 +34558,22 @@ function champConfigure(textarea) {
 }
 var MARKDOWN_EDITOR = '[class*="inserer_md_barre"], [data-md-editor-toolbar]';
 var instances = /* @__PURE__ */ new Set();
+function insererDocumentJoint(event) {
+  const bouton = event.target.closest?.("#documents_joints button[onmousedown]");
+  if (!bouton || event.button !== 0) return;
+  const appel = bouton.getAttribute("onmousedown").trim().match(/^barre_inserer\(\s*(['"])(<[^'"<>]+>)\1\s*\);\s*return false;?$/);
+  if (!appel) return;
+  const modele = parseModel(appel[2]);
+  if (!modele) return;
+  for (const instance of instances) {
+    if (instance.mode() === "visual" && document.activeElement === instance.editor.view.dom) {
+      event.preventDefault();
+      event.stopPropagation();
+      poserModele(instance.editor, modele);
+      return;
+    }
+  }
+}
 var observer = null;
 function watchRemovals() {
   if (observer || typeof MutationObserver === "undefined") return;
@@ -34736,6 +34752,7 @@ var Instance = class {
   /** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */
   destroy({ restore = true } = {}) {
     instances.delete(this);
+    if (!instances.size) document.removeEventListener("mousedown", insererDocumentJoint, true);
     if (this.services) this.services.surChangementDepot = null;
     fermerSuggestions({ wrapper: this.wrapper, reason: "destroy" });
     while (Popover.current?.wrapper === this.wrapper) Popover.current.close({ refocus: false });
@@ -34778,7 +34795,10 @@ function tiptap_spip_init(racine = document, { createEditor: createEditor2 = cre
       console.warn("tiptap_spip : \xE9diteur non mont\xE9, le textarea reste en saisie directe", error);
     }
   }
-  if (instances.size) watchRemovals();
+  if (instances.size) {
+    watchRemovals();
+    document.addEventListener("mousedown", insererDocumentJoint, true);
+  }
 }
 function racines(racine) {
   const liste = racine?.jquery || Array.isArray(racine) ? Array.from(racine) : [racine];

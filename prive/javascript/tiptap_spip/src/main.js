@@ -10,6 +10,8 @@ import { servicesALaDemande } from './hosts/aLaDemande.js';
 import { barreDuTextarea, contexte as contexteHote, dansFormulaireModele, espaceDuTextarea } from './hosts/contexte.js';
 import { boutonsDesactives, filtrerBarre } from './editor/boutons.js';
 import { echapperParametre, lireParametre } from './spip/parametre.js';
+import { parseModel } from './spip/models.js';
+import { poserModele } from './ui/ModelPopover.js';
 import { Services } from './services/cvt.js';
 import { catalogueDe } from './ui/catalogue.js';
 import { creerInterface } from './ui/interface.js';
@@ -91,6 +93,24 @@ const MARKDOWN_EDITOR = '[class*="inserer_md_barre"], [data-md-editor-toolbar]';
 
 /** Éditeurs montés dans la page. */
 export const instances = new Set();
+
+/** Les boutons du plugin Médias appellent barre_inserer() sur le champ qui a encore le focus. */
+function insererDocumentJoint(event) {
+	const bouton = event.target.closest?.('#documents_joints button[onmousedown]');
+	if (!bouton || event.button !== 0) return;
+	const appel = bouton.getAttribute('onmousedown').trim().match(/^barre_inserer\(\s*(['"])(<[^'"<>]+>)\1\s*\);\s*return false;?$/);
+	if (!appel) return;
+	const modele = parseModel(appel[2]);
+	if (!modele) return;
+	for (const instance of instances) {
+		if (instance.mode() === 'visual' && document.activeElement === instance.editor.view.dom) {
+			event.preventDefault();
+			event.stopPropagation();
+			poserModele(instance.editor, modele);
+			return;
+		}
+	}
+}
 
 let observer = null;
 
@@ -317,6 +337,7 @@ class Instance {
 	/** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */
 	destroy({ restore = true } = {}) {
 		instances.delete(this);
+		if (!instances.size) document.removeEventListener('mousedown', insererDocumentJoint, true);
 		if (this.services) this.services.surChangementDepot = null;
 		fermerSuggestions({ wrapper: this.wrapper, reason: 'destroy' });
 		// popovers de l'instance (et sous-éditeur d'une note) fermés
@@ -371,7 +392,10 @@ export function tiptap_spip_init(racine = document, { createEditor = defaultCrea
 			console.warn('tiptap_spip : éditeur non monté, le textarea reste en saisie directe', error);
 		}
 	}
-	if (instances.size) watchRemovals();
+	if (instances.size) {
+		watchRemovals();
+		document.addEventListener('mousedown', insererDocumentJoint, true);
+	}
 }
 
 /**

@@ -29,6 +29,30 @@ describe('tiptap_spip_init', () => {
 		expect(document.querySelector('textarea[name=autre]').dataset.ttsMounted).toBeUndefined();
 	});
 
+	it.each(['', '|left', '|center', '|right'])('insère le raccourci du document joint %s dans la sélection visuelle active', (alignement) => {
+		page('<textarea data-tts-toolbar="edition">Premier</textarea><textarea data-tts-toolbar="edition">abc</textarea>');
+		tiptap_spip_init();
+		const [premier, actif] = [...instances];
+		actif.editor.view.focus();
+		actif.editor.commands.setTextSelection({ from: 2, to: 3 });
+		// La colonne des documents peut arriver après le montage, lors d’un rechargement AJAX.
+		document.body.insertAdjacentHTML('beforeend', `<div id="documents_joints"><button
+			onmousedown="barre_inserer('&lt;doc52${alignement}&gt;'); return false;">raccourci</button></div>`);
+		const bouton = document.querySelector('#documents_joints button');
+		const gestionnaireSpip = vi.fn();
+		bouton.onmousedown = gestionnaireSpip;
+		const appuyer = () => bouton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+		expect(appuyer()).toBe(false);
+		actif.bridge.flush();
+		expect(actif.textarea.value).toBe(`a<doc52${alignement}>c`);
+		expect(premier.textarea.value).toBe('Premier');
+		expect(gestionnaireSpip).not.toHaveBeenCalled();
+		actif.toggleMode();
+		actif.textarea.focus();
+		appuyer();
+		expect(gestionnaireSpip).toHaveBeenCalledOnce();
+	});
+
 	it('laisse les textareas de markdown_editor', () => {
 		page('<textarea class="inserer_barre_edition inserer_md_barre_edition">a</textarea><textarea data-tts-toolbar="edition" data-md-editor-toolbar="edition">b</textarea>');
 		tiptap_spip_init();
