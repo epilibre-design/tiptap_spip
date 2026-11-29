@@ -19,6 +19,21 @@ export const corrigerExtension = (extension) => {
 
 const extensionDe = (nom) => corrigerExtension((nom.match(/\.([^.]+)$/)?.[1] ?? '').toLowerCase());
 
+/** Filtre du sélecteur natif, limité aux images annoncées pour ce champ. */
+export function acceptImages(config) {
+	const jetons = new Set();
+	for (const type of config.images) {
+		jetons.add(type);
+		const extension = config.extensions[type];
+		if (!extension) continue;
+		jetons.add(`.${extension}`);
+		for (const [alias, canonique] of Object.entries(CORRECTIONS)) {
+			if (canonique === extension) jetons.add(`.${alias}`);
+		}
+	}
+	return [...jetons].join(',');
+}
+
 /**
  * Arbitrage d'un dépôt : chaque fichier est traité, dans l'ordre, même accompagné de HTML ou de texte.
  * Une image de la liste blanche est renommée comme au collage ; un autre fichier est accepté si son
@@ -33,18 +48,29 @@ const extensionDe = (nom) => corrigerExtension((nom.match(/\.([^.]+)$/)?.[1] ?? 
  *          null : pas de fichier (le dépôt n'est pas pour l'éditeur)
  */
 export function trierDepot(donnees, config) {
-	const fichiers = [...(donnees?.files ?? [])];
+	return trierFichiers(donnees?.files ?? [], config);
+}
+
+export function trierFichiers(fichiers, config, { imagesSeules = false } = {}) {
 	if (!fichiers.length) return null;
 	const envoyer = [];
 	const refuses = [];
 	for (const fichier of fichiers) {
-		const image = config.images.includes(fichier.type);
-		const extension = image ? config.extensions[fichier.type] : extensionDe(fichier.name);
+		let type = fichier.type;
+		if (imagesSeules && type === '') {
+			const extension = extensionDe(fichier.name);
+			type = config.images.find(mime => config.extensions[mime] === extension);
+		}
+		const image = config.images.includes(type);
+		const extension = image ? config.extensions[type] : extensionDe(fichier.name);
 		// limite de medias : _IMG_MAX_SIZE pour les extensions qu'il borne ainsi (svg, swf…), _DOC_MAX_SIZE sinon
 		const taille = image || config.documents_limite_image.includes(extension) ? config.taille_image : config.taille_document;
-		if (!image && !config.documents.includes(extension)) refuses.push({ fichier, raison: 'type' });
+		if (!image && (imagesSeules || !config.documents.includes(extension))) refuses.push({ fichier, raison: 'type' });
 		else if (taille && fichier.size > taille) refuses.push({ fichier, raison: 'taille' });
-		else envoyer.push(image ? nommer(fichier, new Date(), config.extensions) : fichier);
+		else if (image) {
+			const original = type === fichier.type ? fichier : new File([fichier], fichier.name, { type, lastModified: fichier.lastModified });
+			envoyer.push(nommer(original, new Date(), config.extensions));
+		} else envoyer.push(fichier);
 	}
 	return { envoyer, refuses };
 }
