@@ -13,6 +13,12 @@
   existant n’est pas restreint. Gras et italique restent toujours affichés, le mode source aussi
   dans l’espace privé.
 
+### Corrigé
+
+- Avec les retours à la ligne automatiques désactivés (`define('_AUTOBR', '')`), l’éditeur affiche
+  un retour simple comme une espace, comme le site public, et le conserve dans la source (#23). Les
+  vers d’une `<poesie>` restent sur des lignes distinctes ; les sauts manuels `_ ` ne changent pas.
+
 ## [2.0.0-beta] - 2026-11-28
 
 ### Rupture de compatibilité
