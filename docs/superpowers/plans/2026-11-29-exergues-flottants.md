@@ -8,7 +8,7 @@ Contraintes : aucune classe spécifique à Exergues dans le correctif ; préserv
 - [x] Corriger l’enveloppe et sa réinitialisation lors du changement de modèle.
 - [x] Vérifier docN left/right/center, les modèles non flottants, la source, le redimensionnement et Modifier.
 - [x] Tests JavaScript, bundles, changelog, relecture.
-- [ ] Commit, push et MR vers main pour review.
+- [x] Commit, push et MR vers main pour review.
 
 ## Validation
 
@@ -24,3 +24,5 @@ Contraintes : aucune classe spécifique à Exergues dans le correctif ; préserv
 - Au changement de modèle, le bouton revient dans l’enveloppe avant remplacement de l’aperçu ; un modèle non flottant retrouve son affichage inline-block.
 - Les racines remplacées ou sans contenu affichable (image directe, iframe, etc.) gardent leur comportement antérieur : elles ne peuvent pas héberger le bouton. Les modèles standards de documents utilisent un conteneur div et bénéficient du correctif.
 - Validation finale des navigateurs : 36 tests réussis (12 par moteur).
+
+MR de review : https://git.spip.net/spip-contrib-extensions/tiptap_spip/-/merge_requests/74
