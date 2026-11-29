@@ -47,9 +47,11 @@ export const modelView = (ui) => ({ node, getPos }) => {
 		dom.dataset.ttsModel = JSON.stringify(model);
 		dom.title = source;
 		for (const [nom, valeur] of Object.entries(ariaModele(model))) dom.setAttribute(nom, valeur);
+		// Le bouton peut être ancré dans la racine flottante du précédent aperçu.
+		dom.append(bouton);
 		preview.replaceChildren(chip(source));
 		dom.classList.add('tts-model--chargement');
-		dom.classList.remove('tts-model--erreur', 'tts-model--vide');
+		dom.classList.remove('tts-model--erreur', 'tts-model--vide', 'tts-model--flottant');
 		const demande = source;
 		ui.previews.get(demande).then(
 			(html) => {
@@ -61,6 +63,22 @@ export const modelView = (ui) => ({ node, getPos }) => {
 					return;
 				}
 				preview.replaceChildren(fragment);
+				// inline-block enfermerait les flottants dans une boîte rétrécie au contenu.
+				// Lire le rendu réel, sans dépendre des classes d'un plugin de modèles.
+				if (!block) {
+					const vue = dom.ownerDocument.defaultView;
+					const flottant = [...preview.children].find((el) => {
+						// Ces racines ne peuvent pas héberger le contrôle dans une boîte visible.
+						if (el.matches('img, input, hr, br, area, source, track, wbr, iframe, video, audio, canvas, svg')) return false;
+						const flottement = vue.getComputedStyle(el).cssFloat;
+						return flottement && flottement !== 'none';
+					});
+					dom.classList.toggle('tts-model--flottant', Boolean(flottant));
+					if (flottant) {
+						flottant.classList.add('tts-model__flottant');
+						flottant.append(bouton);
+					}
+				}
 			},
 			() => {
 				if (demande !== source) return;
