@@ -30,6 +30,7 @@ const ICONES = {
 	glossaire: 'book-2-line',
 	abbr: 'text-snippet',
 	modele: 'puzzle-line',
+	ajouterImage: 'image-add-line',
 	multi: 'translate-2',
 	chevronBas: 'arrow-down-s-line',
 	alignement: 'align-left',

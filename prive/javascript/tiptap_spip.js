@@ -21799,6 +21799,7 @@ var DEFAUTS = {
   mode_source: "Source",
   lien: "Lien",
   modele: "Mod\xE8le",
+  ajouter_image: "Ajouter une image",
   lien_cible: "Cible (art12, rub3, https://\u2026)",
   lien_rechercher: "Rechercher un contenu",
   lien_bulle: "Bulle d\u2019aide",
@@ -29504,6 +29505,7 @@ var ICONES = {
   glossaire: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M21 18H6C5.44772 18 5 18.4477 5 19C5 19.5523 5.44772 20 6 20H21V22H6C4.34315 22 3 20.6569 3 19V4C3 2.89543 3.89543 2 5 2H21V18ZM5 16.05C5.16156 16.0172 5.32877 16 5.5 16H19V4H5V16.05ZM16 9H8V7H16V9Z"/></svg>',
   abbr: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4C2 3.44772 2.44772 3 3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4ZM4 5V19H20V5H4ZM7 8H17V11H15V10H13V14H14.5V16H9.5V14H11V10H9V11H7V8Z"/></svg>',
   modele: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5C7 2.79086 8.79086 1 11 1C13.2091 1 15 2.79086 15 5H18C18.5523 5 19 5.44772 19 6V9C21.2091 9 23 10.7909 23 13C23 15.2091 21.2091 17 19 17V20C19 20.5523 18.5523 21 18 21H4C3.44772 21 3 20.5523 3 20V6C3 5.44772 3.44772 5 4 5H7ZM11 3C9.89543 3 9 3.89543 9 5C9 5.23554 9.0403 5.45952 9.11355 5.66675C9.22172 5.97282 9.17461 6.31235 8.98718 6.57739C8.79974 6.84243 8.49532 7 8.17071 7H5V19H17V15.8293C17 15.5047 17.1576 15.2003 17.4226 15.0128C17.6877 14.8254 18.0272 14.7783 18.3332 14.8865C18.5405 14.9597 18.7645 15 19 15C20.1046 15 21 14.1046 21 13C21 11.8954 20.1046 11 19 11C18.7645 11 18.5405 11.0403 18.3332 11.1135C18.0272 11.2217 17.6877 11.1746 17.4226 10.9872C17.1576 10.7997 17 10.4953 17 10.1707V7H13.8293C13.5047 7 13.2003 6.84243 13.0128 6.57739C12.8254 6.31235 12.7783 5.97282 12.8865 5.66675C12.9597 5.45952 13 5.23555 13 5C13 3.89543 12.1046 3 11 3Z"/></svg>',
+  ajouterImage: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M21 15V18H24V20H21V23H19V20H16V18H19V15H21ZM21.0082 3C21.556 3 22 3.44495 22 3.9934V13H20V5H4V18.999L14 9L17 12V14.829L14 11.8284L6.827 19H14V21H2.9918C2.44405 21 2 20.5551 2 20.0066V3.9934C2 3.44476 2.45531 3 2.9918 3H21.0082ZM8 7C9.10457 7 10 7.89543 10 9C10 10.1046 9.10457 11 8 11C6.89543 11 6 10.1046 6 9C6 7.89543 6.89543 7 8 7Z"/></svg>',
   multi: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M18.5 10L22.9 21H20.745L19.544 18H15.454L14.255 21H12.101L16.5 10H18.5ZM10 2V4H16V6L14.0322 6.0006C13.2425 8.36616 11.9988 10.5057 10.4115 12.301C11.1344 12.9457 11.917 13.5176 12.7475 14.0079L11.9969 15.8855C10.9237 15.2781 9.91944 14.5524 8.99961 13.7249C7.21403 15.332 5.10914 16.5553 2.79891 17.2734L2.26257 15.3442C4.2385 14.7203 6.04543 13.6737 7.59042 12.3021C6.46277 11.0281 5.50873 9.57985 4.76742 8.00028L7.00684 8.00037C7.57018 9.03885 8.23979 10.0033 8.99967 10.877C10.2283 9.46508 11.2205 7.81616 11.9095 6.00101L2 6V4H8V2H10ZM17.5 12.8852L16.253 16H18.745L17.5 12.8852Z"/></svg>',
   chevronBas: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z"/></svg>',
   alignement: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M3 4H21V6H3V4ZM3 19H17V21H3V19ZM3 14H21V16H3V14ZM3 9H17V11H3V9Z"/></svg>',
@@ -29840,18 +29842,38 @@ var corrigerExtension = (extension) => {
   return CORRECTIONS[e] ?? e;
 };
 var extensionDe = (nom) => corrigerExtension((nom.match(/\.([^.]+)$/)?.[1] ?? "").toLowerCase());
-function trierDepot(donnees, config2) {
-  const fichiers = [...donnees?.files ?? []];
+function acceptImages(config2) {
+  const jetons = /* @__PURE__ */ new Set();
+  for (const type of config2.images) {
+    jetons.add(type);
+    const extension = config2.extensions[type];
+    if (!extension) continue;
+    jetons.add(`.${extension}`);
+    for (const [alias, canonique] of Object.entries(CORRECTIONS)) {
+      if (canonique === extension) jetons.add(`.${alias}`);
+    }
+  }
+  return [...jetons].join(",");
+}
+function trierFichiers(fichiers, config2, { imagesSeules = false } = {}) {
   if (!fichiers.length) return null;
   const envoyer = [];
   const refuses = [];
   for (const fichier of fichiers) {
-    const image = config2.images.includes(fichier.type);
-    const extension = image ? config2.extensions[fichier.type] : extensionDe(fichier.name);
+    let type = fichier.type;
+    if (imagesSeules && type === "") {
+      const extension2 = extensionDe(fichier.name);
+      type = config2.images.find((mime) => config2.extensions[mime] === extension2);
+    }
+    const image = config2.images.includes(type);
+    const extension = image ? config2.extensions[type] : extensionDe(fichier.name);
     const taille = image || config2.documents_limite_image.includes(extension) ? config2.taille_image : config2.taille_document;
-    if (!image && !config2.documents.includes(extension)) refuses.push({ fichier, raison: "type" });
+    if (!image && (imagesSeules || !config2.documents.includes(extension))) refuses.push({ fichier, raison: "type" });
     else if (taille && fichier.size > taille) refuses.push({ fichier, raison: "taille" });
-    else envoyer.push(image ? nommer(fichier, /* @__PURE__ */ new Date(), config2.extensions) : fichier);
+    else if (image) {
+      const original = type === fichier.type ? fichier : new File([fichier], fichier.name, { type, lastModified: fichier.lastModified });
+      envoyer.push(nommer(original, /* @__PURE__ */ new Date(), config2.extensions));
+    } else envoyer.push(fichier);
   }
   return { envoyer, refuses };
 }
@@ -29866,10 +29888,10 @@ var DepotFichiers = class {
   /**
    * @param {{ wrapper: HTMLElement, editor: import('@tiptap/core').Editor,
    *           envois: import('./envois.js').Envois, services: () => ?import('../services/cvt.js').Services,
-   *           mode: () => 'visual'|'source', signaler: (texte: string) => void }} options
+   *           mode: () => 'visual'|'source', focus: () => void, signaler: (texte: string) => void }} options
    */
-  constructor({ wrapper, editor, envois, services, mode, signaler }) {
-    Object.assign(this, { wrapper, editor, envois, services, mode, signaler });
+  constructor({ wrapper, editor, envois, services, mode, focus: focus2, signaler }) {
+    Object.assign(this, { wrapper, editor, envois, services, mode, focus: focus2, signaler });
     this.onSurvol = (event) => {
       if (glisserEnCours.interne || !porteFichiers(event)) return;
       event.preventDefault();
@@ -29923,12 +29945,36 @@ var DepotFichiers = class {
     return services?.available ? services.depot() : null;
   }
   deposer(event) {
+    this.traiter(event.dataTransfer?.files ?? [], { event });
+  }
+  choisirImages() {
+    const config2 = this.configuration();
+    if (this.detruit || !config2?.images.length) return;
+    if (!this.champ) {
+      const champ = document.createElement("input");
+      champ.type = "file";
+      champ.hidden = true;
+      champ.multiple = true;
+      champ.onchange = () => {
+        this.traiter(champ.files, { imagesSeules: true });
+        champ.value = "";
+        this.focus();
+      };
+      champ.oncancel = this.focus;
+      this.wrapper.append(champ);
+      this.champ = champ;
+    }
+    this.champ.accept = acceptImages(config2);
+    this.champ.value = "";
+    this.champ.click();
+  }
+  traiter(fichiers, { event, imagesSeules = false }) {
     const config2 = this.configuration();
     if (!config2) {
       this.signaler(label("depot_indisponible"));
       return;
     }
-    const tri = trierDepot(event.dataTransfer, config2);
+    const tri = trierFichiers(fichiers, config2, { imagesSeules });
     if (!tri) return;
     this.envois.signalerRefus(tri.refuses);
     if (!tri.envoyer.length) return;
@@ -29941,17 +29987,21 @@ var DepotFichiers = class {
    */
   position(event) {
     const { view } = this.editor;
-    const trouve = view.dom.contains(event.target) ? view.posAtCoords({ left: event.clientX, top: event.clientY }) : null;
-    if (!trouve) return view.state.selection.to;
-    const $pos = view.state.doc.resolve(trouve.pos);
+    const trouve = event && view.dom.contains(event.target) ? view.posAtCoords({ left: event.clientX, top: event.clientY }) : null;
+    const $pos = trouve ? view.state.doc.resolve(trouve.pos) : view.state.selection.$to;
     for (let d = $pos.depth; d > 0; d--) {
       if ($pos.node(d).type.spec.code) return $pos.after(d);
     }
-    return trouve.pos;
+    return $pos.pos;
   }
   destroy() {
     if (this.detruit) return;
     this.detruit = true;
+    if (this.champ) {
+      this.champ.onchange = null;
+      this.champ.oncancel = null;
+      this.champ.remove();
+    }
     this.survol(false);
     this.wrapper.removeEventListener("dragenter", this.onSurvol, true);
     this.wrapper.removeEventListener("dragover", this.onSurvol, true);
@@ -30019,6 +30069,7 @@ var Services = class _Services {
     this.xhr = xhr;
     this.available = true;
     this.queue = Promise.resolve();
+    this.surChangementDepot = null;
   }
   /**
    * Collage et dépôt de fichiers (spec 10 §6) : configuration annoncée par charger() sur le formulaire
@@ -30074,9 +30125,11 @@ var Services = class _Services {
     }
     if (!reponse) {
       this.available = false;
+      this.surChangementDepot?.();
       throw new ServiceUnavailable();
     }
     form.replaceWith(document.importNode(reponse.form, true));
+    if (form.dataset.ttsDepot !== reponse.form.dataset.ttsDepot) this.surChangementDepot?.();
     if (reponse.erreurs) throw new ServiceError(reponse.erreurs);
     return reponse.resultat;
   }
@@ -34014,6 +34067,7 @@ var barres_default = {
     "glossaire",
     "abbr",
     "modele",
+    "ajouterImage",
     "|",
     "alignement",
     "tableau",
@@ -34027,7 +34081,7 @@ var barres_default = {
     "source",
     "pleinEcran"
   ],
-  forum: ["gras", "italique", "lien", "|", "citation", "liste", "code", "emoji", "|", "source"],
+  forum: ["gras", "italique", "lien", "ajouterImage", "|", "citation", "liste", "code", "emoji", "|", "source"],
   minimale: ["gras", "italique", "lien", "emoji", "|", "source"],
   modele: ["gras", "italique", "exposant", "|", "liste", "citation", "|", "source"]
 };
@@ -34152,6 +34206,12 @@ var COMPOSANTS = {
       return !/[[\]<>]/.test(editor.state.doc.textBetween(from2, to, " "));
     }
   }),
+  ajouterImage: ({ instance }) => {
+    const element2 = boutonOutil({ nom: "ajouterImage", libelle: label("ajouter_image"), action: () => instance.depot.choisirImages() });
+    return { element: element2, source: true, maj: () => {
+      element2.hidden = !instance?.depot?.configuration()?.images?.length;
+    } };
+  },
   abbr: popover("abbr", "openAbbr"),
   // avec le catalogue du plugin Insérer modèles : menu catalogue ou saisie brute (spec 05 §3)
   modele: (ctx) => ctx.ui.catalogue ? menuOutil({
@@ -34521,6 +34581,10 @@ var Instance = class {
     this.servicesPrets = this.services ? Promise.resolve(this.services) : servicesALaDemande(textarea, contexte2(textarea), { signal: this.chargement.signal });
     this.servicesPrets.then((s) => {
       this.services = s;
+      if (instances.has(this)) {
+        if (s) s.surChangementDepot = this.majBarre;
+        this.toolbar.maj();
+      }
     });
     this.ui = creerInterface({ editor: () => this.editor, wrapper: this.wrapper, services: this.servicesPrets, catalogue: catalogueDe(textarea) });
     const nomBarre = barreDuTextarea(textarea);
@@ -34581,6 +34645,7 @@ var Instance = class {
       wrapper: this.wrapper,
       editor: this.editor,
       envois: this.envois,
+      focus: () => (this.bridge.mode === "source" ? textarea : this.editor.view).focus(),
       services: () => this.services,
       mode: () => this.bridge.mode,
       signaler: (texte2) => this.etat.signaler(texte2)
@@ -34661,6 +34726,7 @@ var Instance = class {
   /** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */
   destroy({ restore = true } = {}) {
     instances.delete(this);
+    if (this.services) this.services.surChangementDepot = null;
     fermerSuggestions({ wrapper: this.wrapper, reason: "destroy" });
     while (Popover.current?.wrapper === this.wrapper) Popover.current.close({ refocus: false });
     this.notes.destroy();

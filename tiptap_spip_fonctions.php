@@ -59,7 +59,7 @@ const TIPTAP_SPIP_LIBELLES_BOUTONS = [
 	'annuler' => 'outil_annuler', 'retablir' => 'outil_retablir',
 	'titre' => 'outil_titre', 'liste' => 'outil_liste', 'citation' => 'outil_citation', 'poesie' => 'outil_poesie', 'cadre' => 'outil_cadre',
 	'gras' => 'gras', 'italique' => 'italique', 'barre' => 'outil_barre', 'exposant' => 'outil_exposant', 'indice' => 'outil_indice', 'code' => 'outil_code',
-	'lien' => 'lien', 'note' => 'note', 'glossaire' => 'glossaire', 'abbr' => 'abbr', 'modele' => 'modele',
+	'lien' => 'lien', 'note' => 'note', 'glossaire' => 'glossaire', 'abbr' => 'abbr', 'modele' => 'modele', 'ajouterImage' => 'ajouter_image',
 	'alignement' => 'outil_alignement', 'tableau' => 'outil_tableau', 'guillemets' => 'outil_guillemets', 'caracteres' => 'outil_caracteres', 'emoji' => 'emoji',
 	'multi' => 'multi', 'langues' => 'langue_affichee',
 	'source' => 'mode_source', 'pleinEcran' => 'outil_plein_ecran',

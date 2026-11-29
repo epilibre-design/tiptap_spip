@@ -3,12 +3,12 @@
 		"annuler", "retablir", "|",
 		"titre", "liste", "citation", "poesie", "cadre", "|",
 		"gras", "italique", "barre", "exposant", "indice", "code", "|",
-		"lien", "note", "glossaire", "abbr", "modele", "|",
+		"lien", "note", "glossaire", "abbr", "modele", "ajouterImage", "|",
 		"alignement", "tableau", "guillemets", "caracteres", "emoji", "|",
 		"multi", "langues", "|",
 		"source", "pleinEcran"
 	],
-	"forum": ["gras", "italique", "lien", "|", "citation", "liste", "code", "emoji", "|", "source"],
+	"forum": ["gras", "italique", "lien", "ajouterImage", "|", "citation", "liste", "code", "emoji", "|", "source"],
 	"minimale": ["gras", "italique", "lien", "emoji", "|", "source"],
 	"modele": ["gras", "italique", "exposant", "|", "liste", "citation", "|", "source"]
 }

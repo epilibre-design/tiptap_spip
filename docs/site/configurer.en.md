@@ -16,9 +16,9 @@ editor in those contexts too. The **Crayons** plugin must also be active for the
 
 ## Enable or disable file uploads
 
-In the **Documents** section, **Paste images and drop documents** is selected by default. Leave
-it selected to allow image pasting and file dropping in fields using the editor. Clear it to
-disable both features, then save the settings. This setting also applies to the editor inside
+In the **Documents** section, **Outside forums, choose or paste images and drop documents** is selected by default. Leave
+it selected to show **Add an image** and allow image pasting and file dropping in the editor.
+Clear it to disable these features, then save the settings. Public forums use their own upload settings. This setting also applies to the editor inside
 Crayons; it does not disable Crayons' own upload feature.
 
 Uploaded files are attached to the edited object and inserted into the text as `<docN>`

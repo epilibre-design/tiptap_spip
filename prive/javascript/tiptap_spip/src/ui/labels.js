@@ -11,6 +11,7 @@ export const DEFAUTS = {
 	mode_source: 'Source',
 	lien: 'Lien',
 	modele: 'Modèle',
+	ajouter_image: 'Ajouter une image',
 	lien_cible: 'Cible (art12, rub3, https://…)',
 	lien_rechercher: 'Rechercher un contenu',
 	lien_bulle: 'Bulle d’aide',

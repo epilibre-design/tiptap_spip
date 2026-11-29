@@ -36,6 +36,12 @@ const touche = (cible, key) => cible.dispatchEvent(new KeyboardEvent('keydown', 
 const tabulables = (element) => [...element.querySelectorAll('[tabindex="0"]')];
 
 describe('construction', () => {
+	it('place le sélecteur après Modèle ou Lien selon la barre', () => {
+		expect(BARRES.edition[BARRES.edition.indexOf('modele') + 1]).toBe('ajouterImage');
+		expect(BARRES.forum[BARRES.forum.indexOf('lien') + 1]).toBe('ajouterImage');
+		expect(BARRES.minimale).not.toContain('ajouterImage');
+		expect(BARRES.modele).not.toContain('ajouterImage');
+	});
 	it('barre edition dans l\'ordre déclaré, séparateurs, role toolbar', () => {
 		const { element } = barre('edition');
 		expect(element.getAttribute('role')).toBe('toolbar');

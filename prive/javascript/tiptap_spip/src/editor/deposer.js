@@ -19,6 +19,21 @@ export const corrigerExtension = (extension) => {
 
 const extensionDe = (nom) => corrigerExtension((nom.match(/\.([^.]+)$/)?.[1] ?? '').toLowerCase());
 
+/** Filtre du sélecteur natif, limité aux images annoncées pour ce champ. */
+export function acceptImages(config) {
+	const jetons = new Set();
+	for (const type of config.images) {
+		jetons.add(type);
+		const extension = config.extensions[type];
+		if (!extension) continue;
+		jetons.add(`.${extension}`);
+		for (const [alias, canonique] of Object.entries(CORRECTIONS)) {
+			if (canonique === extension) jetons.add(`.${alias}`);
+		}
+	}
+	return [...jetons].join(',');
+}
+
 /**
  * Arbitrage d'un dépôt : chaque fichier est traité, dans l'ordre, même accompagné de HTML ou de texte.
  * Une image de la liste blanche est renommée comme au collage ; un autre fichier est accepté si son
@@ -33,18 +48,29 @@ const extensionDe = (nom) => corrigerExtension((nom.match(/\.([^.]+)$/)?.[1] ?? 
  *          null : pas de fichier (le dépôt n'est pas pour l'éditeur)
  */
 export function trierDepot(donnees, config) {
-	const fichiers = [...(donnees?.files ?? [])];
+	return trierFichiers(donnees?.files ?? [], config);
+}
+
+export function trierFichiers(fichiers, config, { imagesSeules = false } = {}) {
 	if (!fichiers.length) return null;
 	const envoyer = [];
 	const refuses = [];
 	for (const fichier of fichiers) {
-		const image = config.images.includes(fichier.type);
-		const extension = image ? config.extensions[fichier.type] : extensionDe(fichier.name);
+		let type = fichier.type;
+		if (imagesSeules && type === '') {
+			const extension = extensionDe(fichier.name);
+			type = config.images.find(mime => config.extensions[mime] === extension);
+		}
+		const image = config.images.includes(type);
+		const extension = image ? config.extensions[type] : extensionDe(fichier.name);
 		// limite de medias : _IMG_MAX_SIZE pour les extensions qu'il borne ainsi (svg, swf…), _DOC_MAX_SIZE sinon
 		const taille = image || config.documents_limite_image.includes(extension) ? config.taille_image : config.taille_document;
-		if (!image && !config.documents.includes(extension)) refuses.push({ fichier, raison: 'type' });
+		if (!image && (imagesSeules || !config.documents.includes(extension))) refuses.push({ fichier, raison: 'type' });
 		else if (taille && fichier.size > taille) refuses.push({ fichier, raison: 'taille' });
-		else envoyer.push(image ? nommer(fichier, new Date(), config.extensions) : fichier);
+		else if (image) {
+			const original = type === fichier.type ? fichier : new File([fichier], fichier.name, { type, lastModified: fichier.lastModified });
+			envoyer.push(nommer(original, new Date(), config.extensions));
+		} else envoyer.push(fichier);
 	}
 	return { envoyer, refuses };
 }
@@ -81,10 +107,10 @@ export class DepotFichiers {
 	/**
 	 * @param {{ wrapper: HTMLElement, editor: import('@tiptap/core').Editor,
 	 *           envois: import('./envois.js').Envois, services: () => ?import('../services/cvt.js').Services,
-	 *           mode: () => 'visual'|'source', signaler: (texte: string) => void }} options
+	 *           mode: () => 'visual'|'source', focus: () => void, signaler: (texte: string) => void }} options
 	 */
-	constructor({ wrapper, editor, envois, services, mode, signaler }) {
-		Object.assign(this, { wrapper, editor, envois, services, mode, signaler });
+	constructor({ wrapper, editor, envois, services, mode, focus, signaler }) {
+		Object.assign(this, { wrapper, editor, envois, services, mode, focus, signaler });
 		this.onSurvol = (event) => {
 			if (glisserEnCours.interne || !porteFichiers(event)) return;
 			event.preventDefault();
@@ -150,12 +176,39 @@ export class DepotFichiers {
 	}
 
 	deposer(event) {
+		this.traiter(event.dataTransfer?.files ?? [], { event });
+	}
+
+	choisirImages() {
+		const config = this.configuration();
+		if (this.detruit || !config?.images.length) return;
+		if (!this.champ) {
+			const champ = document.createElement('input');
+			champ.type = 'file';
+			champ.hidden = true;
+			champ.multiple = true;
+			champ.onchange = () => {
+				this.traiter(champ.files, { imagesSeules: true });
+				// fichiers déjà transmis : le champ, dans le formulaire hôte, ne doit pas rester renseigné
+				champ.value = '';
+				this.focus();
+			};
+			champ.oncancel = this.focus;
+			this.wrapper.append(champ);
+			this.champ = champ;
+		}
+		this.champ.accept = acceptImages(config);
+		this.champ.value = '';
+		this.champ.click();
+	}
+
+	traiter(fichiers, { event, imagesSeules = false }) {
 		const config = this.configuration();
 		if (!config) {
 			this.signaler(label('depot_indisponible'));
 			return;
 		}
-		const tri = trierDepot(event.dataTransfer, config);
+		const tri = trierFichiers(fichiers, config, { imagesSeules });
 		if (!tri) return;
 		this.envois.signalerRefus(tri.refuses);
 		if (!tri.envoyer.length) return;
@@ -169,18 +222,22 @@ export class DepotFichiers {
 	 */
 	position(event) {
 		const { view } = this.editor;
-		const trouve = view.dom.contains(event.target) ? view.posAtCoords({ left: event.clientX, top: event.clientY }) : null;
-		if (!trouve) return view.state.selection.to;
-		const $pos = view.state.doc.resolve(trouve.pos);
+		const trouve = event && view.dom.contains(event.target) ? view.posAtCoords({ left: event.clientX, top: event.clientY }) : null;
+		const $pos = trouve ? view.state.doc.resolve(trouve.pos) : view.state.selection.$to;
 		for (let d = $pos.depth; d > 0; d--) {
 			if ($pos.node(d).type.spec.code) return $pos.after(d);
 		}
-		return trouve.pos;
+		return $pos.pos;
 	}
 
 	destroy() {
 		if (this.detruit) return;
 		this.detruit = true;
+		if (this.champ) {
+			this.champ.onchange = null;
+			this.champ.oncancel = null;
+			this.champ.remove();
+		}
 		this.survol(false);
 		this.wrapper.removeEventListener('dragenter', this.onSurvol, true);
 		this.wrapper.removeEventListener('dragover', this.onSurvol, true);

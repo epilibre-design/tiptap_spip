@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { corrigerExtension, trierDepot } from '../../src/editor/deposer.js';
+import { acceptImages, trierFichiers, corrigerExtension, trierDepot } from '../../src/editor/deposer.js';
 import { createEditor } from '../../src/editor/createEditor.js';
 import { instances, tiptap_spip_init } from '../../src/main.js';
 
@@ -11,6 +11,30 @@ const depot = (files, { html = '', texte = '' } = {}) => ({ files, getData: (t) 
 describe('corrigerExtension (corriger_extension de SPIP)', () => {
 	it('jpeg → jpg, htm → html, tiff → tif, aif → aiff, mpeg → mpg ; autres inchangées', () => {
 		expect(['jpeg', 'htm', 'tiff', 'aif', 'mpeg', 'pdf'].map(corrigerExtension)).toEqual(['jpg', 'html', 'tif', 'aiff', 'mpg', 'pdf']);
+	});
+});
+
+describe('sélection des images annoncées', () => {
+	const jpeg = { ...CONFIG, images: ['image/jpeg'] };
+	it('filtre les extensions et leurs alias par MIME annoncé', () => {
+		expect(acceptImages(jpeg)).toBe('image/jpeg,.jpg,.jpeg');
+		expect(acceptImages({ ...CONFIG, images: [] })).toBe('');
+	});
+
+	it('résout le MIME vide, garde les octets et applique la limite image', async () => {
+		const photo = new File(['abc'], 'PHOTO.JPEG', { lastModified: 10 });
+		const pdf = fichier('x.pdf', 'application/pdf');
+		const grand = fichier('grand.jpg', '', 1001);
+		const faux = fichier('faux.jpg', 'application/pdf');
+		const png = fichier('x.png', '');
+		const tri = trierFichiers([photo, pdf, grand, faux, png, fichier('fin.jpg', 'image/jpeg')], jpeg, { imagesSeules: true });
+		expect(tri.refuses).toEqual([pdf, grand, faux, png].map((fichier) => ({ fichier, raison: fichier === grand ? 'taille' : 'type' })));
+		expect(tri.envoyer.map(f => f.name)).toEqual(['PHOTO.jpg', 'fin.jpg']);
+		expect(tri.envoyer[0]).toMatchObject({ type: 'image/jpeg', lastModified: 10 });
+		const lecteur = new FileReader();
+		const contenu = new Promise(resolve => { lecteur.onload = () => resolve(lecteur.result); });
+		lecteur.readAsText(tri.envoyer[0]);
+		expect(await contenu).toBe('abc');
 	});
 });
 
@@ -299,6 +323,7 @@ describe('glisser interne (spec durcissement, O1)', () => {
 		document.body.innerHTML = '<form><textarea class="inserer_barre_edition" name="a">A</textarea></form><form><textarea class="inserer_barre_edition" name="b">B</textarea></form>';
 		tiptap_spip_init();
 		const [a, b] = [...instances];
+		a.editor.view.posAtCoords = () => null;
 		const s = services({ id_document: 1, raccourci: 'doc1' });
 		a.services = services();
 		b.services = s;
@@ -360,6 +385,7 @@ describe('glisser interne (spec durcissement, O1)', () => {
 		document.body.innerHTML = '<form><textarea class="inserer_barre_edition" name="a">A</textarea></form><form><textarea class="inserer_barre_edition" name="b">B</textarea></form>';
 		tiptap_spip_init();
 		const [a, b] = [...instances];
+		a.editor.view.posAtCoords = () => null;
 		b.toggleMode({ focus: false });
 		debut(a.editor.view.dom);
 		expect(glisserTexte(b.textarea, 'drop').defaultPrevented).toBe(false);
@@ -392,5 +418,58 @@ describe('glisser interne (spec durcissement, O1)', () => {
 		} finally {
 			retraits.mockRestore();
 		}
+	});
+});
+
+describe('sélecteur de fichiers', () => {
+	it('réutilise le champ pour le même fichier et relit les formats à la validation', () => {
+		const instance = monterInstance('Texte', services());
+		const lancer = vi.spyOn(instance.envois, 'lancer').mockImplementation(() => {});
+		const image = fichier('photo.png', 'image/png');
+		instance.depot.choisirImages();
+		const champ = instance.wrapper.querySelector('input[type=file]');
+		Object.defineProperty(champ, 'files', { value: [image] });
+		// jsdom ne renseigne pas value quand on simule le FileList.
+		Object.defineProperty(champ, 'value', { writable: true, value: 'photo.png' });
+		champ.dispatchEvent(new Event('change'));
+		// vidé après traitement : le formulaire hôte ne garde pas de champ fichier renseigné
+		expect(champ.value).toBe('');
+		champ.value = 'photo.png';
+		instance.depot.choisirImages();
+		expect(champ.value).toBe('');
+		champ.dispatchEvent(new Event('change'));
+		expect(lancer).toHaveBeenCalledTimes(2);
+		instance.depot.choisirImages();
+		instance.services.depot = () => ({ ...CONFIG, images: [] });
+		champ.dispatchEvent(new Event('change'));
+		expect(instance.etat.message.textContent).toContain('photo.png');
+		expect(document.activeElement).toBe(instance.editor.view.dom);
+		expect(lancer).toHaveBeenCalledTimes(2);
+	});
+
+	it.each(['source', 'visual'])('relit la sélection, restaure le focus et ignore les événements après destruction (%s)', (mode) => {
+		const instance = monterInstance('<code class="php">\nabcdef\n</code>', services(), { mode });
+		const lancer = vi.spyOn(instance.envois, 'lancer').mockImplementation(() => {});
+		const refus = vi.spyOn(instance.envois, 'signalerRefus');
+		const cible = mode === 'visual' ? instance.editor.view.dom : instance.textarea;
+		instance.depot.choisirImages();
+		const champ = instance.wrapper.querySelector('input[type=file]');
+		expect(champ.multiple).toBe(true);
+		expect(champ.accept).toBe(acceptImages(CONFIG));
+		champ.dispatchEvent(new Event('cancel'));
+		expect(document.activeElement).toBe(cible);
+		instance.depot.choisirImages();
+		if (mode === 'visual') instance.editor.commands.setTextSelection(3);
+		else instance.textarea.setSelectionRange(1, 3);
+		const pdf = fichier('a.pdf', 'application/pdf');
+		Object.defineProperty(champ, 'files', { value: [pdf, fichier('a.png', 'image/png'), fichier('b.png', 'image/png')] });
+		champ.dispatchEvent(new Event('change'));
+		expect(lancer.mock.calls[0][0].map(f => f.name)).toEqual(['a.png', 'b.png']);
+		expect(lancer.mock.calls[0].slice(1)).toEqual([mode, mode === 'visual' ? instance.editor.state.doc.firstChild.nodeSize : undefined]);
+		expect(refus).toHaveBeenCalledWith([{ fichier: pdf, raison: 'type' }]);
+		expect(document.activeElement).toBe(cible);
+		instance.destroy();
+		champ.dispatchEvent(new Event('change'));
+		expect(lancer).toHaveBeenCalledTimes(1);
 	});
 });

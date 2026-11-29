@@ -9,9 +9,19 @@ text.
 ![An image added to the visual editing area](../medias/demo_dragdrop.en.png)
 
 !!! note "Before you start"
-    Check that **Paste images and drop documents** is enabled in the
+    Check that **Outside forums, choose or paste images and drop documents** is enabled in the
     [editor settings](../configurer.md#enable-or-disable-file-uploads). You also need permission to attach documents to the
     article. Accepted file types and size limits depend on the site's settings.
+
+## Choose images from the toolbar
+
+Place the cursor or select text, then activate **Add an image** after **Model**. Choose one or more
+files. In visual and source mode, the images are inserted in order after the selection. In visual
+mode, a selection ending in a code block places the images after that block.
+
+In a public forum the button follows **Link**. If the forum accepts PNG and PDF, the picker offers
+PNG images. Use the forum’s attachment field for a PDF. If only PDF is allowed, the image button
+is hidden.
 
 ## In visual mode
 
