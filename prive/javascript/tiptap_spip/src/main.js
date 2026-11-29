@@ -215,6 +215,7 @@ class Instance {
 			wrapper: this.wrapper,
 			editor: this.editor,
 			envois: this.envois,
+			focus: () => (this.bridge.mode === 'source' ? textarea : this.editor.view).focus(),
 			services: () => this.services,
 			mode: () => this.bridge.mode,
 			signaler: (texte) => this.etat.signaler(texte),

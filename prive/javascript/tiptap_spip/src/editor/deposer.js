@@ -107,10 +107,10 @@ export class DepotFichiers {
 	/**
 	 * @param {{ wrapper: HTMLElement, editor: import('@tiptap/core').Editor,
 	 *           envois: import('./envois.js').Envois, services: () => ?import('../services/cvt.js').Services,
-	 *           mode: () => 'visual'|'source', signaler: (texte: string) => void }} options
+	 *           mode: () => 'visual'|'source', focus: () => void, signaler: (texte: string) => void }} options
 	 */
-	constructor({ wrapper, editor, envois, services, mode, signaler }) {
-		Object.assign(this, { wrapper, editor, envois, services, mode, signaler });
+	constructor({ wrapper, editor, envois, services, mode, focus, signaler }) {
+		Object.assign(this, { wrapper, editor, envois, services, mode, focus, signaler });
 		this.onSurvol = (event) => {
 			if (glisserEnCours.interne || !porteFichiers(event)) return;
 			event.preventDefault();
@@ -176,12 +176,37 @@ export class DepotFichiers {
 	}
 
 	deposer(event) {
+		this.traiter(event.dataTransfer?.files ?? [], { event });
+	}
+
+	choisirImages() {
+		const config = this.configuration();
+		if (this.detruit || !config?.images.length) return;
+		if (!this.champ) {
+			const champ = document.createElement('input');
+			champ.type = 'file';
+			champ.hidden = true;
+			champ.multiple = true;
+			champ.onchange = () => {
+				this.traiter(champ.files, { imagesSeules: true });
+				this.focus();
+			};
+			champ.oncancel = this.focus;
+			this.wrapper.append(champ);
+			this.champ = champ;
+		}
+		this.champ.accept = acceptImages(config);
+		this.champ.value = '';
+		this.champ.click();
+	}
+
+	traiter(fichiers, { event, imagesSeules = false }) {
 		const config = this.configuration();
 		if (!config) {
 			this.signaler(label('depot_indisponible'));
 			return;
 		}
-		const tri = trierDepot(event.dataTransfer, config);
+		const tri = trierFichiers(fichiers, config, { imagesSeules });
 		if (!tri) return;
 		this.envois.signalerRefus(tri.refuses);
 		if (!tri.envoyer.length) return;
@@ -195,18 +220,22 @@ export class DepotFichiers {
 	 */
 	position(event) {
 		const { view } = this.editor;
-		const trouve = view.dom.contains(event.target) ? view.posAtCoords({ left: event.clientX, top: event.clientY }) : null;
-		if (!trouve) return view.state.selection.to;
-		const $pos = view.state.doc.resolve(trouve.pos);
+		const trouve = event && view.dom.contains(event.target) ? view.posAtCoords({ left: event.clientX, top: event.clientY }) : null;
+		const $pos = trouve ? view.state.doc.resolve(trouve.pos) : view.state.selection.$to;
 		for (let d = $pos.depth; d > 0; d--) {
 			if ($pos.node(d).type.spec.code) return $pos.after(d);
 		}
-		return trouve.pos;
+		return $pos.pos;
 	}
 
 	destroy() {
 		if (this.detruit) return;
 		this.detruit = true;
+		if (this.champ) {
+			this.champ.onchange = null;
+			this.champ.oncancel = null;
+			this.champ.remove();
+		}
 		this.survol(false);
 		this.wrapper.removeEventListener('dragenter', this.onSurvol, true);
 		this.wrapper.removeEventListener('dragover', this.onSurvol, true);

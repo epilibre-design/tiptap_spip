@@ -420,3 +420,31 @@ describe('glisser interne (spec durcissement, O1)', () => {
 		}
 	});
 });
+
+describe('sélecteur de fichiers', () => {
+	it.each(['source', 'visual'])('relit la sélection, restaure le focus et ignore les événements après destruction (%s)', (mode) => {
+		const instance = monterInstance('<code class="php">\nabcdef\n</code>', services(), { mode });
+		const lancer = vi.spyOn(instance.envois, 'lancer').mockImplementation(() => {});
+		const refus = vi.spyOn(instance.envois, 'signalerRefus');
+		const cible = mode === 'visual' ? instance.editor.view.dom : instance.textarea;
+		instance.depot.choisirImages();
+		const champ = instance.wrapper.querySelector('input[type=file]');
+		expect(champ.multiple).toBe(true);
+		expect(champ.accept).toBe(acceptImages(CONFIG));
+		champ.dispatchEvent(new Event('cancel'));
+		expect(document.activeElement).toBe(cible);
+		instance.depot.choisirImages();
+		if (mode === 'visual') instance.editor.commands.setTextSelection(3);
+		else instance.textarea.setSelectionRange(1, 3);
+		const pdf = fichier('a.pdf', 'application/pdf');
+		Object.defineProperty(champ, 'files', { value: [pdf, fichier('a.png', 'image/png'), fichier('b.png', 'image/png')] });
+		champ.dispatchEvent(new Event('change'));
+		expect(lancer.mock.calls[0][0].map(f => f.name)).toEqual(['a.png', 'b.png']);
+		expect(lancer.mock.calls[0].slice(1)).toEqual([mode, mode === 'visual' ? instance.editor.state.doc.firstChild.nodeSize : undefined]);
+		expect(refus).toHaveBeenCalledWith([{ fichier: pdf, raison: 'type' }]);
+		expect(document.activeElement).toBe(cible);
+		instance.destroy();
+		champ.dispatchEvent(new Event('change'));
+		expect(lancer).toHaveBeenCalledTimes(1);
+	});
+});
