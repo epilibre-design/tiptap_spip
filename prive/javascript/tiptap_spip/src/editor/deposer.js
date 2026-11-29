@@ -189,6 +189,8 @@ export class DepotFichiers {
 			champ.multiple = true;
 			champ.onchange = () => {
 				this.traiter(champ.files, { imagesSeules: true });
+				// fichiers déjà transmis : le champ, dans le formulaire hôte, ne doit pas rester renseigné
+				champ.value = '';
 				this.focus();
 			};
 			champ.oncancel = this.focus;

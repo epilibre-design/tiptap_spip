@@ -429,9 +429,12 @@ describe('sélecteur de fichiers', () => {
 		instance.depot.choisirImages();
 		const champ = instance.wrapper.querySelector('input[type=file]');
 		Object.defineProperty(champ, 'files', { value: [image] });
-		champ.dispatchEvent(new Event('change'));
 		// jsdom ne renseigne pas value quand on simule le FileList.
 		Object.defineProperty(champ, 'value', { writable: true, value: 'photo.png' });
+		champ.dispatchEvent(new Event('change'));
+		// vidé après traitement : le formulaire hôte ne garde pas de champ fichier renseigné
+		expect(champ.value).toBe('');
+		champ.value = 'photo.png';
 		instance.depot.choisirImages();
 		expect(champ.value).toBe('');
 		champ.dispatchEvent(new Event('change'));

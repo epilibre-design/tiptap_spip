@@ -10,6 +10,7 @@ return [
 	'abbr_explication' => 'Explanation',
 	'abbr_invalide' => 'This abbreviation cannot be written as a shortcut (empty expansion, brackets, vertical bar…).',
 	'abbr_retirer' => 'Remove the abbreviation',
+	'ajouter_image' => 'Add an image',
 	'annuler' => 'Cancel',
 	'anomalie_balise' => 'SPIP tag without a closing tag: it is not processed when rendered.',
 	'anomalie_citation' => '<quote>without</quote>: when rendered, all the text that follows becomes a quotation.',
@@ -145,7 +146,6 @@ return [
 	// M
 	'markdown_fermeture' => 'A Markdown block cannot contain </md>, which would close it.',
 	'mode_source' => 'Source',
-	'ajouter_image' => 'Add an image',
 	'modele' => 'Model',
 	'modele_aria' => 'Model @modele@',
 	'modele_catalogue' => 'Model catalog…',

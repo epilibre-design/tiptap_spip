@@ -9,6 +9,7 @@ return [
 	'abbr_explication' => 'Explication',
 	'abbr_invalide' => 'Cette abréviation ne peut pas s’écrire en raccourci (explication vide, crochets, barre verticale…).',
 	'abbr_retirer' => 'Retirer l’abréviation',
+	'ajouter_image' => 'Ajouter une image',
 	'annuler' => 'Annuler',
 	'anomalie_balise' => 'Balise SPIP sans fermeture : au rendu, elle n’est pas traitée.',
 	'anomalie_citation' => '<quote> sans </quote> : au rendu, tout le texte qui suit passe en citation.',
@@ -144,7 +145,6 @@ return [
 	// M
 	'markdown_fermeture' => 'Un bloc Markdown ne peut pas contenir </md>, qui le fermerait.',
 	'mode_source' => 'Source',
-	'ajouter_image' => 'Ajouter une image',
 	'modele' => 'Modèle',
 	'modele_aria' => 'Modèle @modele@',
 	'modele_catalogue' => 'Catalogue des modèles…',

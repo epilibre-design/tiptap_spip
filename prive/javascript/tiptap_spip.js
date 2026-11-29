@@ -29957,6 +29957,7 @@ var DepotFichiers = class {
       champ.multiple = true;
       champ.onchange = () => {
         this.traiter(champ.files, { imagesSeules: true });
+        champ.value = "";
         this.focus();
       };
       champ.oncancel = this.focus;
