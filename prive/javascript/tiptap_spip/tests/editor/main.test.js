@@ -53,6 +53,73 @@ describe('tiptap_spip_init', () => {
 		expect(gestionnaireSpip).toHaveBeenCalledOnce();
 	});
 
+	/** Bouton de raccourci de la colonne des documents ; renvoie l'appui et le gestionnaire SPIP simulé. */
+	const boutonDocument = (raccourci = '<doc52>') => {
+		document.body.insertAdjacentHTML('beforeend', `<div id="documents_joints"><button
+			onmousedown="barre_inserer('${raccourci.replace('<', '&lt;').replace('>', '&gt;')}'); return false;">raccourci</button></div>`);
+		const bouton = document.querySelector('#documents_joints button');
+		const spip = vi.fn();
+		bouton.onmousedown = spip;
+		return { spip, appuyer: () => bouton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })) };
+	};
+
+	it('raccourci de document : dans la note ou la partie de multi en cours d’édition', () => {
+		page('<textarea data-tts-toolbar="edition">Texte</textarea>');
+		tiptap_spip_init();
+		const [instance] = [...instances];
+		const { spip, appuyer } = boutonDocument();
+		const note = instance.ui.editNote(null);
+		note.sous.commands.setContent('<p>ab</p>');
+		note.sous.view.focus();
+		note.sous.commands.setTextSelection(2);
+		expect(appuyer()).toBe(false);
+		expect(note.sous.getHTML()).toContain('doc52');
+		expect(instance.editor.getHTML()).not.toContain('doc52');
+		note.close({ refocus: false });
+
+		instance.editor.commands.setContent('<p>Texte</p>');
+		instance.editor.commands.setTextSelection(6);
+		const multi = instance.ui.editMulti(null);
+		const partie = multi.lignes[0].sous;
+		partie.view.focus();
+		// partie vide : un seul paragraphe permis, le modèle reste en ligne
+		expect(appuyer()).toBe(false);
+		expect(partie.state.doc.firstChild.type.name).toBe('paragraph');
+		expect(partie.getHTML()).toContain('doc52');
+		expect(spip).not.toHaveBeenCalled();
+	});
+
+	it('raccourci de document : dernier éditeur visuel si le focus a quitté les champs, champ de saisie sinon', () => {
+		page('<textarea data-tts-toolbar="edition">abc</textarea><input name="titre">');
+		tiptap_spip_init();
+		const [instance] = [...instances];
+		const { spip, appuyer } = boutonDocument('<doc52|left>');
+		instance.editor.view.focus();
+		instance.editor.commands.setTextSelection({ from: 2, to: 3 });
+		instance.editor.view.dom.blur();
+		expect(document.activeElement).toBe(document.body);
+		expect(appuyer()).toBe(false);
+		instance.bridge.flush();
+		expect(instance.textarea.value).toBe('a<doc52|left>c');
+		expect(spip).not.toHaveBeenCalled();
+
+		// un autre champ a pris le focus : le raccourci est pour lui, même après sa perte
+		const titre = document.querySelector('input[name=titre]');
+		titre.focus();
+		appuyer();
+		expect(spip).toHaveBeenCalledTimes(1);
+		titre.blur();
+		appuyer();
+		expect(spip).toHaveBeenCalledTimes(2);
+
+		// éditeur repassé en source : SPIP, même sans focus
+		instance.editor.view.focus();
+		instance.toggleMode({ focus: false });
+		instance.textarea.blur();
+		appuyer();
+		expect(spip).toHaveBeenCalledTimes(3);
+	});
+
 	it('laisse les textareas de markdown_editor', () => {
 		page('<textarea class="inserer_barre_edition inserer_md_barre_edition">a</textarea><textarea data-tts-toolbar="edition" data-md-editor-toolbar="edition">b</textarea>');
 		tiptap_spip_init();

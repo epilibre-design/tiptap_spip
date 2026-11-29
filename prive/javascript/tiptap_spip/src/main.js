@@ -94,22 +94,60 @@ const MARKDOWN_EDITOR = '[class*="inserer_md_barre"], [data-md-editor-toolbar]';
 /** Éditeurs montés dans la page. */
 export const instances = new Set();
 
-/** Les boutons du plugin Médias appellent barre_inserer() sur le champ qui a encore le focus. */
+/**
+ * Éditeur visuel (principal, ou sous-éditeur de note ou de multi, dont le popover est dans le wrapper)
+ * contenant l'élément, avec son instance ; null hors d'un éditeur visuel monté.
+ */
+function editeurVisuel(element) {
+	const editor = element?.closest?.('.ProseMirror')?.editor;
+	if (!editor || editor.isDestroyed) return null;
+	for (const instance of instances) {
+		if (instance.mode() === 'visual' && instance.wrapper.contains(element)) return { instance, editor };
+	}
+	return null;
+}
+
+/**
+ * Dernier éditeur visuel où le rédacteur écrivait : le raccourci d'un document y va même si le focus
+ * a quitté la page d'édition (clic hors champ). Oublié dès qu'un autre champ de saisie prend le focus :
+ * le raccourci est alors pour lui, comme avec barre_inserer().
+ */
+let dernierEditeur = null;
+const champDeSaisie = (element) => Boolean(element?.setRangeText) || Boolean(element?.isContentEditable);
+
+function suivreFocus(event) {
+	const visuel = editeurVisuel(event.target);
+	if (visuel) dernierEditeur = visuel;
+	else if (champDeSaisie(event.target)) dernierEditeur = null;
+}
+
+/** Éditeur qui reçoit le raccourci : celui qui a le focus, sinon le dernier, s'il est toujours monté. */
+function editeurCible() {
+	const actif = document.activeElement;
+	const visuel = editeurVisuel(actif);
+	if (visuel) return visuel.editor;
+	if (champDeSaisie(actif) || !dernierEditeur) return null;
+	const { instance, editor } = dernierEditeur;
+	if (!instances.has(instance) || instance.mode() !== 'visual') return null;
+	// sous-éditeur fermé depuis : l'éditeur principal de son instance
+	return editor.isDestroyed ? instance.editor : editor;
+}
+
+/**
+ * Les boutons du plugin Médias appellent barre_inserer(), qui écrit dans le champ ayant le focus
+ * (prive/javascript/spip_barre.js) : dans un éditeur visuel, Tiptap insère le modèle lui-même.
+ */
 function insererDocumentJoint(event) {
 	const bouton = event.target.closest?.('#documents_joints button[onmousedown]');
 	if (!bouton || event.button !== 0) return;
 	const appel = bouton.getAttribute('onmousedown').trim().match(/^barre_inserer\(\s*(['"])(<[^'"<>]+>)\1\s*\);\s*return false;?$/);
 	if (!appel) return;
 	const modele = parseModel(appel[2]);
-	if (!modele) return;
-	for (const instance of instances) {
-		if (instance.mode() === 'visual' && document.activeElement === instance.editor.view.dom) {
-			event.preventDefault();
-			event.stopPropagation();
-			poserModele(instance.editor, modele);
-			return;
-		}
-	}
+	const editor = modele && editeurCible();
+	if (!editor) return;
+	event.preventDefault();
+	event.stopPropagation();
+	poserModele(editor, modele);
 }
 
 let observer = null;
@@ -337,7 +375,11 @@ class Instance {
 	/** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */
 	destroy({ restore = true } = {}) {
 		instances.delete(this);
-		if (!instances.size) document.removeEventListener('mousedown', insererDocumentJoint, true);
+		if (dernierEditeur?.instance === this) dernierEditeur = null;
+		if (!instances.size) {
+			document.removeEventListener('mousedown', insererDocumentJoint, true);
+			document.removeEventListener('focusin', suivreFocus, true);
+		}
 		if (this.services) this.services.surChangementDepot = null;
 		fermerSuggestions({ wrapper: this.wrapper, reason: 'destroy' });
 		// popovers de l'instance (et sous-éditeur d'une note) fermés
@@ -395,6 +437,7 @@ export function tiptap_spip_init(racine = document, { createEditor = defaultCrea
 	if (instances.size) {
 		watchRemovals();
 		document.addEventListener('mousedown', insererDocumentJoint, true);
+		document.addEventListener('focusin', suivreFocus, true);
 	}
 }
 

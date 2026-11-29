@@ -16,7 +16,9 @@ export function poserModele(editor, model, pos = null) {
 		return;
 	}
 	const { $from } = editor.state.selection;
-	const paragrapheVide = $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0 && $from.depth === 1;
+	// en bloc si le schéma le permet : pas dans une partie de multi, réduite à un paragraphe
+	const paragrapheVide = $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0 && $from.depth === 1
+		&& $from.node(0).canReplaceWith($from.index(0), $from.indexAfter(0), editor.schema.nodes.spipModelBlock);
 	if (paragrapheVide) {
 		editor.chain().focus().command(({ tr }) => {
 			tr.replaceWith($from.before(), $from.after(), editor.schema.nodes.spipModelBlock.create({ model }));

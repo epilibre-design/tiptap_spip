@@ -30588,7 +30588,7 @@ function poserModele(editor, model, pos = null) {
     return;
   }
   const { $from } = editor.state.selection;
-  const paragrapheVide2 = $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 && $from.depth === 1;
+  const paragrapheVide2 = $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 && $from.depth === 1 && $from.node(0).canReplaceWith($from.index(0), $from.indexAfter(0), editor.schema.nodes.spipModelBlock);
   if (paragrapheVide2) {
     editor.chain().focus().command(({ tr }) => {
       tr.replaceWith($from.before(), $from.after(), editor.schema.nodes.spipModelBlock.create({ model }));
@@ -34558,21 +34558,41 @@ function champConfigure(textarea) {
 }
 var MARKDOWN_EDITOR = '[class*="inserer_md_barre"], [data-md-editor-toolbar]';
 var instances = /* @__PURE__ */ new Set();
+function editeurVisuel(element2) {
+  const editor = element2?.closest?.(".ProseMirror")?.editor;
+  if (!editor || editor.isDestroyed) return null;
+  for (const instance of instances) {
+    if (instance.mode() === "visual" && instance.wrapper.contains(element2)) return { instance, editor };
+  }
+  return null;
+}
+var dernierEditeur = null;
+var champDeSaisie = (element2) => Boolean(element2?.setRangeText) || Boolean(element2?.isContentEditable);
+function suivreFocus(event) {
+  const visuel = editeurVisuel(event.target);
+  if (visuel) dernierEditeur = visuel;
+  else if (champDeSaisie(event.target)) dernierEditeur = null;
+}
+function editeurCible() {
+  const actif = document.activeElement;
+  const visuel = editeurVisuel(actif);
+  if (visuel) return visuel.editor;
+  if (champDeSaisie(actif) || !dernierEditeur) return null;
+  const { instance, editor } = dernierEditeur;
+  if (!instances.has(instance) || instance.mode() !== "visual") return null;
+  return editor.isDestroyed ? instance.editor : editor;
+}
 function insererDocumentJoint(event) {
   const bouton = event.target.closest?.("#documents_joints button[onmousedown]");
   if (!bouton || event.button !== 0) return;
   const appel = bouton.getAttribute("onmousedown").trim().match(/^barre_inserer\(\s*(['"])(<[^'"<>]+>)\1\s*\);\s*return false;?$/);
   if (!appel) return;
   const modele = parseModel(appel[2]);
-  if (!modele) return;
-  for (const instance of instances) {
-    if (instance.mode() === "visual" && document.activeElement === instance.editor.view.dom) {
-      event.preventDefault();
-      event.stopPropagation();
-      poserModele(instance.editor, modele);
-      return;
-    }
-  }
+  const editor = modele && editeurCible();
+  if (!editor) return;
+  event.preventDefault();
+  event.stopPropagation();
+  poserModele(editor, modele);
 }
 var observer = null;
 function watchRemovals() {
@@ -34752,7 +34772,11 @@ var Instance = class {
   /** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */
   destroy({ restore = true } = {}) {
     instances.delete(this);
-    if (!instances.size) document.removeEventListener("mousedown", insererDocumentJoint, true);
+    if (dernierEditeur?.instance === this) dernierEditeur = null;
+    if (!instances.size) {
+      document.removeEventListener("mousedown", insererDocumentJoint, true);
+      document.removeEventListener("focusin", suivreFocus, true);
+    }
     if (this.services) this.services.surChangementDepot = null;
     fermerSuggestions({ wrapper: this.wrapper, reason: "destroy" });
     while (Popover.current?.wrapper === this.wrapper) Popover.current.close({ refocus: false });
@@ -34798,6 +34822,7 @@ function tiptap_spip_init(racine = document, { createEditor: createEditor2 = cre
   if (instances.size) {
     watchRemovals();
     document.addEventListener("mousedown", insererDocumentJoint, true);
+    document.addEventListener("focusin", suivreFocus, true);
   }
 }
 function racines(racine) {
