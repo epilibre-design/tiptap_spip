@@ -28794,6 +28794,16 @@ var SpipDocument = src_default5.extend({
   addAttributes: () => ({ spipLead: hidden(), spipTrail: hidden() })
 });
 var SpipHardBreak = src_default6.extend({
+  addNodeView() {
+    if (config().autobr !== false) return null;
+    return ({ node: node2 }) => {
+      if (node2.attrs.syntax !== "autobr") return null;
+      const dom = document.createElement("span");
+      dom.className = "tts-retour-source";
+      dom.textContent = "\n";
+      return { dom };
+    };
+  },
   addAttributes: () => ({
     syntax: {
       default: "manual",

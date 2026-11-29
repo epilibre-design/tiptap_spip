@@ -70,6 +70,17 @@ const SpipDocument = Document.extend({
 
 /** Saut de ligne : `\n` (autobr) ou `\n_ ` (manuel, valeur des sauts saisis dans l'éditeur). */
 const SpipHardBreak = HardBreak.extend({
+	addNodeView() {
+		if (config().autobr !== false) return null;
+		return ({ node }) => {
+			if (node.attrs.syntax !== 'autobr') return null;
+			// Seule la vue change : le modèle et le HTML du presse-papiers gardent le type du saut.
+			const dom = document.createElement('span');
+			dom.className = 'tts-retour-source';
+			dom.textContent = '\n';
+			return { dom };
+		};
+	},
 	addAttributes: () => ({
 		syntax: {
 			default: 'manual',

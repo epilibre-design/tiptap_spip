@@ -186,6 +186,15 @@ html.tts-plein-ecran :has(.tts-editor--plein-ecran) {
 	outline: none;
 }
 
+/* Avec _AUTOBR vide, le retour source vaut une espace, sauf entre deux vers. */
+.tts-retour-source {
+	white-space: normal;
+}
+
+.ProseMirror .spip_poesie .tts-retour-source {
+	white-space: pre;
+}
+
 .tts-editor > textarea {
 	display: block;
 	width: 100%;

@@ -102,13 +102,19 @@ final class ConfigTest extends TestCase
 		$GLOBALS['_test_config']['tiptap_spip'] = ['crayons' => 'oui', 'mode' => 'source', 'niveaux' => [2, 5], 'champs' => ['auteur' => []]];
 
 		$this->assertSame(
-			'{"public":false,"crayons":true,"mode":"source","niveaux":[2,5],"intertitres":null,"champs":{"article":["descriptif","chapo","texte","ps"],"auteur":[],"syndic_article":[]},"multilingue":false,"langues":[],"boutonsDesactives":{"prive":[]}}',
+			'{"public":false,"crayons":true,"autobr":true,"mode":"source","niveaux":[2,5],"intertitres":null,"champs":{"article":["descriptif","chapo","texte","ps"],"auteur":[],"syndic_article":[]},"multilingue":false,"langues":[],"boutonsDesactives":{"prive":[]}}',
 			tiptap_spip_config_js()
 		);
 
 		// table des intertitres hiérarchiques : un objet pour le JS (clés 1 à 5)
 		$GLOBALS['_test_plugins'][] = 'typoenluminee';
 		$this->assertStringContainsString('"intertitres":{"1":3,"2":4,"3":5,"4":6,"5":null}', tiptap_spip_config_js());
+	}
+
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	public function testAutobrDesactiveDansLaConfigurationJs(): void {
+		define('_AUTOBR', '');
+		$this->assertFalse(json_decode(tiptap_spip_config_js(), true)['autobr']);
 	}
 
 	public function testBoutonsDesactivesNormalises(): void {

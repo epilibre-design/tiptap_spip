@@ -203,6 +203,7 @@ function tiptap_spip_config_js($prive = 'oui'): string {
 	return (string) json_encode([
 		'public' => $config['public'] === 'oui',
 		'crayons' => $config['crayons'] === 'oui',
+		'autobr' => !defined('_AUTOBR') || (bool) _AUTOBR,
 		'mode' => $config['mode'],
 		'niveaux' => $config['niveaux'],
 		'intertitres' => tiptap_spip_intertitres(),
