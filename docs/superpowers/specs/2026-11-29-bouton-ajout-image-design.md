@@ -2,7 +2,9 @@
 
 ## Parcours
 
-Une personne qui rédige au clavier ou à la souris peut ajouter une ou plusieurs images sans quitter sa position dans le texte. Le bouton « Ajouter une image », avec l’icône `ri-image-add-line`, suit immédiatement `modele` dans la barre `edition` et `lien` dans la barre `forum`. Il appartient à l’éditeur principal de l’instance. Les barres `minimale` et `modele` et les sous-éditeurs de note et de multi en sont exclus. Son activation ouvre le sélecteur de fichiers natif en sélection multiple. La navigation clavier ordinaire de la barre suffit, sans raccourci dédié.
+Une personne qui rédige au clavier ou à la souris peut ajouter une ou plusieurs images sans quitter sa position dans le texte. Le bouton « Ajouter une image », avec l’icône `ri-image-add-line`, suit immédiatement `modele` dans la barre `edition` et `lien` dans la barre `forum`. Son activation ouvre le sélecteur de fichiers natif en sélection multiple. La navigation clavier ordinaire de la barre suffit, sans raccourci dédié.
+
+Comme pour le porte-plume, le choix des outils dépend de l’usage du champ. La barre `minimale`, destinée notamment au descriptif et au post-scriptum, et la barre `modele`, destinée aux formulaires de modèle, omettent le bouton d’image par choix de produit. Les sous-éditeurs de note et de multi n’ont pas de barre.
 
 Le bouton propose les formats d’image collables annoncés par le plugin pour cette instance. Hors forum, le serveur retient parmi JPEG, PNG, GIF et WebP ceux que le site autorise en envoi. En forum public, il applique en plus les restrictions du forum et les conditions de dépôt du membre. Le sélecteur construit son attribut `accept` avec les types MIME de `images` et les extensions correspondantes de `extensions`, en incluant les alias reconnus. Par exemple, pour JPEG seul, le filtre est `image/jpeg,.jpg,.jpeg`.
 
