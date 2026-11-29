@@ -422,6 +422,28 @@ describe('glisser interne (spec durcissement, O1)', () => {
 });
 
 describe('sélecteur de fichiers', () => {
+	it('réutilise le champ pour le même fichier et relit les formats à la validation', () => {
+		const instance = monterInstance('Texte', services());
+		const lancer = vi.spyOn(instance.envois, 'lancer').mockImplementation(() => {});
+		const image = fichier('photo.png', 'image/png');
+		instance.depot.choisirImages();
+		const champ = instance.wrapper.querySelector('input[type=file]');
+		Object.defineProperty(champ, 'files', { value: [image] });
+		champ.dispatchEvent(new Event('change'));
+		// jsdom ne renseigne pas value quand on simule le FileList.
+		Object.defineProperty(champ, 'value', { writable: true, value: 'photo.png' });
+		instance.depot.choisirImages();
+		expect(champ.value).toBe('');
+		champ.dispatchEvent(new Event('change'));
+		expect(lancer).toHaveBeenCalledTimes(2);
+		instance.depot.choisirImages();
+		instance.services.depot = () => ({ ...CONFIG, images: [] });
+		champ.dispatchEvent(new Event('change'));
+		expect(instance.etat.message.textContent).toContain('photo.png');
+		expect(document.activeElement).toBe(instance.editor.view.dom);
+		expect(lancer).toHaveBeenCalledTimes(2);
+	});
+
 	it.each(['source', 'visual'])('relit la sélection, restaure le focus et ignore les événements après destruction (%s)', (mode) => {
 		const instance = monterInstance('<code class="php">\nabcdef\n</code>', services(), { mode });
 		const lancer = vi.spyOn(instance.envois, 'lancer').mockImplementation(() => {});

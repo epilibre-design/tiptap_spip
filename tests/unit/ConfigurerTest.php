@@ -105,6 +105,7 @@ final class ConfigurerTest extends TestCase
 
 		$this->assertSame(['annuler', 'retablir', 'titre'], array_slice(array_keys($boutons), 0, 3));
 		$this->assertNotContains('|', array_keys($boutons));
+		$this->assertSame('tiptap_spip:ajouter_image', $boutons['ajouterImage']);
 		$this->assertSame('tiptap_spip:gras', $boutons['gras']);
 		$this->assertSame('tiptap_spip:mode_source', $boutons['source']);
 		// composant tiers : libellé du pipeline tiptap_spip_i18n

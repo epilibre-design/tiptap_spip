@@ -17,9 +17,9 @@ que la seconde option ait un effet.
 
 ## Activer ou désactiver l’envoi de fichiers
 
-Dans la rubrique **Documents**, la case **Coller des images et déposer des documents** est cochée
-par défaut. Laissez-la cochée pour permettre le collage d’images et le glisser-déposer de fichiers
-dans les champs équipés de l’éditeur. Décochez-la pour désactiver ces deux fonctions, puis
+Dans la rubrique **Documents**, la case **Hors forum, choisir ou coller des images et déposer des documents** est cochée
+par défaut. Laissez-la cochée pour afficher **Ajouter une image**, permettre le collage d’images et le dépôt de fichiers
+dans les champs équipés de l’éditeur. Décochez-la pour désactiver ces fonctions, puis
 enregistrez la configuration. Ce réglage s’applique aussi à l’éditeur utilisé dans les crayons ;
 il ne désactive pas la fonction de dépôt propre à Crayons.
 
@@ -36,7 +36,7 @@ Dans les forums publics, le dépôt dans le texte d’un message est disponible 
 - le forum de l’objet est ouvert, et la configuration des forums accepte au moins un format de
   document (**Configuration → Forums**, champ **Documents joints**).
 
-Il ne dépend pas de la case **Coller des images et déposer des documents**, qui ne règle que
+Il ne dépend pas de la case **Hors forum, choisir ou coller des images et déposer des documents**, qui ne règle que
 l’édition des objets. Les formats acceptés sont ceux du forum, à l’exception des formats qui
 peuvent contenir du code : SVG, HTML, XML et JavaScript ne sont jamais acceptés d’un membre. Une
 image de plus de 40 mégapixels est refusée.

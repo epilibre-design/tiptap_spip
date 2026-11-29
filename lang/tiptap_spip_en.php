@@ -40,7 +40,7 @@ return [
 	'cfg_boutons_sans_public' => 'The “Public site” and “Forums” columns will apply once the editor is enabled on the public site or in Crayons.',
 	'cfg_champs' => 'Fields using the editor',
 	'cfg_champs_explication' => 'Fields of editorial objects that open in the visual editor. Unchecked fields keep the SPIP toolbar.',
-	'cfg_coller_images' => 'Paste images and drop documents: each file is added to the object’s documents and inserted as &lt;docN&gt;',
+	'cfg_coller_images' => 'Outside forums, choose or paste images and drop documents: each file is added to the object’s documents and inserted as &lt;docN&gt;',
 	'cfg_crayons' => 'In crayons (Crayons plugin)',
 	'cfg_documents' => 'Documents',
 	'cfg_edition' => 'Editing',
@@ -145,6 +145,7 @@ return [
 	// M
 	'markdown_fermeture' => 'A Markdown block cannot contain </md>, which would close it.',
 	'mode_source' => 'Source',
+	'ajouter_image' => 'Add an image',
 	'modele' => 'Model',
 	'modele_aria' => 'Model @modele@',
 	'modele_catalogue' => 'Model catalog…',

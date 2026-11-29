@@ -13,11 +13,11 @@ test.beforeAll(() => {
 });
 
 /** Article publié à forum ouvert, et session du membre (ou aucune) dans le navigateur. */
-async function ouvrir(page, { membre = true, accepter = 'pos', ajax = false, idAuteur } = {}) {
+async function ouvrir(page, { membre = true, accepter = 'pos', ajax = false, formats, idAuteur } = {}) {
 	const auteur = idAuteur ?? creerAuteur('6forum');
 	const { id_article: id, cookie } = JSON.parse(php(['preparer', 'tts-e2e', 'Forum tiptap_spip', String(auteur)], ''));
 	publier(id);
-	forum(id, accepter);
+	forum(id, accepter, formats);
 	if (membre) {
 		const url = new URL(process.env.TTS_URL);
 		await page.context().addCookies([{ name: 'spip_session', value: cookie, domain: url.hostname, path: '/' }]);
@@ -78,6 +78,23 @@ async function previsualiserPuisConfirmer(page) {
 }
 
 test.describe('membre connecté', () => {
+	test('PNG + PDF puis PDF seul : filtre du bouton et pièce jointe SPIP', async ({ page }) => {
+		const { id, auteur } = await ouvrir(page, { formats: 'png,pdf' });
+		const bouton = page.locator(`${zone} .tts-outil--ajouterImage`);
+		const [choix] = await Promise.all([page.waitForEvent('filechooser'), bouton.click()]);
+		expect(await choix.element().getAttribute('accept')).toBe('image/png,.png');
+		await choix.setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(imageBase64(), 'base64') });
+		await expect(page.locator(images)).toHaveCount(1);
+		expect(enAttente(auteur)).toHaveLength(1);
+		forum(id, 'pos', 'pdf');
+		await page.reload();
+		await expect(page.locator(`${zone} .ProseMirror`)).toBeVisible();
+		await expect(bouton).toBeHidden();
+		const jointe = page.locator('.formulaire_forum input[name="ajouter_document"]');
+		await jointe.setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+		expect(await jointe.evaluate(champ => champ.files[0].name)).toBe('notes.pdf');
+	});
+
 	test('nouveau sujet : dépôt JPG, <docN>, aperçu, prévisualisation puis confirmation, rattachement', async ({ page }) => {
 		const { id, auteur } = await ouvrir(page);
 		await page.locator('.formulaire_forum input[name="titre"]').fill('Un sujet');

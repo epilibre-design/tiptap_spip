@@ -138,6 +138,10 @@ class Instance {
 			: servicesALaDemande(textarea, contexteHote(textarea), { signal: this.chargement.signal });
 		this.servicesPrets.then((s) => {
 			this.services = s;
+			if (instances.has(this)) {
+				if (s) s.surChangementDepot = this.majBarre;
+				this.toolbar.maj();
+			}
 		});
 		// les popovers reçoivent la promesse : ouverts avant l'arrivée des services, leurs appels
 		// (recherche de liens, glossaire) fonctionnent dès qu'ils sont là
@@ -313,6 +317,7 @@ class Instance {
 	/** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */
 	destroy({ restore = true } = {}) {
 		instances.delete(this);
+		if (this.services) this.services.surChangementDepot = null;
 		fermerSuggestions({ wrapper: this.wrapper, reason: 'destroy' });
 		// popovers de l'instance (et sous-éditeur d'une note) fermés
 		while (Popover.current?.wrapper === this.wrapper) Popover.current.close({ refocus: false });

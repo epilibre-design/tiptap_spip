@@ -40,6 +40,7 @@ test('tableau des boutons : réglage par espace, boutons fixes, appliqué au pri
 	await caseDe('Emoji', 'Espace privé').uncheck();
 	for (const espace of ['Espace privé', 'Site public', 'Forums']) await caseDe('Modèle', espace).uncheck();
 	await caseDe('Source', 'Forums').uncheck();
+	await caseDe('Ajouter une image', 'Espace privé').uncheck();
 	await page.locator('.formulaire_configurer_tiptap_spip [type=submit]').click();
 	await expect(page.locator('.formulaire_configurer_tiptap_spip .reponse_formulaire_ok')).toBeVisible();
 	await expect(caseDe('Emoji', 'Espace privé')).not.toBeChecked();
@@ -56,6 +57,7 @@ test('tableau des boutons : réglage par espace, boutons fixes, appliqué au pri
 	const article = page.locator('.editer_texte .tts-editor');
 	const prive = await outils(article);
 	expect(prive).toEqual(expect.arrayContaining(['gras', 'italique', 'source']));
+	expect(prive).not.toContain('ajouterImage');
 	expect(prive).not.toContain('emoji');
 	expect(prive).not.toContain('modele');
 
@@ -67,6 +69,7 @@ test('tableau des boutons : réglage par espace, boutons fixes, appliqué au pri
 	const zone = page.locator('.formulaire_forum .tts-editor');
 	await expect(zone.locator('.ProseMirror')).toBeVisible();
 	const public_ = await outils(zone);
+	expect(public_).toContain('ajouterImage');
 	expect(public_).toContain('emoji');
 	expect(public_).not.toContain('modele');
 	expect(public_).not.toContain('source');

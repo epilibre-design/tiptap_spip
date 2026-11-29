@@ -39,7 +39,7 @@ return [
 	'cfg_boutons_sans_public' => 'Les colonnes « Site public » et « Forums » s’appliqueront une fois l’éditeur activé dans le site public ou dans les crayons.',
 	'cfg_champs' => 'Champs équipés',
 	'cfg_champs_explication' => 'Champs des objets éditoriaux qui s’ouvrent dans l’éditeur visuel. Les champs décochés gardent la barre d’outils de SPIP.',
-	'cfg_coller_images' => 'Coller des images et déposer des documents : chaque fichier est ajouté aux documents de l’objet et inséré en &lt;docN&gt;',
+	'cfg_coller_images' => 'Hors forum, choisir ou coller des images et déposer des documents : chaque fichier est ajouté aux documents de l’objet et inséré en &lt;docN&gt;',
 	'cfg_crayons' => 'Dans les crayons (plugin Crayons)',
 	'cfg_documents' => 'Documents',
 	'cfg_edition' => 'Édition',
@@ -144,6 +144,7 @@ return [
 	// M
 	'markdown_fermeture' => 'Un bloc Markdown ne peut pas contenir </md>, qui le fermerait.',
 	'mode_source' => 'Source',
+	'ajouter_image' => 'Ajouter une image',
 	'modele' => 'Modèle',
 	'modele_aria' => 'Modèle @modele@',
 	'modele_catalogue' => 'Catalogue des modèles…',

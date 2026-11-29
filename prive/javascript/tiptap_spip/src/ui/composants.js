@@ -155,6 +155,10 @@ const COMPOSANTS = {
 			return !/[[\]<>]/.test(editor.state.doc.textBetween(from, to, ' '));
 		},
 	}),
+	ajouterImage: ({ instance }) => {
+		const element = boutonOutil({ nom: 'ajouterImage', libelle: label('ajouter_image'), action: () => instance.depot.choisirImages() });
+		return { element, source: true, maj: () => { element.hidden = !instance?.depot?.configuration()?.images?.length; } };
+	},
 	abbr: popover('abbr', 'openAbbr'),
 	// avec le catalogue du plugin Insérer modèles : menu catalogue ou saisie brute (spec 05 §3)
 	modele: (ctx) => (ctx.ui.catalogue

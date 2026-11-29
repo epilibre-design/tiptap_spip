@@ -37,6 +37,51 @@ const deposer = (page, selecteur, fichiers) => page.evaluate(([selecteur, fichie
 
 const envoisTermines = (page) => expect(page.locator('.tts-envoi')).toHaveCount(0, { timeout: 10_000 });
 
+for (const mode of ['visual', 'source']) {
+	test(`choix multiple au clavier après la sélection déplacée par un envoi (${mode})`, async ({ page }) => {
+		const id = await editer(page, 'abcdef');
+		await module(page);
+		await page.evaluate(async mode => {
+			const instance = [...window.__tts.instances][0];
+			await instance.servicesPrets;
+			if (mode === 'source') instance.toggleMode();
+			// Un premier envoi au début du texte doit se terminer pendant le choix du lot.
+			const services = instance.services;
+			const appel = services.call.bind(services);
+			const attente = new Promise(resolve => { window.terminerPremier = resolve; });
+			services.call = async (...args) => {
+				const resultat = await appel(...args);
+				await attente;
+				return resultat;
+			};
+			const pdf = new File(['%PDF-1.4\n%%EOF\n'], 'debut.pdf', { type: 'application/pdf' });
+			instance.envois.lancer([pdf], mode, mode === 'source' ? 0 : 1);
+			if (mode === 'source') {
+				const debut = instance.textarea.value.indexOf('abcdef');
+				instance.textarea.setSelectionRange(debut + 1, debut + 4);
+			} else instance.editor.commands.setTextSelection({ from: 2, to: 5 });
+		}, mode);
+		const bouton = page.locator('.tts-outil--ajouterImage');
+		await bouton.focus();
+		// Playwright intercepte la fenêtre système. Rejouer son événement natif d’annulation.
+		const [annulation] = await Promise.all([page.waitForEvent('filechooser'), bouton.press('Enter')]);
+		await annulation.element().dispatchEvent('cancel');
+		await expect(page.locator(mode === 'source' ? '.tts-editor textarea' : '.tts-editor .ProseMirror')).toBeFocused();
+		await bouton.focus();
+		const [choix] = await Promise.all([page.waitForEvent('filechooser'), bouton.press('Enter')]);
+		expect(choix.isMultiple()).toBe(true);
+		expect((await choix.element().getAttribute('accept')).split(',')).toEqual(expect.arrayContaining(['image/png', '.png', '.jpg', '.jpeg']));
+		await page.evaluate(() => window.terminerPremier());
+		await expect.poll(() => page.evaluate(() => [...window.__tts.instances][0].envois.enCours())).toBe(0);
+		await choix.setFiles(['un.png', 'deux.png'].map(name => ({ name, mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') })));
+		await expect(page.locator(mode === 'source' ? '.tts-editor textarea' : '.tts-editor .ProseMirror')).toBeFocused();
+		await expect.poll(() => documents('article', id).length).toBe(3);
+		await enregistrer(page);
+		const [a, b, c] = documents('article', id);
+		expect(texte(id)).toBe(`<doc${a.id_document}>abcd<doc${b.id_document}><doc${c.id_document}>ef`);
+	});
+}
+
 test.describe('dépôt', () => {
 	test('visuel : un PDF et un PNG → deux documents liés, deux <docN> dans l\'ordre', async ({ page }) => {
 		const id = await editer(page, 'Texte');
@@ -64,6 +109,23 @@ test.describe('dépôt', () => {
 		const [doc] = documents('article', id);
 		await enregistrer(page);
 		expect(texte(id)).toBe(`Texte<doc${doc.id_document}>`);
+	});
+
+	test('annonce hors forum sans image collable : seul le dépôt de document reste disponible', async ({ page }) => {
+		const id = await editer(page, 'Texte');
+		await module(page);
+		// Reproduit l’annonce d’un site limité aux PDF sans modifier sa table partagée des formats.
+		await page.evaluate(async () => {
+			const instance = [...window.__tts.instances][0];
+			const services = await instance.servicesPrets;
+			const config = { ...services.depot(), images: [], extensions: {}, documents: ['pdf'] };
+			services.container.querySelector('form').dataset.ttsDepot = JSON.stringify(config);
+			instance.toolbar.maj();
+		});
+		await expect(page.locator('.tts-outil--ajouterImage')).toBeHidden();
+		await deposer(page, '.tts-editor .ProseMirror p', [{ nom: 'notes.pdf', type: 'application/pdf', base64: PDF }]);
+		await expect(page.locator('.tts-model')).toHaveCount(1);
+		expect(documents('article', id)[0].extension).toBe('pdf');
 	});
 
 	test('survol : état visible, retiré à la sortie de la zone', async ({ page }) => {

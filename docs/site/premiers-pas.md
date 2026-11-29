@@ -31,10 +31,10 @@ retrouver les explications détaillées.
 | **H** | [Lien](utiliser/contenus-spip.md#liens-vers-une-page-ou-un-document) | Créer ou modifier un lien vers une adresse web, un article, une rubrique ou un document du site. |
 | **I** | [Note de bas de page](utiliser/notes-de-bas-de-page.md) | Insérer une note et modifier son contenu dans une fenêtre dédiée. |
 | **J** | [Glossaire](utiliser/contenus-spip.md#notes-et-glossaires) / Abréviation | Relier un terme à sa définition ; préciser la signification d’une abréviation. |
-| **K** | [Modèle](utiliser/contenus-spip.md#images-documents-et-autres-modeles) | Insérer un modèle SPIP par son raccourci ou par le catalogue, lorsqu’il est disponible. |
+| **K** | [Modèle](utiliser/contenus-spip.md#images-documents-et-autres-modeles) / [Ajouter une image](utiliser/images-documents.md) | Insérer un modèle SPIP ou choisir des images sur votre appareil. |
 | **L** | [Alignement](utiliser/contenus-spip.md#mise-en-forme) | Aligner les blocs de texte à gauche, au centre, à droite ou les justifier. |
 | **M** | [Tableau](utiliser/tableaux.md) | Créer un tableau et gérer ses lignes, colonnes, en-têtes et cellules fusionnées. |
-| **N** | [Guillemets / Caractères](utiliser/contenus-spip.md#mise-en-forme) | Entourer la sélection de guillemets ou insérer un caractère spécial. |
+| **N** | [Guillemets / Caractères / Emoji](utiliser/contenus-spip.md#mise-en-forme) | Entourer la sélection de guillemets ou insérer un caractère spécial ou un emoji. |
 | **O** | [Source](#passer-en-source-et-revenir) | Afficher et modifier les raccourcis SPIP de l’article, puis revenir au visuel. |
 | **P** | [Plein écran](#agrandir-la-zone-decriture) | Agrandir la zone de saisie pour écrire plus confortablement. |
 
@@ -55,8 +55,7 @@ Vous pouvez aussi saisir `:h` après un espace ou au début d’une ligne. La li
 emojis et s’affine à chaque caractère ; **Plus…** ouvre le sélecteur complet. Utilisez Bas puis
 Entrée pour choisir, ou cliquez sur un résultat. Un espace ferme la liste ; Échap l’annule.
 Entrée sans choix actif garde sa fonction habituelle. Les écritures `:smile:` et `:)` déjà
-présentes dans le texte restent littérales. Le bouton Emoji a été ajouté après la capture de
-barre ci-dessus.
+présentes dans le texte restent littérales.
 
 ## Passer en source et revenir
 

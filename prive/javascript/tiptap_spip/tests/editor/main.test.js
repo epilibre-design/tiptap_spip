@@ -370,7 +370,23 @@ describe('tiptap_spip_init', () => {
 		expect(document.querySelector('textarea[name=texte]').dataset.ttsMounted).toBe('oui');
 	});
 
-	it('relie chaque éditeur au formulaire de services de son champ (identifiant d\'instance)', () => {
+	it('actualise le bouton si un appel de service renouvelle ou perd l’annonce de dépôt', async () => {
+		page(`<form data-tts-instance="a"><textarea data-tts-toolbar="edition" name="texte"></textarea></form>
+			<div class="tts-services" data-tts-instance="a" data-tts-champ="texte"><form></form></div>`);
+		tiptap_spip_init();
+		const [instance] = instances;
+		const services = await instance.servicesPrets;
+		const bouton = instance.wrapper.querySelector('.tts-outil--ajouterImage');
+		expect(bouton.hidden).toBe(true);
+		services.fetch = async () => ({ text: async () => `<br class="ajax-form-is-ok"><form data-tts-depot='{"images":["image/png"]}'></form>` });
+		await services.call('titre_lien');
+		expect(bouton.hidden).toBe(false);
+		services.fetch = async () => ({ text: async () => '' });
+		await expect(services.call('titre_lien')).rejects.toThrow();
+		expect(bouton.hidden).toBe(true);
+	});
+
+	it('relie chaque éditeur au formulaire de services de son champ (identifiant d\'instance)', async () => {
 		const services = (instance, champ) => `<div class="tts-services" hidden data-tts-instance="${instance}" data-tts-champ="${champ}"><form action="/ecrire/"></form></div>`;
 		page(`<div class="formulaire_spip"><form data-tts-instance="tts-aaa"><textarea name="texte">a</textarea></form></div>${services('tts-aaa', 'texte')}
 			<div class="formulaire_spip"><form data-tts-instance="tts-bbb"><textarea name="texte">b</textarea></form></div>${services('tts-bbb', 'texte')}
@@ -380,6 +396,14 @@ describe('tiptap_spip_init', () => {
 		expect(a.services.container.dataset.ttsInstance).toBe('tts-aaa');
 		expect(b.services.container.dataset.ttsInstance).toBe('tts-bbb');
 		expect(c.services).toBeNull();
+		const bouton = i => i.wrapper.querySelector('.tts-outil--ajouterImage');
+		a.services.container.querySelector('form').dataset.ttsDepot = JSON.stringify({ images: ['image/png'] });
+		b.services.container.querySelector('form').dataset.ttsDepot = JSON.stringify({ images: [] });
+		expect(bouton(a).hidden).toBe(true);
+		await Promise.all([a.servicesPrets, b.servicesPrets, c.servicesPrets]);
+		expect([a, b, c].map(i => bouton(i).hidden)).toEqual([false, true, true]);
+		a.toggleMode({ focus: false });
+		expect(bouton(a).disabled).toBe(false);
 	});
 
 	it('racine sous forme de tableau d\'éléments (triggerAjaxLoad de Crayons)', () => {

@@ -9,10 +9,21 @@ son raccourci `<docN>` dans le texte.
 ![Une image ajoutée dans la zone d’édition visuelle](../medias/demo_dragdrop.png)
 
 !!! note "Avant de commencer"
-    L’option **Coller des images et déposer des documents** doit être activée dans
+    L’option **Hors forum, choisir ou coller des images et déposer des documents** doit être activée dans
     [la configuration de l’éditeur](../configurer.md#activer-ou-desactiver-lenvoi-de-fichiers). Il faut aussi avoir
     le droit de joindre des documents à l’article. Les types et tailles acceptés dépendent des
     réglages du site.
+
+## Choisir des images dans la barre
+
+Placez le curseur ou sélectionnez du texte, puis activez **Ajouter une image**, après **Modèle**.
+Choisissez un ou plusieurs fichiers. En mode visuel comme en source, les images s’insèrent dans
+l’ordre après la sélection. En visuel, si la sélection se termine dans un bloc de code, les images
+s’insèrent après ce bloc.
+
+Dans un forum public, le bouton suit **Lien**. Si le forum accepte les PNG et les PDF, le sélecteur
+propose les PNG. Utilisez le champ de pièce jointe du forum pour un PDF. Si seul le PDF est
+autorisé, le bouton d’image est masqué.
 
 ## Dans l’éditeur visuel
 

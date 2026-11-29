@@ -76,6 +76,7 @@ export class Services {
 		this.xhr = xhr;
 		this.available = true;
 		this.queue = Promise.resolve();
+		this.surChangementDepot = null;
 	}
 
 	/**
@@ -135,9 +136,11 @@ export class Services {
 		}
 		if (!reponse) {
 			this.available = false;
+			this.surChangementDepot?.();
 			throw new ServiceUnavailable();
 		}
 		form.replaceWith(document.importNode(reponse.form, true));
+		if (form.dataset.ttsDepot !== reponse.form.dataset.ttsDepot) this.surChangementDepot?.();
 		if (reponse.erreurs) throw new ServiceError(reponse.erreurs);
 		return reponse.resultat;
 	}

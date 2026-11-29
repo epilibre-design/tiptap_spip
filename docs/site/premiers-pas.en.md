@@ -30,10 +30,10 @@ more detailed instructions.
 | **H** | [Link](utiliser/contenus-spip.md#links-to-a-page-or-document) | Create or edit a link to a web address, article, section, or site document. |
 | **I** | [Footnote](utiliser/notes-de-bas-de-page.md) | Insert a note and edit its content in a dedicated dialog. |
 | **J** | [Glossary](utiliser/contenus-spip.md#notes-and-glossaries) / Abbreviation | Link a term to its definition; provide the expansion of an abbreviation. |
-| **K** | [Model](utiliser/contenus-spip.md#images-documents-and-other-models) | Insert a SPIP model using its syntax or the catalog, when available. |
+| **K** | [Model](utiliser/contenus-spip.md#images-documents-and-other-models) / [Add an image](utiliser/images-documents.md) | Insert a SPIP model or choose images from your device. |
 | **L** | [Alignment](utiliser/contenus-spip.md#formatting) | Align text blocks to the left, center, or right, or justify them. |
 | **M** | [Table](utiliser/tableaux.md) | Create a table and manage rows, columns, headers, and merged cells. |
-| **N** | [Quotation marks / Characters](utiliser/contenus-spip.md#formatting) | Surround selected text with quotation marks or insert a special character. |
+| **N** | [Quotation marks / Characters / Emoji](utiliser/contenus-spip.md#formatting) | Surround selected text with quotation marks or insert a special character or emoji. |
 | **O** | [Source](#switch-to-source-and-back) | View and edit the article's SPIP syntax, then return to visual mode. |
 | **P** | [Full screen](#expand-the-writing-area) | Expand the writing area for more space. |
 
@@ -54,7 +54,6 @@ You can also type `:h` after a space or at the beginning of a line. The list sho
 and updates with each character; **More…** opens the full picker. Press Down then Enter to
 choose, or click a result. A space closes the list; Escape dismisses it. Enter without an
 active choice keeps its normal action. Existing `:smile:` and `:)` text stays literal.
-The Emoji button was added after the toolbar screenshot above.
 
 ## Switch to source and back
 
