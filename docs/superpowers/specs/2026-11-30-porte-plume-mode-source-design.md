@@ -33,17 +33,19 @@ Un repli dû à une erreur de pose n’est pas retenté (voir Cycle de vie).
 
 ### Choix de la barre et de la prévisualisation
 
-Ils reproduisent les sélecteurs, les conditions et l’ordre de `porte_plume_start.js.html` (identique en SPIP 4.4 et 5.0). Pour la barre, le premier cas qui s’applique l’emporte, comme dans SPIP où un textarea déjà équipé (`.markItUpEditor`) est ignoré par les appels suivants :
+Ils reproduisent la suite d’appels de `porte_plume_start.js.html` (identique en SPIP 4.4 et 5.0), dans son ordre. Chaque appel ignore un textarea déjà équipé : `.markItUpEditor` pour une barre, `.pp_previsualisation` pour une prévisualisation. Le calcul se fait donc en parcourant les étapes, sans s’arrêter à la première :
 
-1. textarea `.inserer_barre_forum` dans un `.formulaire_spip` : `forum` ;
-2. textarea `.inserer_barre_edition` dans un `.formulaire_spip` : `edition` ;
-3. si la pose automatique est active (`_PORTE_PLUME_INSERER_AUTO_NAME_TEXTE`, vraie par défaut) :
-   1. textarea `.textarea_forum` : `forum` ;
-   2. si `forums_afficher_barre` ne vaut pas `non`, textarea `[name=texte]` dans un `.formulaire_forum` : `forum` ;
-   3. textarea `[name=texte]` dans un `.formulaire_spip`, sauf dans `#formulaire_forum` quand `forums_afficher_barre` vaut `non` : `edition` ;
-4. sinon : aucune, et le mode source reste en repli. Là où SPIP n’aurait pas mis de porte-plume, tiptap_spip n’en met pas.
+1. textarea `.inserer_barre_forum` dans un `.formulaire_spip` : barre `forum` ;
+2. textarea `.inserer_barre_edition` dans un `.formulaire_spip` : barre `edition` ;
+3. textarea `.inserer_previsualisation` dans un `.formulaire_spip` : prévisualisation. Sans barre posée aux étapes précédentes, le porte-plume lui crée une barre `vide` (`jquery.previsu_spip.js:24`) ;
+4. si la pose automatique est active (`_PORTE_PLUME_INSERER_AUTO_NAME_TEXTE`, vraie par défaut) :
+   1. textarea `.textarea_forum` : barre `forum` ;
+   2. si `forums_afficher_barre` ne vaut pas `non`, textarea `[name=texte]` dans un `.formulaire_forum` : barre `forum` ;
+   3. textarea `[name=texte]` dans un `.formulaire_spip`, sauf dans `#formulaire_forum` quand `forums_afficher_barre` vaut `non` : barre `edition`, puis prévisualisation.
 
-La prévisualisation (`barre_previsualisation`) est ajoutée dans les mêmes cas que SPIP : textarea `.inserer_previsualisation` dans un `.formulaire_spip`, ou cas 3.3 ci-dessus. Pour cela, la classe `no_previsualisation`, posée au montage de l’éditeur, est retirée à la pose.
+Le résultat est un couple (barre, prévisualisation oui/non). Un textarea qu’aucune étape ne touche n’a pas de porte-plume, et le mode source reste en repli : là où SPIP n’en aurait pas mis, tiptap_spip n’en met pas. Exemple : un `[name=texte]` portant aussi `.inserer_previsualisation` reçoit la barre `vide` avec la prévisualisation à l’étape 3, puis l’étape 4.3 l’ignore, comme dans SPIP.
+
+La pose appelle les fonctions du porte-plume dans le même ordre que lui (`barre_outils(nom)` si une barre est choisie aux étapes 1, 2, 4.1 à 4.3, `barre_previsualisation()` aux étapes 3 et 4.3), ce qui laisse le porte-plume créer lui-même la barre `vide`. La classe `no_previsualisation`, posée au montage de l’éditeur, est retirée avant la pose quand une prévisualisation est prévue.
 
 Les deux réglages côté serveur sont transmis par `spipConfig.tiptap_spip.porte_plume` : `{ auto_texte: bool, forum: bool }`. Les autres conditions se lisent dans le DOM.
 
@@ -54,10 +56,10 @@ Les deux réglages côté serveur sont transmis par `spipConfig.tiptap_spip.port
 - **Première pose** (premier passage en source où le porte-plume est disponible) : retirer `no_barre` (et `no_previsualisation` si la prévisualisation s’applique), appeler `$(textarea).barre_outils(nom)` puis, le cas échéant, `barre_previsualisation()`, et ajouter le bouton Mode visuel à la barre construite par markItUp.
 - **Bascule refusée** : le retour en visuel peut échouer (source non représentable, `TextareaBridge.setMode` renvoie `false` ; envoi en cours, `toggleMode` refuse et le signale). Dans ces deux cas rien ne change : le textarea, le porte-plume et le focus restent en place, et la barre de l’éditeur reste masquée. Tout ce qui suit ne se fait qu’après une bascule réussie.
 - **Retour en visuel** : le porte-plume n’est pas retiré, son enveloppe (voir Mise en page) est masquée avec le textarea, et réaffichée au passage suivant en source. Poser une fois et masquer est plus simple que poser et retirer à chaque bascule, et n’accumule pas d’écouteurs (le retrait de markItUp en laisse un, `jquery.markitup_pour_spip.js:212`).
-  - Si la prévisualisation est en plein écran, elle en sort d’abord (clic simulé sur son onglet `.fullscreen`) : sinon la classe `markitup-fullscreen` resterait sur `body`.
+  - Si la prévisualisation est en plein écran (classe `fullscreen` sur le `.markItUpContainer`), elle en sort d’abord (clic simulé sur son onglet `.fullscreen`) : sinon la classe `markitup-fullscreen` resterait sur `body`.
   - Si l’onglet Voir est actif, l’onglet Éditer est réactivé (clic simulé sur `.previsuEditer`), pour retrouver le textarea au retour en source.
   - `$.markItUp.focused`, dernière zone markItUp focalisée et cible des insertions externes (`$.markItUp({ replaceWith })`), est remise à `null` si elle désigne ce textarea : masqué, son contenu serait écrasé par l’éditeur. Ce nettoyage découle du masquage choisi par tiptap_spip, ce n’est pas un contournement d’un défaut du porte-plume.
-- **Destruction de l’instance** : mêmes sorties de la prévisualisation, `$(textarea).markItUpRemove()`, remise de `no_barre` et `no_previsualisation`, nettoyage de `$.markItUp.focused`. markItUp remet le textarea à la place de son enveloppe ; la restitution du textarea (spec 02) se fait ensuite comme aujourd’hui.
+- **Destruction de l’instance** : mêmes sorties de la prévisualisation, `$(textarea).markItUpRemove()`, retrait de la classe `pp_previsualisation` (que `markItUpRemove()` laisse, `jquery.markitup_pour_spip.js:845`, et qui empêcherait une nouvelle prévisualisation sur ce textarea), remise de `no_barre` et `no_previsualisation`, nettoyage de `$.markItUp.focused`. Le textarea restitué est ainsi dans l’état où l’éditeur l’a trouvé, et un nouveau montage de tiptap_spip sur lui repart de zéro. markItUp remet le textarea à la place de son enveloppe ; la restitution du textarea (spec 02) se fait ensuite comme aujourd’hui.
 - Le script du porte-plume relance sa pose à chaque `onAjaxLoad` ; il ignore les textareas `.no_barre` / `.no_previsualisation` et ceux déjà équipés. Le textarea reste protégé avant la première pose, et n’est pas équipé deux fois ensuite.
 - Une erreur pendant la pose (définition de barre invalide, markItUp défaillant) est rattrapée : le porte-plume est retiré s’il a été posé partiellement, les classes sont remises, un avertissement est écrit dans la console, et le mode source s’affiche en repli. Pas de nouvel essai pour cette instance.
 
@@ -68,6 +70,7 @@ Les deux réglages côté serveur sont transmis par `spipConfig.tiptap_spip.port
 - Nom accessible et `title` : « Mode visuel (Ctrl+Maj+E) », nouvelle chaîne `mode_visuel` (fr, en).
 - Il suit la règle du porte-plume pour ses propres boutons (`tabindex="-1"`) : au clavier, le retour au visuel se fait par `Mod-Shift-E`, comme aujourd’hui. Entrée et Espace l’activent s’il a le focus.
 - Il est présent même si le bouton Source est désactivé pour l’espace : ce cas n’arrive pas, l’instance ne passant jamais en source (spec 06 §3).
+- Sur l’onglet Voir de la prévisualisation, le porte-plume masque tous les liens de `.markItUpHeader` (`jquery.previsu_spip.js:125`), crayon compris. Le parcours est alors : revenir sur Éditer, puis cliquer sur le crayon ; ou `Mod-Shift-E` si le focus est dans l’instance. Le comportement du porte-plume n’est pas modifié.
 
 ### Clavier et focus
 
@@ -82,7 +85,7 @@ Les deux réglages côté serveur sont transmis par `spipConfig.tiptap_spip.port
 Quand le porte-plume est posé, le plein écran de l’éditeur ne s’applique pas au mode source :
 
 - le passage en source quitte le plein écran de l’éditeur s’il était actif ;
-- `F11` est sans effet en mode source, et `Échap` est laissé au porte-plume (sortie du plein écran de sa prévisualisation) ;
+- en mode source, `F11` et `Échap` ne sont plus interceptés par l’éditeur (ni action, ni `preventDefault`) : `F11` garde son effet natif (plein écran du navigateur), `Échap` est laissé au porte-plume (sortie du plein écran de sa prévisualisation) ;
 - le plein écran de la prévisualisation du porte-plume, là où elle est active, joue ce rôle.
 
 En repli, le plein écran de l’éditeur reste disponible en source, comme aujourd’hui.
@@ -103,14 +106,15 @@ En repli, rien ne change : la barre reste affichée, boutons hors source grisés
 
 ### Mise en page
 
-- markItUp enveloppe le textarea (`jquery.markitup_pour_spip.js:177-189`, identique en SPIP 4.4 et 5.0) ; la prévisualisation ajoute ses onglets `.markItUpTabs` en tête de `.markItUp` :
+- markItUp enveloppe le textarea (`jquery.markitup_pour_spip.js:177-189`, identique en SPIP 4.4 et 5.0) ; la prévisualisation ajoute ses onglets et sa zone d’aperçu dans le parent immédiat du textarea, `.markItUpContainer` (`jquery.previsu_spip.js:29-38`) :
 
   ```
   div (nameSpace, sans classe par défaut)
   └ div.markItUp
-    ├ div.markItUpTabs            (prévisualisation : plein écran, Voir, Éditer)
-    └ div.markItUpContainer
+    └ div.markItUpContainer       (reçoit .fullscreen en plein écran de la prévisualisation)
+      ├ div.markItUpTabs          (prévisualisation : plein écran, Voir, Éditer)
       ├ div.markItUpHeader > ul   (boutons)
+      ├ div.markItUpPreview       (prévisualisation : aperçu, masqué sur Éditer)
       ├ textarea.markItUpEditor
       └ div.markItUpFooter        (poignée de redimensionnement)
   ```
@@ -128,7 +132,7 @@ En repli, rien ne change : la barre reste affichée, boutons hors source grisés
 ## Livraison
 
 - Code : `src/main.js` (pose dans `toggleMode`, masquage, retrait dans `destroy`, nouveaux essais dans `tiptap_spip_init`), nouveau module `src/hosts/portePlume.js` (disponibilité, choix de la barre et de la prévisualisation, bouton Mode visuel), `src/ui/Toolbar.js` (masquage en mode source), CSS du bouton, icône, libellé `mode_visuel`, `porte_plume` (`auto_texte`, `forum`) dans `tiptap_spip_config.js.html`.
-- Specs : mise à jour de 06 §1 (schéma), §3 (Modes, réponse à Q4) et §6 (raccourcis : `F11` sans effet en source avec le porte-plume).
+- Specs : mise à jour de 06 §1 (schéma), §3 (Modes, réponse à Q4) et §6 (raccourcis : `F11` et `Échap` non interceptés en source avec le porte-plume).
 - Documentation du site : page « Utiliser » sur le mode source (fr, en).
 - CHANGELOG : entrée [Non publié].
 
@@ -138,20 +142,21 @@ Tests unitaires (jsdom, faux `$.fn.barre_outils` / `barre_previsualisation` / `m
 
 - pose au premier passage en source, masquage au retour, réaffichage sans nouvelle pose, retrait à la destruction ;
 - barre choisie pour chaque cas et leur ordre : `inserer_barre_forum` avec `forum: false` (posé), `inserer_barre_edition` et `textarea_forum` ensemble (`edition`), `textarea_forum` avec `auto_texte: false` (repli), `[name=texte]` de forum avec `forum: false` (repli), textarea sans classe ni `name=texte` (repli) ;
-- prévisualisation posée dans les cas de SPIP seulement ;
+- prévisualisation posée dans les cas de SPIP seulement, dont `.inserer_previsualisation` seul (barre `vide` créée par le porte-plume) et `[name=texte]` avec `.inserer_previsualisation` (barre `vide`, pas de barre `edition`) ;
+- destruction après prévisualisation : `pp_previsualisation` retirée, nouveau montage sur le même textarea avec prévisualisation ;
 - repli dans chaque cas d’indisponibilité (barre `modele`, porte-plume absent, définition absente, erreur pendant la pose) ;
 - nouvel essai à `load` et à `onAjaxLoad` pour une instance en source restée en repli ; pas de nouvel essai après une erreur de pose ;
 - bascule refusée (source non représentable, envoi en cours) par le bouton crayon : porte-plume, textarea et focus inchangés ;
 - retour en visuel depuis la prévisualisation en plein écran ou sur l’onglet Voir : sortie du plein écran, onglet Éditer réactivé ;
 - `$.markItUp.focused` remis à `null` au retour en visuel réussi et à la destruction ;
-- plein écran de l’éditeur quitté au passage en source, `F11` sans effet en source ; inchangés en repli ;
+- plein écran de l’éditeur quitté au passage en source ; en source, `F11` et `Échap` ni traités ni annulés par l’éditeur (`defaultPrevented` faux) ; inchangés en repli ;
 - bouton Mode visuel : présence, action, nom accessible, activation par Entrée et Espace ;
 - barre de l’éditeur masquée en source, sauf composant tiers `source: true` ;
 - bouton désactivé dans la configuration de tiptap_spip : absent de la barre visuelle, bouton correspondant du porte-plume présent.
 
 Tests e2e (site jetable 4.4.31 ; reprise des cas principaux sur 5.0-dev), avec le vrai porte-plume :
 
-- article : passage en source, barre et onglets de prévisualisation visibles, gras inséré par le porte-plume, onglet Voir, retour par le bouton crayon, texte conservé ;
+- article : passage en source, barre et onglets de prévisualisation visibles, gras inséré par le porte-plume, onglet Voir (crayon masqué), retour sur Éditer, retour au visuel par le crayon, texte conservé ;
 - dix allers-retours source/visuel : un seul porte-plume, `Ctrl+B` appliqué une seule fois ;
 - plein écran de la prévisualisation puis clic sur le crayon : `body` sans `markitup-fullscreen`, éditeur visuel affiché ;
 - source rendue non représentable (`</md>` mal placé dans un bloc Markdown, ou cas équivalent) puis clic sur le crayon : on reste en source avec le porte-plume ;
