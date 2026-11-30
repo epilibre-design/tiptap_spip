@@ -49,7 +49,8 @@ test('mode source : la saisie dans le textarea est reprise par l\'éditeur', asy
 	const textarea = page.locator('textarea[name=texte]');
 	await expect(textarea).toBeVisible();
 	await textarea.fill('{{Après}}');
-	await page.locator('.tts-outil--source').click();
+	// retour au visuel par le bouton crayon du porte-plume, qui remplace la barre en mode source
+	await page.locator('.tts-pp-visuel a').click();
 	await expect(page.locator('.ProseMirror strong')).toHaveText('Après');
 	await enregistrer(page);
 	expect(texte(id)).toBe('{{Après}}');

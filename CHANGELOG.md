@@ -10,6 +10,8 @@
 
 ### Corrigé
 
+- Au retour du mode source au mode visuel, le curseur revient dans l’éditeur, y compris par
+  Ctrl+Maj+E depuis la source : le focus ne reste plus sur la zone source masquée.
 - Les paragraphes alignés (centre, droite, justifié) se voient dans l’éditeur, dans l’espace privé
   et sur les sites dont le squelette ne définit pas les classes `text-left`, `text-center`,
   `text-right` et `text-justify` (#26).

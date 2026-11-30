@@ -175,6 +175,8 @@ describe('porte-plume en mode source', () => {
 		lien.dispatchEvent(clic);
 		expect(clic.defaultPrevented).toBe(true);
 		expect(instance.mode()).toBe('visual');
+		// focus dans l'éditeur visuel
+		expect(instance.wrapper.querySelector('.ProseMirror').contains(document.activeElement)).toBe(true);
 
 		for (const key of ['Enter', ' ']) {
 			instance.toggleMode({ focus: false });

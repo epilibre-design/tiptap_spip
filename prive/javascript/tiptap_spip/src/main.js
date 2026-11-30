@@ -406,7 +406,8 @@ class Instance {
 		this.etat.setMode(source);
 		this.toolbar.maj();
 		ecrirePreference(mode);
-		if (focus) (source ? this.textarea : this.editor).focus?.();
+		// Editor de Tiptap sans méthode focus : celle de sa vue, immédiate
+		if (focus) (source ? this.textarea : this.editor.view).focus();
 	}
 
 	/** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */

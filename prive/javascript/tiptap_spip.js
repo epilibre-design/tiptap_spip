@@ -34996,7 +34996,7 @@ var Instance = class {
     this.etat.setMode(source);
     this.toolbar.maj();
     ecrirePreference(mode);
-    if (focus2) (source ? this.textarea : this.editor).focus?.();
+    if (focus2) (source ? this.textarea : this.editor.view).focus();
   }
   /** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */
   destroy({ restore = true } = {}) {
