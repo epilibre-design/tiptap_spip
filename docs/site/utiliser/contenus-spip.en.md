@@ -132,7 +132,7 @@ On a Mac, use **⌘** instead of **Ctrl**.
 | Note / glossary / model | Ctrl+Alt+N / Ctrl+Alt+G / Ctrl+Alt+M |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z |
 | Switch between source and visual mode | Ctrl+Shift+E |
-| Expand the editor / return to the form | F11 when the cursor is in the editor / Esc |
+| Expand the editor / return to the form | F11 when the cursor is in the editor / Esc (except in source mode with Porte-plume) |
 
 Heading shortcuts only apply to the levels offered in the **Heading** menu. A button removed from
 the toolbar in the [settings](../configurer.md#choose-the-toolbar-buttons) also loses its

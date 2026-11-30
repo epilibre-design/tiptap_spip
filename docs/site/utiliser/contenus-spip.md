@@ -134,7 +134,7 @@ Sur Mac, utilisez **⌘** à la place de **Ctrl**.
 | Note / glossaire / modèle | Ctrl+Alt+N / Ctrl+Alt+G / Ctrl+Alt+M |
 | Annuler / rétablir | Ctrl+Z / Ctrl+Maj+Z |
 | Passer en source ou revenir au visuel | Ctrl+Maj+E |
-| Agrandir l’éditeur / revenir au formulaire | F11 quand le curseur est dans l’éditeur / Échap |
+| Agrandir l’éditeur / revenir au formulaire | F11 quand le curseur est dans l’éditeur / Échap (sauf en source avec le porte-plume) |
 
 Les raccourcis de titre ne valent que pour les niveaux proposés par le menu **Titre**. Un bouton
 retiré de la barre dans la [configuration](../configurer.md#choisir-les-boutons-de-la-barre-doutils)

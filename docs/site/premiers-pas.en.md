@@ -57,8 +57,11 @@ active choice keeps its normal action. Existing `:smile:` and `:)` text stays li
 
 ## Switch to source and back
 
-Click **Source** to view and edit SPIP syntax, such as `{{bold}}` or `[text->art12]`. Click it
-again to return to the visual view. The editor then reads the source text again. Your mode choice
+Click **Source** to view and edit SPIP syntax, such as `{{bold}}` or `[text->art12]`. If SPIP's
+Porte-plume is active on the field, its toolbar replaces the editor's in source mode, as without
+tiptap_spip, with its preview wherever SPIP provides it. To return to the visual view, click the
+**Visual mode** button (the pencil, at the end of the Porte-plume toolbar), or **Source** again when
+Porte-plume is not there. The editor then reads the source text again. Your mode choice
 is remembered in this browser; an administrator can also choose the site's
 [initial mode](configurer.md).
 
@@ -67,7 +70,8 @@ correct it. [Syntax issues](utiliser/erreurs-de-syntaxe.md) are shown below the 
 
 ## Expand the writing area
 
-The **Full screen** button expands the editor; press **Esc** to return to the form. In a link or
+The **Full screen** button expands the editor; press **Esc** to return to the form. In source mode
+with Porte-plume, its preview's full screen applies instead. In a link or
 note dialog, **Esc** closes the open dialog first.
 
 For more, see [SPIP content](utiliser/contenus-spip.md).

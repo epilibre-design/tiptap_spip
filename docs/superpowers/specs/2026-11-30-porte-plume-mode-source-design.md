@@ -127,7 +127,7 @@ En repli, rien ne change : la barre reste affichée, boutons hors source grisés
 
 ## Compatibilité
 
-- SPIP 4.2, 4.4 : `plugins-dist/porte_plume`. SPIP 5.0 : `plugins-dist/spip/porte-plume` (version 4.0.0-dev), même API (`$.fn.barre_outils`, `$.fn.barre_previsualisation`, `.no_barre`, `.markItUpEditor`) et même DOM markItUp, vérifiés sur le site jetable 5.0-dev.
+- SPIP 4.4 : `plugins-dist/porte_plume`. SPIP 5.0 : `plugins-dist/spip/porte-plume` (version 4.0.0-dev), même API (`$.fn.barre_outils`, `$.fn.barre_previsualisation`, `.no_barre`, `.markItUpEditor`) et même DOM markItUp, vérifiés sur le site jetable 5.0-dev.
 - Porte-plume absent (dossier retiré) ou non chargé : repli.
 
 ## Livraison
