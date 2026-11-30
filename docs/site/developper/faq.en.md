@@ -93,6 +93,6 @@ At minimum, try these steps on a test site:
    however, depends on the plugin that interprets it.
 
 The repository also contains [tests for the example](https://github.com/epilibre-design/tiptap_spip/blob/main/prive/javascript/tiptap_spip/tests/e2e/faq.e2e.js).
-To adapt more complex syntax, see the
+To adapt more complex syntax, see the [API reference](api.md) and the
 [extensibility specification](https://github.com/epilibre-design/tiptap_spip/blob/main/docs/specs/07-extensibilite.md)
 (in French).

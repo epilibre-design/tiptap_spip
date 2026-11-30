@@ -1,6 +1,6 @@
 # Plugins complémentaires
 
-**Insérer modèles**, **Coloration Code** et **Markdown** sont facultatifs : l’éditeur visuel fonctionne sans eux.
+Les plugins de cette page sont facultatifs : l’éditeur visuel fonctionne sans eux.
 Vous pouvez les activer dans la gestion des plugins de SPIP. Le **porte-plume**, livré avec SPIP,
 cohabite avec l’éditeur visuel.
 
@@ -53,3 +53,28 @@ Si le plugin est réglé sur la syntaxe Markdown par défaut, l’éditeur visue
 le champ texte, qui est en Markdown ; le plugin markdown_editor peut l’équiper.
 
 Documentation du plugin : [Markdown sur git.spip.net](https://git.spip.net/spip-contrib-extensions/markdown).
+
+## Citations bien balisées
+
+Avec ce plugin, une citation courte `<quote>…</quote>` peut figurer au fil d’un paragraphe.
+L’éditeur l’affiche entre guillemets, et le bouton **Citation** entoure de cette balise les mots
+sélectionnés. Sans sélection, **Citation** crée toujours une citation de bloc. Voir
+[Citations et poésie](../utiliser/contenus-spip.md#citations-et-poesie).
+
+Documentation du plugin : [Citations bien balisées sur SPIP-Contrib](https://contrib.spip.net/Citations-bien-balisees).
+
+## Enluminures typographiques et Intertitres hiérarchiques
+
+Ces plugins ajoutent des niveaux d’intertitres : `{{{**…}}}`, `{{{***…}}}`… Quand l’un d’eux est
+actif, l’éditeur lit et écrit ces raccourcis, et le menu **Titre** propose leurs niveaux. Avec
+Enluminures typographiques, `{{{…}}}` devient un titre de niveau 3. Les titres numérotés
+(`{{{#…}}}`) restent en source. Voir [Régler l’édition](../configurer.md#regler-ledition).
+
+## Crayons
+
+Avec Crayons, l’éditeur visuel peut équiper la modification d’un texte directement sur le site
+public. Activez **Dans les crayons** dans la [configuration](../configurer.md#choisir-ou-lediteur-apparait).
+Le collage d’images y fonctionne aussi : voir
+[Avec Crayons](../utiliser/images-documents.md#avec-crayons).
+
+Documentation du plugin : [Crayons sur SPIP-Contrib](https://contrib.spip.net/Les-Crayons).

@@ -95,5 +95,5 @@ Essayez au minimum ces étapes sur un site de test :
    dépend en revanche du plugin qui l’interprète.
 
 Le dépôt contient aussi des [tests de l’exemple](https://github.com/epilibre-design/tiptap_spip/blob/main/prive/javascript/tiptap_spip/tests/e2e/faq.e2e.js).
-Pour adapter une syntaxe plus complexe, consultez la
+Pour adapter une syntaxe plus complexe, consultez la [référence de l’API](api.md) et la
 [spécification d’extensibilité](https://github.com/epilibre-design/tiptap_spip/blob/main/docs/specs/07-extensibilite.md).

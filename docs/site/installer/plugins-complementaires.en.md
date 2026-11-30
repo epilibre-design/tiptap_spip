@@ -1,6 +1,6 @@
 # Optional plugins
 
-**Insérer modèles**, **Coloration Code**, and **Markdown** are optional: the visual editor works without them. You
+The plugins on this page are optional: the visual editor works without them. You
 can activate them in SPIP's plugin manager. **Porte-plume**, which ships with SPIP, coexists with the
 visual editor.
 
@@ -53,3 +53,27 @@ If the plugin is set to use Markdown as the default syntax, the visual editor do
 the text field, which is in Markdown; the markdown_editor plugin can equip it.
 
 Plugin documentation: [Markdown on git.spip.net](https://git.spip.net/spip-contrib-extensions/markdown) (in French).
+
+## Citations bien balisées
+
+With this plugin, a short quotation `<quote>…</quote>` can appear within a paragraph. The editor
+displays it between quotation marks, and the **Quote** button wraps the selected words in this tag.
+Without a selection, **Quote** still creates a block quotation. See
+[Quotations and poetry](../utiliser/contenus-spip.md#quotations-and-poetry).
+
+Plugin documentation: [Citations bien balisées on SPIP-Contrib](https://contrib.spip.net/Citations-bien-balisees).
+
+## Enluminures typographiques and Intertitres hiérarchiques
+
+These plugins add heading levels: `{{{**…}}}`, `{{{***…}}}`… When one of them is active, the editor
+reads and writes these shortcuts, and the **Heading** menu offers their levels. With Enluminures
+typographiques, `{{{…}}}` becomes a level 3 heading. Numbered headings (`{{{#…}}}`) stay in source
+form. See [Set editing preferences](../configurer.md#set-editing-preferences).
+
+## Crayons
+
+With Crayons, the visual editor can equip text editing directly on the public site. Enable **In
+crayons** in the [settings](../configurer.md#choose-where-the-editor-appears). Image pasting works
+there too: see [With Crayons](../utiliser/images-documents.md#with-crayons).
+
+Plugin documentation: [Crayons on SPIP-Contrib](https://contrib.spip.net/Les-Crayons).
