@@ -1,5 +1,7 @@
 ## [Non publié]
 
+## [2.1.0] - 2026-11-30
+
 ### Ajouté
 
 - En mode source, le porte-plume de SPIP remplace la barre de l’éditeur, là où SPIP l’aurait posé
@@ -19,6 +21,10 @@
   raccourci `[texte->adresse]`, au lieu de perdre sa cible. Seules les adresses absolues `http`,
   `https`, `mailto` et `ftp` sont reprises ; un lien relatif, une ancre ou un `javascript:` ne
   laissent que leur texte. La bulle et la langue de la page d’origine ne sont pas reprises.
+
+### Modifié
+
+- Le plugin passe en état stable (`etat="stable"` dans `paquet.xml`).
 
 ### Documentation
 
@@ -304,7 +310,8 @@
 - API d'extension pour les plugins tiers et exemple d'un bloc FAQ.
 - Guide utilisateur en français et documentation des points d'extension.
 
-[Non publié]: https://git.spip.net/spip-contrib-extensions/tiptap_spip/-/compare/2.0.0...main
+[Non publié]: https://git.spip.net/spip-contrib-extensions/tiptap_spip/-/compare/2.1.0...main
+[2.1.0]: https://git.spip.net/spip-contrib-extensions/tiptap_spip/-/compare/2.0.0...2.1.0
 [2.0.0]: https://git.spip.net/spip-contrib-extensions/tiptap_spip/-/compare/1.6.0...2.0.0
 [1.6.0]: https://git.spip.net/spip-contrib-extensions/tiptap_spip/-/compare/1.5.0...1.6.0
 [1.5.0]: https://github.com/epilibre-design/tiptap_spip/compare/1.4.0...1.5.0
