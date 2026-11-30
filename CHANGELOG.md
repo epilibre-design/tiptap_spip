@@ -1,5 +1,11 @@
 ## [Non publié]
 
+### Corrigé
+
+- Les paragraphes alignés (centre, droite, justifié) se voient dans l’éditeur, dans l’espace privé
+  et sur les sites dont le squelette ne définit pas les classes `text-left`, `text-center`,
+  `text-right` et `text-justify` (#26).
+
 ## [2.0.0] - 2026-11-29
 
 ### Rupture de compatibilité

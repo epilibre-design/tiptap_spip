@@ -354,10 +354,10 @@ Second paragraphe centré.
   alignés ou non. Les alignements existants sont dépliés, puis l'ensemble est entouré d'un seul conteneur ;
   « aucun » les déplie tous. Un seul bloc aligné change d'alignement sur place.
 - Classes `text-left`, `text-center`, `text-right`, `text-justify` : **déjà présentes** dans `squelettes-dist/css/typo.css`
-  (SPIP 4.4) et dans Bootstrap, donc rendues correctement par la plupart des squelettes sans CSS
-  supplémentaire. Le plugin ne fournit une feuille de style publique de secours (`insert_head_css`,
-  désactivable) que pour les squelettes qui ne les définissent pas ; l'éditeur applique les mêmes règles
-  pour l'aperçu.
+  (SPIP 4.4) et dans Bootstrap, mais ni dans l'espace privé ni dans tous les squelettes (Escal, par
+  exemple). Le plugin fournit `css/tiptap_spip_alignements.css`, chargée par `header_prive_css` et
+  `insert_head_css` (avant les feuilles du squelette, qui gardent la main) ; l'éditeur en profite pour
+  l'aperçu. Un squelette la neutralise par un fichier vide de même chemin (#26).
 - Les noms restent surchargeables par constante (`_TIPTAP_SPIP_CLASSES_ALIGN`) pour un squelette qui
   utiliserait d'autres conventions (ex. `text-start` / `text-end` de Bootstrap 5) ; le parseur reconnaît
   alors les classes configurées.

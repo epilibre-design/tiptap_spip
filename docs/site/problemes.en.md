@@ -46,6 +46,14 @@ version of that optional plugin, the catalog is unavailable on SPIP 5.
 A preview may also be missing if the model cannot be rendered in the article's context. The
 shortcut remains visible, and SPIP still controls public rendering.
 
+## An aligned paragraph does not change appearance
+
+The editor writes an alignment as `<div class="text-center">…</div>` (or `text-left`,
+`text-right`, `text-justify`). The plugin provides the rules for these classes in the private area
+and on the public site. If the alignment is still not visible on the public site, a stylesheet of
+the theme probably redefines these classes: check it with the browser's inspector. To remove the
+plugin's rules, put an empty `css/tiptap_spip_alignements.css` file in the theme.
+
 ## I want to return to the old editor
 
 Under **Configuration → Visual editor**, deselect the affected fields. You can also deactivate

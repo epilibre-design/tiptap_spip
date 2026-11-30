@@ -47,6 +47,15 @@ disponible sur SPIP 5 avec la version actuelle de ce plugin facultatif.
 L’aperçu peut aussi manquer si le modèle ne peut pas être calculé dans le contexte de l’article ;
 le raccourci reste visible et le rendu public reste celui de SPIP.
 
+## Un paragraphe aligné ne change pas d’apparence
+
+L’éditeur écrit un alignement sous la forme `<div class="text-center">…</div>` (ou `text-left`,
+`text-right`, `text-justify`). Le plugin fournit les règles de ces classes dans l’espace privé et
+sur le site public. Si l’alignement ne se voit toujours pas sur le site public, une feuille du
+squelette redéfinit probablement ces classes : vérifiez-la avec l’inspecteur du navigateur. Pour
+retirer les règles du plugin, placez dans le squelette un fichier `css/tiptap_spip_alignements.css`
+vide.
+
 ## Je veux revenir à l’ancien éditeur
 
 Dans **Configuration → Éditeur visuel**, décochez les champs concernés. Vous pouvez aussi désactiver
