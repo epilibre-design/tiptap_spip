@@ -263,10 +263,40 @@ const SpipRawInline = Node.create({
 });
 
 /** Attributs d'un lien (spec 03 §3) : cible brute, bulle, langue, nouvelle fenêtre (->>). */
+/** Schémas des liens repris d'une page étrangère collée. */
+const SCHEMAS_COLLES = new Set(['http:', 'https:', 'mailto:', 'ftp:']);
+
+/**
+ * Cible d'un <a href> venu d'une page étrangère (collage) : adresse absolue d'un schéma sûr, sinon
+ * null (lien relatif à une page inconnue, ancre, javascript:…). `[` et `]` sont encodés, l'analyse
+ * d'URL encodant déjà espaces et `>` : la cible ne peut pas couper le raccourci [texte->cible].
+ */
+export function cibleCollee(el) {
+	let url;
+	try {
+		url = new URL(el.getAttribute('href') ?? '');
+	} catch {
+		return null;
+	}
+	if (!SCHEMAS_COLLES.has(url.protocol) || (url.protocol !== 'mailto:' && !url.host)) return null;
+	return url.href.replaceAll('[', '%5B').replaceAll(']', '%5D');
+}
+
+/** Lien produit par l'éditeur (copier-coller interne), et non venu d'une page étrangère. */
+const lienInterne = (el) => el.hasAttribute('data-tts-href');
+
+/**
+ * Attributs d'un lien. Une page étrangère ne donne que la cible : son title ou son hreflang
+ * pourraient couper le raccourci, et ne sont pas des choix de l'auteur.
+ */
 const linkAttributes = () => ({
-	href: { default: '', parseHTML: (el) => el.getAttribute('data-tts-href') ?? '', renderHTML: (a) => ({ 'data-tts-href': a.href }) },
-	bulle: { default: null, parseHTML: (el) => el.getAttribute('title'), renderHTML: (a) => (a.bulle == null ? {} : { title: a.bulle }) },
-	hreflang: { default: null, parseHTML: (el) => el.getAttribute('hreflang'), renderHTML: (a) => (a.hreflang ? { hreflang: a.hreflang } : {}) },
+	href: {
+		default: '',
+		parseHTML: (el) => (lienInterne(el) ? el.getAttribute('data-tts-href') : cibleCollee(el) ?? ''),
+		renderHTML: (a) => ({ 'data-tts-href': a.href }),
+	},
+	bulle: { default: null, parseHTML: (el) => (lienInterne(el) ? el.getAttribute('title') : null), renderHTML: (a) => (a.bulle == null ? {} : { title: a.bulle }) },
+	hreflang: { default: null, parseHTML: (el) => (lienInterne(el) ? el.getAttribute('hreflang') : null), renderHTML: (a) => (a.hreflang ? { hreflang: a.hreflang } : {}) },
 	newWindow: {
 		default: false,
 		parseHTML: (el) => el.hasAttribute('data-tts-new-window'),
@@ -285,7 +315,11 @@ const SpipLink = Mark.create({
 	excludes: 'spipLink spipGlossary spipAbbr',
 	addAttributes: linkAttributes,
 	// un lien sans texte (data-tts-auto) est un nœud, pas cette mark
-	parseHTML: () => [{ tag: 'a[data-tts-href]', getAttrs: (el) => (el.hasAttribute('data-tts-auto') ? false : null) }],
+	parseHTML: () => [
+		{ tag: 'a[data-tts-href]', getAttrs: (el) => (el.hasAttribute('data-tts-auto') ? false : null) },
+		// lien d'une page web collée : repris si sa cible est sûre, sinon seul son texte reste
+		{ tag: 'a[href]', getAttrs: (el) => (lienInterne(el) || el.hasAttribute('data-tts-auto') || !cibleCollee(el) ? false : null) },
+	],
 	renderHTML: ({ HTMLAttributes }) => ['a', { ...HTMLAttributes, class: 'tts-link' }, 0],
 });
 

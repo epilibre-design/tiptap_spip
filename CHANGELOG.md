@@ -5,6 +5,10 @@
 - Les paragraphes alignés (centre, droite, justifié) se voient dans l’éditeur, dans l’espace privé
   et sur les sites dont le squelette ne définit pas les classes `text-left`, `text-center`,
   `text-right` et `text-justify` (#26).
+- Un lien collé depuis une page web ou un traitement de texte garde son adresse : il devient un
+  raccourci `[texte->adresse]`, au lieu de perdre sa cible. Seules les adresses absolues `http`,
+  `https`, `mailto` et `ftp` sont reprises ; un lien relatif, une ancre ou un `javascript:` ne
+  laissent que leur texte. La bulle et la langue de la page d’origine ne sont pas reprises.
 
 ## [2.0.0] - 2026-11-29
 
