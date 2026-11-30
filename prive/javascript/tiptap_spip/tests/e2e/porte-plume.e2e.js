@@ -1,6 +1,6 @@
 // Porte-plume de SPIP en mode source (docs/superpowers/specs/2026-11-30-porte-plume-mode-source-design.md)
-// sur un site SPIP JETABLE, avec le vrai porte-plume : sa barre (sans sa prévisualisation) à la place de
-// la barre de l'éditeur ; bouton « Mode visuel » déclaré par l'API du porte-plume
+// sur un site SPIP JETABLE, avec le vrai porte-plume : sa barre et sa prévisualisation à la place de la
+// barre de l'éditeur ; bouton « Mode visuel » déclaré par l'API du porte-plume
 // (porte_plume_barre_pre_charger), construit et géré par lui ; repli sans porte-plume.
 // Usage et serveur : cf. article.e2e.js.
 import AxeBuilder from '@axe-core/playwright';
@@ -22,37 +22,27 @@ const textareaTexte = `${zone} textarea[name=texte]`;
  * et pose lui-même les classes du porte-plume sur le textarea `texte`, dans son formulaire_fond.
  * Sous SPIP 5, ce pipeline est déclaré par $GLOBALS['spip_pipeline'], que SPIP 5 ignore
  * (ecrire/inc_version.php) : le textarea reste sans classe et SPIP ne pose aucune barre, avec ou sans
- * l'éditeur. Le test ajoute alors la classe que le plugin markdown aurait posée.
+ * l'éditeur. Le test ajoute alors les classes que le plugin markdown aurait posées.
  */
 async function passerEnSource(page, selecteur = textareaTexte) {
 	await page.evaluate((selecteur) => {
 		const textarea = document.querySelector(selecteur);
 		if (window.spipConfig.tiptap_spip.porte_plume?.auto_texte === false && !textarea.matches('.inserer_barre_edition')) {
-			textarea.classList.add('inserer_barre_edition');
+			textarea.classList.add('inserer_barre_edition', 'inserer_previsualisation');
 		}
 	}, selecteur);
 	await page.locator(selecteur).locator('xpath=ancestor::div[contains(@class,"tts-editor")][1]').locator('.tts-outil--source').click();
 	await expect(page.locator(selecteur)).toBeVisible();
 }
 
-/** Requêtes de prévisualisation du porte-plume : aucune ne doit partir (prévisualisation jamais posée). */
-const previsualisations = (page) => {
-	const requetes = [];
-	page.on('request', (r) => {
-		if (r.url().includes('porte_plume_previsu')) requetes.push(r.url());
-	});
-	return requetes;
-};
-
 /** Laisse passer les traitements différés de markItUp (setTimeout 0 et 1 ms) et ceux de l'éditeur. */
 const traitementsDifferes = (page) => page.waitForTimeout(300);
 
-test('source : barre du porte-plume sans prévisualisation, gras par le porte-plume, retour par le crayon', async ({ page }) => {
-	const requetes = previsualisations(page);
+test('source : barre et prévisualisation du porte-plume, gras par le porte-plume, retour par le crayon', async ({ page }) => {
 	const id = await editer(page, 'Avant');
 	await passerEnSource(page);
 	await expect(page.locator(`${pp} .markItUpHeader`)).toBeVisible();
-	await expect(page.locator(`${zone} .markItUpTabs`)).toHaveCount(0);
+	await expect(page.locator(`${pp} .markItUpTabs`)).toBeVisible();
 	await expect(page.locator(barreEditeur)).toBeHidden();
 	await expect(page.locator(crayon)).toBeVisible();
 	await expect(page.locator(crayon)).toHaveAttribute('title', 'Mode visuel');
@@ -67,10 +57,30 @@ test('source : barre du porte-plume sans prévisualisation, gras par le porte-pl
 	await expect(page.locator(`${zone} .ProseMirror strong`)).toHaveText('mot');
 	await expect(page.locator(pp)).toBeHidden();
 	await expect(page.locator(barreEditeur)).toBeVisible();
-	await traitementsDifferes(page);
-	expect(requetes).toEqual([]);
 	await enregistrer(page);
 	expect(texte(id)).toBe('{{mot}}');
+});
+
+test('prévisualisation du porte-plume : Voir masque ses boutons, crayon compris ; Éditer puis crayon', async ({ page }) => {
+	await editer(page, '{{gras}}');
+	await passerEnSource(page);
+	await page.locator(`${pp} .previsuVoir`).click();
+	await expect(page.locator(`${pp} .markItUpPreview strong`)).toHaveText('gras');
+	await expect(page.locator(crayon)).toBeHidden();
+	await page.locator(`${pp} .previsuEditer`).click();
+	await page.locator(crayon).click();
+	await expect(page.locator(`${zone} .ProseMirror strong`)).toHaveText('gras');
+});
+
+test('plein écran de la prévisualisation : géré par le porte-plume, Échap en sort', async ({ page }) => {
+	await editer(page, 'Texte');
+	await passerEnSource(page);
+	await page.locator(`${pp} .markItUpTabs .fullscreen`).click();
+	await expect(page.locator('body')).toHaveClass(/markitup-fullscreen/);
+	await page.locator(textareaTexte).press('Escape');
+	await expect(page.locator('body')).not.toHaveClass(/markitup-fullscreen/);
+	await page.locator(crayon).click();
+	await expect(page.locator(`${zone} .ProseMirror`)).toBeVisible();
 });
 
 test('crayon : contenu inchangé, focus final dans l’éditeur visuel après les traitements différés de markItUp', async ({ page }) => {
@@ -285,8 +295,8 @@ test('axe : pas de violation propre à l’éditeur en source avec le porte-plum
 	await editer(page, 'Texte');
 	await passerEnSource(page);
 	await expect(page.locator(`${pp} .markItUpHeader`)).toBeVisible();
-	// barre du porte-plume exclue : ses défauts sont relevés pour ses mainteneurs, pas corrigés ici
-	const { violations } = await new AxeBuilder({ page }).include(`${zone} .tts-editor`).exclude(`${pp} .markItUpHeader`).analyze();
+	// barre et onglets du porte-plume exclus : ses défauts sont relevés pour ses mainteneurs, pas corrigés ici
+	const { violations } = await new AxeBuilder({ page }).include(`${zone} .tts-editor`).exclude(`${pp} .markItUpHeader`).exclude(`${pp} .markItUpTabs`).analyze();
 	expect(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
 });
 

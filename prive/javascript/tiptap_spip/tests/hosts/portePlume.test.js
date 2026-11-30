@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { instances, tiptap_spip_init } from '../../src/main.js';
-import { barrePortePlume } from '../../src/hosts/portePlume.js';
+import { choixPortePlume } from '../../src/hosts/portePlume.js';
 import { Toolbar } from '../../src/ui/Toolbar.js';
 import { installerFauxPortePlume } from './fauxPortePlume.js';
 
@@ -10,34 +10,34 @@ const textareaDans = (html) => {
 	return document.querySelector('textarea');
 };
 
-describe('barrePortePlume : suite d’appels de porte_plume_start.js.html', () => {
+describe('choixPortePlume : suite d’appels de porte_plume_start.js.html', () => {
 	afterEach(() => {
 		document.body.innerHTML = '';
 	});
 
 	it.each([
-		['classe inserer_barre_forum', '<form class="formulaire_spip"><textarea class="inserer_barre_forum"></textarea></form>', {}, 'forum'],
-		['inserer_barre_forum avec forum: false (pose explicite)', '<form class="formulaire_spip"><textarea class="inserer_barre_forum"></textarea></form>', { forum: false }, 'forum'],
-		['inserer_barre_forum l’emporte sur inserer_barre_edition', '<form class="formulaire_spip"><textarea class="inserer_barre_edition inserer_barre_forum"></textarea></form>', {}, 'forum'],
-		['inserer_barre_edition avant textarea_forum', '<form class="formulaire_spip"><textarea class="inserer_barre_edition textarea_forum"></textarea></form>', {}, 'edition'],
+		['classe inserer_barre_forum', '<form class="formulaire_spip"><textarea class="inserer_barre_forum"></textarea></form>', {}, { barre: 'forum', previsu: false }],
+		['inserer_barre_forum avec forum: false (pose explicite)', '<form class="formulaire_spip"><textarea class="inserer_barre_forum"></textarea></form>', { forum: false }, { barre: 'forum', previsu: false }],
+		['inserer_barre_forum l’emporte sur inserer_barre_edition', '<form class="formulaire_spip"><textarea class="inserer_barre_edition inserer_barre_forum"></textarea></form>', {}, { barre: 'forum', previsu: false }],
+		['inserer_barre_edition avant textarea_forum', '<form class="formulaire_spip"><textarea class="inserer_barre_edition textarea_forum"></textarea></form>', {}, { barre: 'edition', previsu: false }],
 		['classe hors .formulaire_spip : ignorée', '<form><textarea class="inserer_barre_edition"></textarea></form>', {}, null],
-		['inserer_previsualisation seule : barre vide', '<form class="formulaire_spip"><textarea class="inserer_previsualisation"></textarea></form>', {}, 'vide'],
-		['texte avec inserer_previsualisation : barre vide, pas edition', '<form class="formulaire_spip"><textarea name="texte" class="inserer_previsualisation"></textarea></form>', {}, 'vide'],
-		['textarea_forum', '<form><textarea class="textarea_forum"></textarea></form>', {}, 'forum'],
+		['inserer_previsualisation seule : barre vide et prévisualisation', '<form class="formulaire_spip"><textarea class="inserer_previsualisation"></textarea></form>', {}, { barre: 'vide', previsu: true }],
+		['texte avec inserer_previsualisation : barre vide, pas edition', '<form class="formulaire_spip"><textarea name="texte" class="inserer_previsualisation"></textarea></form>', {}, { barre: 'vide', previsu: true }],
+		['textarea_forum', '<form><textarea class="textarea_forum"></textarea></form>', {}, { barre: 'forum', previsu: false }],
 		['textarea_forum sans pose automatique', '<form><textarea class="textarea_forum"></textarea></form>', { auto_texte: false }, null],
-		['texte d’un formulaire de forum', '<form class="formulaire_forum"><textarea name="texte"></textarea></form>', {}, 'forum'],
+		['texte d’un formulaire de forum', '<form class="formulaire_forum"><textarea name="texte"></textarea></form>', {}, { barre: 'forum', previsu: false }],
 		['texte d’un formulaire de forum, barre des forums désactivée', '<form class="formulaire_forum"><textarea name="texte"></textarea></form>', { forum: false }, null],
-		['texte d’un formulaire SPIP : edition', '<form class="formulaire_spip"><textarea name="texte"></textarea></form>', {}, 'edition'],
+		['texte d’un formulaire SPIP : edition et prévisualisation', '<form class="formulaire_spip"><textarea name="texte"></textarea></form>', {}, { barre: 'edition', previsu: true }],
 		['texte de #formulaire_forum, barre des forums désactivée', '<div class="formulaire_spip formulaire_forum" id="formulaire_forum"><textarea name="texte"></textarea></div>', { forum: false }, null],
 		['texte d’un formulaire SPIP sans pose automatique', '<form class="formulaire_spip"><textarea name="texte"></textarea></form>', { auto_texte: false }, null],
 		['champ sans classe ni name=texte', '<form class="formulaire_spip"><textarea name="descriptif"></textarea></form>', {}, null],
 	])('%s', (_cas, html, reglages, attendu) => {
-		expect(barrePortePlume(textareaDans(html), reglages)).toBe(attendu);
+		expect(choixPortePlume(textareaDans(html), reglages)).toEqual(attendu);
 	});
 
 	it('le formulaire de forum garde la barre forum même dans un .formulaire_spip', () => {
 		const t = textareaDans('<div class="formulaire_spip formulaire_forum"><textarea name="texte"></textarea></div>');
-		expect(barrePortePlume(t, {})).toBe('forum');
+		expect(choixPortePlume(t, {})).toEqual({ barre: 'forum', previsu: true });
 	});
 });
 
@@ -105,14 +105,38 @@ describe('porte-plume en mode source', () => {
 		expect(pp.appels.at(-1)).toEqual(['retrait']);
 	});
 
-	it('prévisualisation du porte-plume jamais posée, même là où SPIP la mettrait', () => {
-		const instance = monter('<form class="formulaire_spip"><textarea name="texte" class="inserer_previsualisation">Texte</textarea></form>');
+	it('prévisualisation posée comme SPIP : barre puis prévisualisation, ou prévisualisation seule (barre vide créée par le porte-plume)', () => {
+		const instance = monter('<form class="formulaire_spip"><textarea name="texte">Texte</textarea></form>');
 		instance.toggleMode({ focus: false });
-		expect(pp.appels).toEqual([['barre', 'vide']]);
-		expect(document.querySelector('.markItUpTabs')).toBeNull();
-		expect(instance.textarea.classList.contains('no_previsualisation')).toBe(true);
-		expect(instance.textarea.classList.contains('pp_previsualisation')).toBe(false);
+		expect(pp.appels).toEqual([['barre', 'edition'], ['previsu']]);
+		expect(document.querySelector('.markItUpContainer > .markItUpTabs')).not.toBeNull();
+		expect(instance.textarea.classList.contains('no_previsualisation')).toBe(false);
+		const textarea = instance.textarea;
+		instance.destroy();
+		expect(textarea.classList.contains('no_previsualisation')).toBe(true);
+		// remontage sur le même textarea : pp_previsualisation retirée au montage, prévisualisation reposée
+		delete textarea.dataset.ttsMounted;
+		tiptap_spip_init();
+		[...instances][0].toggleMode({ focus: false });
+		expect(pp.appels.slice(-2)).toEqual([['barre', 'edition'], ['previsu']]);
+		[...instances][0].destroy();
+
+		const seule = monter('<form class="formulaire_spip"><textarea class="inserer_previsualisation" data-tts-toolbar="edition">a</textarea></form>');
+		seule.toggleMode({ focus: false });
+		expect(pp.appels.slice(-2)).toEqual([['previsu'], ['barre', 'vide']]);
 		expect(crayon()).not.toBeNull();
+	});
+
+	it('plein écran et onglet Voir de la prévisualisation : l’éditeur n’y touche pas', () => {
+		const instance = monter('<form class="formulaire_spip"><textarea name="texte">Texte</textarea></form>');
+		instance.toggleMode({ focus: false });
+		document.querySelector('.markItUpTabs .fullscreen').click();
+		document.querySelector('.markItUpTabs .previsuVoir').click();
+		visuel(instance);
+		expect(instance.mode()).toBe('visual');
+		expect(document.body.classList.contains('markitup-fullscreen')).toBe(true);
+		expect(document.querySelector('.markItUpContainer').classList.contains('fullscreen')).toBe(true);
+		expect(document.querySelector('.previsuVoir').classList.contains('on')).toBe(true);
 	});
 
 	it('$.markItUp.focused oublié au retour en visuel et à la destruction', () => {

@@ -30600,17 +30600,29 @@ function etapes({ auto_texte = true, forum = true } = {}) {
   const liste = [
     [".formulaire_spip textarea.inserer_barre_forum", "forum"],
     [".formulaire_spip textarea.inserer_barre_edition", "edition"],
-    [".formulaire_spip textarea.inserer_previsualisation", "vide"]
+    [".formulaire_spip textarea.inserer_previsualisation", null]
   ];
   if (auto_texte) {
     liste.push(["textarea.textarea_forum", "forum"]);
     if (forum) liste.push(['.formulaire_forum textarea[name="texte"]', "forum"]);
-    liste.push([`.formulaire_spip${forum ? "" : ":not(#formulaire_forum)"} textarea[name="texte"]`, "edition"]);
+    const texte2 = `.formulaire_spip${forum ? "" : ":not(#formulaire_forum)"} textarea[name="texte"]`;
+    liste.push([texte2, "edition"], [texte2, null]);
   }
   return liste;
 }
-function barrePortePlume(textarea, reglages) {
-  return etapes(reglages).find(([selecteur2]) => textarea.matches(selecteur2))?.[1] ?? null;
+function choixPortePlume(textarea, reglages) {
+  let barre = null;
+  let previsu = false;
+  for (const [selecteur2, nom] of etapes(reglages)) {
+    if (!textarea.matches(selecteur2)) continue;
+    if (nom === null) {
+      previsu = true;
+      barre ?? (barre = "vide");
+    } else {
+      barre ?? (barre = nom);
+    }
+  }
+  return barre ? { barre, previsu } : null;
 }
 var EVENEMENT_VISUEL = "tiptap_spip:visuel";
 var CLASSE_BOUTON = "outil_tiptap_spip_visuel";
@@ -30634,13 +30646,14 @@ var PortePlume = class {
   get pose() {
     return this.etat === "pose";
   }
-  /** Barre du porte-plume pour le textarea, avec ses fonctions et sa définition chargées ; sinon null. */
+  /** Choix du porte-plume pour le textarea, avec ses fonctions et sa définition chargées ; sinon null. */
   choix() {
     if (this.barre === "modele") return null;
-    const barre = barrePortePlume(this.textarea, config().porte_plume);
+    const choix = choixPortePlume(this.textarea, config().porte_plume);
     const $ = globalThis.jQuery;
-    if (!barre || !$?.fn?.barre_outils || !$.fn.markItUpRemove) return null;
-    return globalThis[`barre_outils_${barre}`] ? barre : null;
+    if (!choix || !$?.fn?.barre_outils || !$.fn.markItUpRemove) return null;
+    if (choix.previsu && !$.fn.barre_previsualisation) return null;
+    return globalThis[`barre_outils_${choix.barre}`] ? choix : null;
   }
   /**
    * Pose le porte-plume s'il est disponible et ne l'a pas encore été (ni n'a échoué).
@@ -30649,11 +30662,14 @@ var PortePlume = class {
    */
   poser() {
     if (this.etat !== "attente") return this.pose;
-    const barre = this.choix();
-    if (!barre) return false;
+    const choix = this.choix();
+    if (!choix) return false;
+    const $textarea = globalThis.jQuery(this.textarea);
     try {
       this.textarea.classList.remove("no_barre");
-      globalThis.jQuery(this.textarea).barre_outils(barre);
+      if (choix.previsu) this.textarea.classList.remove("no_previsualisation");
+      if (choix.barre !== "vide") $textarea.barre_outils(choix.barre);
+      if (choix.previsu) $textarea.barre_previsualisation();
       const markItUp = this.textarea.closest(".markItUp");
       if (!markItUp?.parentElement) throw new Error("barre du porte-plume introuvable");
       this.enveloppe = markItUp.parentElement;
@@ -30684,7 +30700,7 @@ var PortePlume = class {
     this.nettoyer();
     this.etat = "attente";
   }
-  /** markItUp retiré, classe du montage remise, focus de markItUp oublié. */
+  /** markItUp retiré, classes du montage remises, focus de markItUp oublié. */
   nettoyer() {
     const $ = globalThis.jQuery;
     try {
@@ -30694,7 +30710,7 @@ var PortePlume = class {
     }
     this.enveloppe = null;
     this.bouton = false;
-    this.textarea.classList.add("no_barre");
+    this.textarea.classList.add("no_barre", "no_previsualisation");
     this.quitter();
   }
 };
