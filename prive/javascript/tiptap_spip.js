@@ -28970,6 +28970,7 @@ function cibleCollee(el) {
     return null;
   }
   if (!SCHEMAS_COLLES.has(url.protocol) || url.protocol !== "mailto:" && !url.host) return null;
+  if (url.hostname.startsWith("[")) return null;
   return url.href.replaceAll("[", "%5B").replaceAll("]", "%5D");
 }
 var lienInterne = (el) => el.hasAttribute("data-tts-href");

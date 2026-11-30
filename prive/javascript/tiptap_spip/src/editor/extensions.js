@@ -269,7 +269,8 @@ const SCHEMAS_COLLES = new Set(['http:', 'https:', 'mailto:', 'ftp:']);
 /**
  * Cible d'un <a href> venu d'une page étrangère (collage) : adresse absolue d'un schéma sûr, sinon
  * null (lien relatif à une page inconnue, ancre, javascript:…). `[` et `]` sont encodés, l'analyse
- * d'URL encodant déjà espaces et `>` : la cible ne peut pas couper le raccourci [texte->cible].
+ * d'URL encodant déjà espaces et `>` : la cible ne peut pas couper le raccourci [texte->cible]. Un hôte
+ * IPv6 donne aussi null : ses crochets, qu'une cible SPIP ne peut pas contenir, ne s'encodent pas.
  */
 export function cibleCollee(el) {
 	let url;
@@ -279,6 +280,7 @@ export function cibleCollee(el) {
 		return null;
 	}
 	if (!SCHEMAS_COLLES.has(url.protocol) || (url.protocol !== 'mailto:' && !url.host)) return null;
+	if (url.hostname.startsWith('[')) return null;
 	return url.href.replaceAll('[', '%5B').replaceAll(']', '%5D');
 }
 

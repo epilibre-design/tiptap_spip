@@ -318,6 +318,12 @@ describe('liens collés depuis une page web', () => {
 		expect(collerLien('<a href="https://exemple.org/a]b[c d->e|f">l</a>')).toBe('Fin[l->https://exemple.org/a%5Db%5Bc%20d-%3Ee|f]');
 	});
 
+	it('hôte IPv6 : texte seul, ses crochets ne s’écrivent pas dans une cible SPIP', () => {
+		// encodés, ils donneraient https://%5B2001:db8::1%5D/page, adresse invalide
+		expect(collerLien('<a href="https://[2001:db8::1]/page">IPv6</a>')).toBe('FinIPv6');
+		expect(collerLien('<a href="http://[::1]:8080/">local</a>')).toBe('Finlocal');
+	});
+
 	it('bulle, langue et nouvelle fenêtre d’une page étrangère : non repris', () => {
 		expect(collerLien('<a href="https://exemple.org/" title="x->y]" hreflang="en" target="_blank">l</a>')).toBe('Fin[l->https://exemple.org/]');
 	});
