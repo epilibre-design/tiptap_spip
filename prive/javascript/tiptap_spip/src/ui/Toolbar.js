@@ -11,12 +11,21 @@ import { label } from './labels.js';
  * prend le focus (element par défaut) ; maj : met l'état à jour (transaction, changement de mode) ;
  * source : reste actif en mode source.
  *
+ * Porte-plume posé en mode source (src/hosts/portePlume.js) : la barre est masquée, sauf les
+ * composants tiers marqués `source` ; ceux du cœur (SOURCE_COEUR) sont remplacés par le porte-plume.
+ *
  * Accessibilité (spec 06 §7) : role=toolbar, roving tabindex (un seul élément tabulable, flèches,
  * Début, Fin ; les éléments désactivés ou masqués sont sautés).
  */
+/** Élément masqué : attribut hidden, ou masqué par le porte-plume posé. */
+const masque = (e) => e.hidden || e.classList.contains('tts-masque-pp');
+
 export class Toolbar {
 	/** @type {Map<string, (ctx: object, options: object) => object>} */
 	static registre = new Map();
+
+	/** Composants du cœur actifs en mode source, masqués quand le porte-plume est posé. */
+	static SOURCE_COEUR = new Set(['source', 'pleinEcran', 'ajouterImage']);
 
 	/** Ajoute (ou remplace) un composant au registre. */
 	static registerComponent(nom, fabrique) {
@@ -49,6 +58,7 @@ export class Toolbar {
 			}
 			const composant = fabrique(ctx, options);
 			composant.cible ??= composant.element;
+			composant.nom = nom;
 			this.composants.push(composant);
 			this.element.append(composant.element);
 		}
@@ -61,16 +71,34 @@ export class Toolbar {
 		this.maj();
 	}
 
-	/** État des composants ; en mode source, seuls ceux marqués `source` restent actifs. */
+	/**
+	 * État des composants ; en mode source, seuls ceux marqués `source` restent actifs. Porte-plume
+	 * posé en mode source : seuls les composants tiers marqués `source` restent affichés, la barre est
+	 * masquée s'il n'en reste aucun.
+	 */
 	maj() {
-		const source = this.ctx.instance?.mode?.() === 'source';
+		const instance = this.ctx.instance;
+		const source = instance?.mode?.() === 'source';
+		const portePlume = source && instance?.portePlumeActif?.() === true;
 		for (const c of this.composants) {
 			c.cible.disabled = false;
 			c.maj?.();
 			if (source && !c.source) c.cible.disabled = true;
+			c.element.classList.toggle('tts-masque-pp', portePlume && !this.resteAvecPortePlume(c));
 		}
+		this.element.hidden = portePlume && this.composants.every((c) => c.element.classList.contains('tts-masque-pp'));
 		this.masquerSeparateurs();
 		this.activer(this.cibles().includes(this.courant) ? this.courant : this.cibles()[0] ?? null);
+	}
+
+	/**
+	 * Composant affiché à côté du porte-plume posé : composant tiers actif en source, et bouton Source
+	 * quand la barre du porte-plume n'a pas son bouton « Mode visuel » (caché par une autre extension).
+	 */
+	resteAvecPortePlume(c) {
+		if (!c.source) return false;
+		if (!Toolbar.SOURCE_COEUR.has(c.nom)) return true;
+		return c.nom === 'source' && this.ctx.instance?.portePlume?.bouton === false;
 	}
 
 	/** Séparateurs masqués en tête, en fin et entre deux groupes dont les éléments sont tous masqués. */
@@ -78,7 +106,7 @@ export class Toolbar {
 		let precedent = null;
 		for (const e of this.element.children) {
 			if (!e.matches('.tts-separateur')) {
-				if (!e.hidden) precedent = e;
+				if (!masque(e)) precedent = e;
 				continue;
 			}
 			e.hidden = !precedent || precedent.matches('.tts-separateur');
@@ -90,7 +118,7 @@ export class Toolbar {
 	/** Éléments atteignables aux flèches : ni désactivés, ni masqués. */
 	cibles() {
 		return this.composants
-			.filter((c) => !c.element.hidden && !c.cible.hidden && !c.cible.disabled)
+			.filter((c) => !masque(c.element) && !c.cible.hidden && !c.cible.disabled)
 			.map((c) => c.cible);
 	}
 

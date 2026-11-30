@@ -7,6 +7,7 @@ import { Envois } from './editor/envois.js';
 import { SoumissionRetenue } from './editor/soumission.js';
 import { TextareaBridge } from './editor/TextareaBridge.js';
 import { servicesALaDemande } from './hosts/aLaDemande.js';
+import { PortePlume } from './hosts/portePlume.js';
 import { barreDuTextarea, contexte as contexteHote, dansFormulaireModele, espaceDuTextarea } from './hosts/contexte.js';
 import { boutonsDesactives, filtrerBarre } from './editor/boutons.js';
 import { echapperParametre, lireParametre } from './spip/parametre.js';
@@ -163,11 +164,15 @@ function watchRemovals() {
 	observer.observe(document.documentElement, { childList: true, subtree: true });
 }
 
-/** Retire le porte-plume du textarea : avant son lancement (classes) ou après (markItUp). */
+/**
+ * Retire le porte-plume du textarea : avant son lancement (classes) ou après (markItUp, et la classe
+ * pp_previsualisation que markItUpRemove laisse). Il revient en mode source (src/hosts/portePlume.js).
+ */
 function releasePortePlume(textarea) {
 	textarea.classList.add('no_barre', 'no_previsualisation');
 	const $ = globalThis.jQuery;
 	if (textarea.classList.contains('markItUpEditor') && $?.fn?.markItUpRemove) $(textarea).markItUpRemove();
+	textarea.classList.remove('pp_previsualisation');
 }
 
 class Instance {
@@ -223,6 +228,8 @@ class Instance {
 			editorProps: { attributes: { class: 'tts-prosemirror', style: `min-height: ${rows * 1.5}em`, 'aria-label': nomDuChamp(textarea), 'aria-multiline': 'true' } },
 		});
 		this.bridge = new TextareaBridge({ textarea, editor: this.editor, codec });
+		// porte-plume de SPIP en mode source, posé au premier passage (spec 2026-11-30)
+		this.portePlume = new PortePlume({ textarea, barre: nomBarre, visuel: () => this.mode() === 'source' && this.toggleMode() });
 		lierContexteSuggestions(this.editor, { wrapper: this.wrapper });
 		this.notes = new NotesPanel({ editor: this.editor, editNote: (pos) => this.ui.editNote(pos), editMulti: (pos) => this.ui.editMulti(pos) });
 		// barre d'outils déclarée (spec 06 §2) : celle de la configuration (pipeline tiptap_spip_toolbars),
@@ -302,6 +309,31 @@ class Instance {
 		// mode mémorisé (spec 06 §3) : préférence du navigateur, sinon mode par défaut de la configuration ;
 		// toujours visuel quand le bouton source est désactivé
 		if (!this.desactives.has('source') && (lirePreference() ?? config().mode) === 'source') this.toggleMode({ focus: false });
+		// porte-plume chargé après le montage : nouvel essai au chargement de la page (et à chaque
+		// tiptap_spip_init, voir reessayerPortePlume)
+		if (document.readyState !== 'complete') globalThis.addEventListener?.('load', () => this.reessayerPortePlume(), { once: true });
+	}
+
+	/** Porte-plume posé et affiché : mode source avec sa barre. */
+	portePlumeActif() {
+		return this.bridge.mode === 'source' && this.portePlume.pose;
+	}
+
+	/**
+	 * Mode source : pose le porte-plume (une fois) et l'affiche ; il remplace le plein écran de
+	 * l'éditeur, quitté s'il était actif.
+	 */
+	appliquerPortePlume() {
+		if (!this.portePlume.poser()) return;
+		this.portePlume.afficher(true);
+		if (this.pleinEcran()) this.togglePleinEcran(false);
+	}
+
+	/** Instance en source restée sans porte-plume (arrivé après sa bascule) : nouvel essai. */
+	reessayerPortePlume() {
+		if (!instances.has(this) || this.bridge.mode !== 'source' || this.portePlume.etat !== 'attente') return;
+		this.appliquerPortePlume();
+		this.toolbar.maj();
 	}
 
 	/** Mode affiché : visual ou source. */
@@ -338,6 +370,8 @@ class Instance {
 			if (this.desactives.has('source')) return;
 			event.preventDefault();
 			this.toggleMode();
+		} else if (this.portePlumeActif()) {
+			// F11 et Échap laissés au navigateur et au porte-plume : pas de plein écran de l'éditeur en source
 		} else if (event.key === 'F11' && !mod && !event.altKey && !event.shiftKey) {
 			if (this.desactives.has('pleinEcran')) return;
 			event.preventDefault();
@@ -363,13 +397,17 @@ class Instance {
 		if (!this.bridge.setMode(mode)) return;
 		fermerSuggestions({ wrapper: this.wrapper, reason: 'mode' });
 		const source = mode === 'source';
+		if (source) this.appliquerPortePlume();
+		else this.portePlume.quitter();
+		this.portePlume.afficher(source);
 		this.textarea.hidden = !source;
 		this.content.hidden = source;
 		this.notes.setMode(source);
 		this.etat.setMode(source);
 		this.toolbar.maj();
 		ecrirePreference(mode);
-		if (focus) (source ? this.textarea : this.editor).focus?.();
+		// Editor de Tiptap sans méthode focus : celle de sa vue, immédiate
+		if (focus) (source ? this.textarea : this.editor.view).focus();
 	}
 
 	/** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */
@@ -394,6 +432,7 @@ class Instance {
 		this.editor.off('transaction', this.majBarre);
 		if (this.pleinEcran()) this.togglePleinEcran(false);
 		this.bridge.destroy();
+		this.portePlume.retirer();
 		if (this.chargement) {
 			this.chargement.abort();
 			this.services?.container.remove();
@@ -415,6 +454,8 @@ class Instance {
  * @param {{ createEditor?: typeof defaultCreateEditor }} [options]
  */
 export function tiptap_spip_init(racine = document, { createEditor = defaultCreateEditor } = {}) {
+	// porte-plume arrivé depuis (rechargement AJAX) : instances en source restées sans lui
+	for (const instance of [...instances]) instance.reessayerPortePlume();
 	const sel = selecteur();
 	// rien d'activé (site public sans formulaires ni crayons)
 	if (!sel) return;

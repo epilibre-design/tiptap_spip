@@ -44,7 +44,8 @@ test('réglages enregistrés : champ décoché laissé au porte-plume, mode sour
 	const texte = page.locator('.editer_texte');
 	await expect(texte.locator('.tts-editor')).toHaveCount(1);
 	await expect(page.locator('textarea[name=chapo]')).not.toHaveAttribute('data-tts-mounted');
-	await texte.locator('.tts-outil[aria-label=Source]').click();
+	// mode source avec le porte-plume : retour au visuel par son bouton crayon
+	await texte.locator('.outil_tiptap_spip_visuel a').click();
 	await texte.locator('.tts-outil[aria-label=Titre]').click();
 	await expect(page.locator('.tts-menu--titre [role=menuitemradio]')).toHaveText(['Paragraphe', 'Intertitre', 'Titre de niveau 4', 'Titre de niveau 5']);
 

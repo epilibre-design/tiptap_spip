@@ -20921,10 +20921,10 @@ function serializeNote({ name = null, content, spipLead = "", spipTrail = "" }) 
       else if (texte2.endsWith("]")) texte2 += "\n";
       else break;
     }
-    const masque = name == null ? protect(texte2).masked : "";
+    const masque2 = name == null ? protect(texte2).masked : "";
     const premier = content?.[0]?.content?.find((x) => x.type !== "text" || x.marks?.length || x.text.trim() !== "");
     const brutEnTete = premier?.type === "spipRawInline" && premier.attrs.source.startsWith("<");
-    if (name == null && !brutEnTete && /^[ \t\n\v\f\r]*<[^>'"]*$/.test(masque)) {
+    if (name == null && !brutEnTete && /^[ \t\n\v\f\r]*<[^>'"]*$/.test(masque2)) {
       const blancs = texte2.match(/^[ \t\n\v\f\r]*/)[0];
       texte2 = `${blancs}&lt;${texte2.slice(blancs.length + 1)}`;
     }
@@ -29704,6 +29704,7 @@ function menuOutil({ nom, icone = nom, libelle, elements }) {
 }
 
 // src/ui/Toolbar.js
+var masque = (e) => e.hidden || e.classList.contains("tts-masque-pp");
 var _Toolbar = class _Toolbar {
   /** Ajoute (ou remplace) un composant au registre. */
   static registerComponent(nom, fabrique) {
@@ -29735,6 +29736,7 @@ var _Toolbar = class _Toolbar {
       }
       const composant = fabrique(ctx, options);
       composant.cible ?? (composant.cible = composant.element);
+      composant.nom = nom;
       this.composants.push(composant);
       this.element.append(composant.element);
     }
@@ -29746,23 +29748,40 @@ var _Toolbar = class _Toolbar {
     });
     this.maj();
   }
-  /** État des composants ; en mode source, seuls ceux marqués `source` restent actifs. */
+  /**
+   * État des composants ; en mode source, seuls ceux marqués `source` restent actifs. Porte-plume
+   * posé en mode source : seuls les composants tiers marqués `source` restent affichés, la barre est
+   * masquée s'il n'en reste aucun.
+   */
   maj() {
-    const source = this.ctx.instance?.mode?.() === "source";
+    const instance = this.ctx.instance;
+    const source = instance?.mode?.() === "source";
+    const portePlume = source && instance?.portePlumeActif?.() === true;
     for (const c of this.composants) {
       c.cible.disabled = false;
       c.maj?.();
       if (source && !c.source) c.cible.disabled = true;
+      c.element.classList.toggle("tts-masque-pp", portePlume && !this.resteAvecPortePlume(c));
     }
+    this.element.hidden = portePlume && this.composants.every((c) => c.element.classList.contains("tts-masque-pp"));
     this.masquerSeparateurs();
     this.activer(this.cibles().includes(this.courant) ? this.courant : this.cibles()[0] ?? null);
+  }
+  /**
+   * Composant affiché à côté du porte-plume posé : composant tiers actif en source, et bouton Source
+   * quand la barre du porte-plume n'a pas son bouton « Mode visuel » (caché par une autre extension).
+   */
+  resteAvecPortePlume(c) {
+    if (!c.source) return false;
+    if (!_Toolbar.SOURCE_COEUR.has(c.nom)) return true;
+    return c.nom === "source" && this.ctx.instance?.portePlume?.bouton === false;
   }
   /** Séparateurs masqués en tête, en fin et entre deux groupes dont les éléments sont tous masqués. */
   masquerSeparateurs() {
     let precedent = null;
     for (const e of this.element.children) {
       if (!e.matches(".tts-separateur")) {
-        if (!e.hidden) precedent = e;
+        if (!masque(e)) precedent = e;
         continue;
       }
       e.hidden = !precedent || precedent.matches(".tts-separateur");
@@ -29772,7 +29791,7 @@ var _Toolbar = class _Toolbar {
   }
   /** Éléments atteignables aux flèches : ni désactivés, ni masqués. */
   cibles() {
-    return this.composants.filter((c) => !c.element.hidden && !c.cible.hidden && !c.cible.disabled).map((c) => c.cible);
+    return this.composants.filter((c) => !masque(c.element) && !c.cible.hidden && !c.cible.disabled).map((c) => c.cible);
   }
   /** Seul `cible` est tabulable. */
   activer(cible) {
@@ -29797,6 +29816,8 @@ var _Toolbar = class _Toolbar {
 };
 /** @type {Map<string, (ctx: object, options: object) => object>} */
 __publicField(_Toolbar, "registre", /* @__PURE__ */ new Map());
+/** Composants du cœur actifs en mode source, masqués quand le porte-plume est posé. */
+__publicField(_Toolbar, "SOURCE_COEUR", /* @__PURE__ */ new Set(["source", "pleinEcran", "ajouterImage"]));
 var Toolbar = _Toolbar;
 
 // src/api.js
@@ -30573,6 +30594,126 @@ async function servicesALaDemande(textarea, ctx, { fetch: fetch2 = globalThis.fe
   bloc.append(importe);
   return new Services(importe);
 }
+
+// src/hosts/portePlume.js
+function etapes({ auto_texte = true, forum = true } = {}) {
+  const liste = [
+    [".formulaire_spip textarea.inserer_barre_forum", "forum"],
+    [".formulaire_spip textarea.inserer_barre_edition", "edition"],
+    [".formulaire_spip textarea.inserer_previsualisation", null]
+  ];
+  if (auto_texte) {
+    liste.push(["textarea.textarea_forum", "forum"]);
+    if (forum) liste.push(['.formulaire_forum textarea[name="texte"]', "forum"]);
+    const texte2 = `.formulaire_spip${forum ? "" : ":not(#formulaire_forum)"} textarea[name="texte"]`;
+    liste.push([texte2, "edition"], [texte2, null]);
+  }
+  return liste;
+}
+function choixPortePlume(textarea, reglages) {
+  let barre = null;
+  let previsu = false;
+  for (const [selecteur2, nom] of etapes(reglages)) {
+    if (!textarea.matches(selecteur2)) continue;
+    if (nom === null) {
+      previsu = true;
+      barre ?? (barre = "vide");
+    } else {
+      barre ?? (barre = nom);
+    }
+  }
+  return barre ? { barre, previsu } : null;
+}
+var EVENEMENT_VISUEL = "tiptap_spip:visuel";
+var CLASSE_BOUTON = "outil_tiptap_spip_visuel";
+var PortePlume = class {
+  /**
+   * @param {{ textarea: HTMLTextAreaElement, barre: string, visuel: () => void }} options
+   *        barre : barre de l'éditeur (pas de porte-plume pour `modele`, paramètres d'un modèle) ;
+   *        visuel : retour au mode visuel (bouton crayon du porte-plume posé)
+   */
+  constructor({ textarea, barre, visuel }) {
+    this.textarea = textarea;
+    this.barre = barre;
+    this.etat = "attente";
+    this.enveloppe = null;
+    this.bouton = false;
+    this.onVisuel = () => {
+      if (this.pose) visuel();
+    };
+    textarea.addEventListener(EVENEMENT_VISUEL, this.onVisuel);
+  }
+  get pose() {
+    return this.etat === "pose";
+  }
+  /** Choix du porte-plume pour le textarea, avec ses fonctions et sa définition chargées ; sinon null. */
+  choix() {
+    if (this.barre === "modele") return null;
+    const choix = choixPortePlume(this.textarea, config().porte_plume);
+    const $ = globalThis.jQuery;
+    if (!choix || !$?.fn?.barre_outils || !$.fn.markItUpRemove) return null;
+    if (choix.previsu && !$.fn.barre_previsualisation) return null;
+    return globalThis[`barre_outils_${choix.barre}`] ? choix : null;
+  }
+  /**
+   * Pose le porte-plume s'il est disponible et ne l'a pas encore été (ni n'a échoué).
+   *
+   * @returns {boolean} porte-plume posé
+   */
+  poser() {
+    if (this.etat !== "attente") return this.pose;
+    const choix = this.choix();
+    if (!choix) return false;
+    const $textarea = globalThis.jQuery(this.textarea);
+    try {
+      this.textarea.classList.remove("no_barre");
+      if (choix.previsu) this.textarea.classList.remove("no_previsualisation");
+      if (choix.barre !== "vide") $textarea.barre_outils(choix.barre);
+      if (choix.previsu) $textarea.barre_previsualisation();
+      const markItUp = this.textarea.closest(".markItUp");
+      if (!markItUp?.parentElement) throw new Error("barre du porte-plume introuvable");
+      this.enveloppe = markItUp.parentElement;
+      this.enveloppe.classList.add("tts-porte-plume");
+      this.bouton = Boolean(markItUp.querySelector(`.${CLASSE_BOUTON}`));
+      this.etat = "pose";
+      return true;
+    } catch (error) {
+      console.warn("tiptap_spip : porte-plume non pos\xE9, mode source sans sa barre", error);
+      this.etat = "erreur";
+      this.nettoyer();
+      return false;
+    }
+  }
+  /** Affiche ou masque le porte-plume posé (enveloppe de markItUp, textarea compris). */
+  afficher(visible) {
+    if (this.enveloppe) this.enveloppe.hidden = !visible;
+  }
+  /** Avant de masquer ou de retirer : markItUp oublie ce textarea comme cible de ses insertions externes. */
+  quitter() {
+    const $ = globalThis.jQuery;
+    if ($?.markItUp?.focused === this.textarea) $.markItUp.focused = null;
+  }
+  /** Retire le porte-plume (destruction de l'instance) : textarea rendu dans l'état du montage. */
+  retirer() {
+    this.textarea.removeEventListener(EVENEMENT_VISUEL, this.onVisuel);
+    if (!this.pose) return;
+    this.nettoyer();
+    this.etat = "attente";
+  }
+  /** markItUp retiré, classes du montage remises, focus de markItUp oublié. */
+  nettoyer() {
+    const $ = globalThis.jQuery;
+    try {
+      if (this.textarea.classList.contains("markItUpEditor")) $?.(this.textarea).markItUpRemove();
+    } catch (error) {
+      console.warn("tiptap_spip : retrait du porte-plume incomplet", error);
+    }
+    this.enveloppe = null;
+    this.bouton = false;
+    this.textarea.classList.add("no_barre", "no_previsualisation");
+    this.quitter();
+  }
+};
 
 // src/hosts/contexte.js
 function contexte2(textarea) {
@@ -34643,6 +34784,7 @@ function releasePortePlume(textarea) {
   textarea.classList.add("no_barre", "no_previsualisation");
   const $ = globalThis.jQuery;
   if (textarea.classList.contains("markItUpEditor") && $?.fn?.markItUpRemove) $(textarea).markItUpRemove();
+  textarea.classList.remove("pp_previsualisation");
 }
 var Instance = class {
   constructor(textarea, { createEditor: createEditor2 }) {
@@ -34681,6 +34823,7 @@ var Instance = class {
       editorProps: { attributes: { class: "tts-prosemirror", style: `min-height: ${rows * 1.5}em`, "aria-label": nomDuChamp(textarea), "aria-multiline": "true" } }
     });
     this.bridge = new TextareaBridge({ textarea, editor: this.editor, codec });
+    this.portePlume = new PortePlume({ textarea, barre: nomBarre, visuel: () => this.mode() === "source" && this.toggleMode() });
     lierContexteSuggestions(this.editor, { wrapper: this.wrapper });
     this.notes = new NotesPanel({ editor: this.editor, editNote: (pos) => this.ui.editNote(pos), editMulti: (pos) => this.ui.editMulti(pos) });
     const barres = config().toolbars ?? barres_default;
@@ -34744,6 +34887,26 @@ var Instance = class {
     textarea.hidden = true;
     this.wrapper.addEventListener("keydown", (event) => this.raccourci(event), true);
     if (!this.desactives.has("source") && (lirePreference() ?? config().mode) === "source") this.toggleMode({ focus: false });
+    if (document.readyState !== "complete") globalThis.addEventListener?.("load", () => this.reessayerPortePlume(), { once: true });
+  }
+  /** Porte-plume posé et affiché : mode source avec sa barre. */
+  portePlumeActif() {
+    return this.bridge.mode === "source" && this.portePlume.pose;
+  }
+  /**
+   * Mode source : pose le porte-plume (une fois) et l'affiche ; il remplace le plein écran de
+   * l'éditeur, quitté s'il était actif.
+   */
+  appliquerPortePlume() {
+    if (!this.portePlume.poser()) return;
+    this.portePlume.afficher(true);
+    if (this.pleinEcran()) this.togglePleinEcran(false);
+  }
+  /** Instance en source restée sans porte-plume (arrivé après sa bascule) : nouvel essai. */
+  reessayerPortePlume() {
+    if (!instances.has(this) || this.bridge.mode !== "source" || this.portePlume.etat !== "attente") return;
+    this.appliquerPortePlume();
+    this.toolbar.maj();
   }
   /** Mode affiché : visual ou source. */
   mode() {
@@ -34775,6 +34938,7 @@ var Instance = class {
       if (this.desactives.has("source")) return;
       event.preventDefault();
       this.toggleMode();
+    } else if (this.portePlumeActif()) {
     } else if (event.key === "F11" && !mod && !event.altKey && !event.shiftKey) {
       if (this.desactives.has("pleinEcran")) return;
       event.preventDefault();
@@ -34796,13 +34960,16 @@ var Instance = class {
     if (!this.bridge.setMode(mode)) return;
     fermerSuggestions({ wrapper: this.wrapper, reason: "mode" });
     const source = mode === "source";
+    if (source) this.appliquerPortePlume();
+    else this.portePlume.quitter();
+    this.portePlume.afficher(source);
     this.textarea.hidden = !source;
     this.content.hidden = source;
     this.notes.setMode(source);
     this.etat.setMode(source);
     this.toolbar.maj();
     ecrirePreference(mode);
-    if (focus2) (source ? this.textarea : this.editor).focus?.();
+    if (focus2) (source ? this.textarea : this.editor.view).focus();
   }
   /** @param {{ restore?: boolean }} options  restore : remettre le textarea à sa place */
   destroy({ restore = true } = {}) {
@@ -34823,6 +34990,7 @@ var Instance = class {
     this.editor.off("transaction", this.majBarre);
     if (this.pleinEcran()) this.togglePleinEcran(false);
     this.bridge.destroy();
+    this.portePlume.retirer();
     if (this.chargement) {
       this.chargement.abort();
       this.services?.container.remove();
@@ -34836,6 +35004,7 @@ var Instance = class {
   }
 };
 function tiptap_spip_init(racine = document, { createEditor: createEditor2 = createEditor } = {}) {
+  for (const instance of [...instances]) instance.reessayerPortePlume();
   const sel = selecteur();
   if (!sel) return;
   const textareas = /* @__PURE__ */ new Set();

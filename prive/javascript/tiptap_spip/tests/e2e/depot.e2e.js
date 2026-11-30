@@ -44,7 +44,11 @@ for (const mode of ['visual', 'source']) {
 		await page.evaluate(async mode => {
 			const instance = [...window.__tts.instances][0];
 			await instance.servicesPrets;
-			if (mode === 'source') instance.toggleMode();
+			// bouton d'ajout d'image en source : sans le porte-plume (repli), qui le remplacerait
+			if (mode === 'source') {
+				instance.portePlume.etat = 'erreur';
+				instance.toggleMode();
+			}
 			// Un premier envoi au début du texte doit se terminer pendant le choix du lot.
 			const services = instance.services;
 			const appel = services.call.bind(services);

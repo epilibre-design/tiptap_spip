@@ -60,8 +60,11 @@ présentes dans le texte restent littérales.
 ## Passer en source et revenir
 
 Cliquez sur **Source** pour voir et modifier les raccourcis SPIP, par exemple `{{gras}}` ou
-`[texte->art12]`. Cliquez de nouveau pour revenir à l’affichage visuel. L’éditeur relit alors le
-texte source. Votre choix de mode est mémorisé dans ce navigateur ; un administrateur peut aussi
+`[texte->art12]`. Si le porte-plume de SPIP est actif sur ce champ, sa barre d’outils remplace
+celle de l’éditeur en mode source, comme sans tiptap_spip, avec sa prévisualisation là où SPIP la
+propose. Pour revenir à l’affichage visuel, cliquez sur le bouton **Mode visuel** (le crayon, en fin
+de barre du porte-plume), ou de nouveau sur **Source** quand le porte-plume n’est pas là. L’éditeur
+relit alors le texte source. Votre choix de mode est mémorisé dans ce navigateur ; un administrateur peut aussi
 choisir le [mode initial du site](configurer.md).
 
 Si un fragment particulier reste affiché comme du code dans la vue visuelle, ouvrez-le en cliquant
@@ -71,6 +74,8 @@ sous l’éditeur.
 ## Agrandir la zone d’écriture
 
 Le bouton **Plein écran** agrandit l’éditeur ; appuyez sur **Échap** pour revenir au formulaire.
+En mode source avec le porte-plume, l’éditeur quitte le plein écran ; celui de la prévisualisation
+du porte-plume se quitte par **Échap**, avant de revenir au visuel.
 Dans les fenêtres de lien ou de note, **Échap** ferme d’abord la fenêtre ouverte.
 
 Pour aller plus loin, voir [Contenu SPIP](utiliser/contenus-spip.md).

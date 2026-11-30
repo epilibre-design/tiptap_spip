@@ -102,13 +102,28 @@ final class ConfigTest extends TestCase
 		$GLOBALS['_test_config']['tiptap_spip'] = ['crayons' => 'oui', 'mode' => 'source', 'niveaux' => [2, 5], 'champs' => ['auteur' => []]];
 
 		$this->assertSame(
-			'{"public":false,"crayons":true,"autobr":true,"mode":"source","niveaux":[2,5],"intertitres":null,"champs":{"article":["descriptif","chapo","texte","ps"],"auteur":[],"syndic_article":[]},"multilingue":false,"langues":[],"boutonsDesactives":{"prive":[]}}',
+			'{"public":false,"crayons":true,"autobr":true,"mode":"source","niveaux":[2,5],"intertitres":null,"champs":{"article":["descriptif","chapo","texte","ps"],"auteur":[],"syndic_article":[]},"multilingue":false,"langues":[],"boutonsDesactives":{"prive":[]},"porte_plume":{"auto_texte":true,"forum":true}}',
 			tiptap_spip_config_js()
 		);
 
 		// table des intertitres hiérarchiques : un objet pour le JS (clés 1 à 5)
 		$GLOBALS['_test_plugins'][] = 'typoenluminee';
 		$this->assertStringContainsString('"intertitres":{"1":3,"2":4,"3":5,"4":6,"5":null}', tiptap_spip_config_js());
+	}
+
+	public function testPortePlumeForumsSansBarre(): void {
+		$GLOBALS['meta']['forums_afficher_barre'] = 'non';
+		try {
+			$this->assertSame(['auto_texte' => true, 'forum' => false], json_decode(tiptap_spip_config_js(), true)['porte_plume']);
+		} finally {
+			unset($GLOBALS['meta']['forums_afficher_barre']);
+		}
+	}
+
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	public function testPortePlumeSansPoseAutomatique(): void {
+		define('_PORTE_PLUME_INSERER_AUTO_NAME_TEXTE', false);
+		$this->assertFalse(json_decode(tiptap_spip_config_js(), true)['porte_plume']['auto_texte']);
 	}
 
 	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]

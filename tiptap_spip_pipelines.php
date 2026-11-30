@@ -82,12 +82,68 @@ function tiptap_spip_css_alignements(): string {
 	return $css ? '<link rel="stylesheet" href="' . timestamp($css) . '" type="text/css" />' . "\n" : '';
 }
 
+/**
+ * Bouton « Mode visuel » du porte-plume (tiptap_spip_porte_plume_barre_pre_charger) : déclaré dans
+ * des barres partagées par tous les textareas de la page, il n'est affiché que dans le porte-plume
+ * d'un éditeur (.tts-porte-plume). Règle chargée partout où le porte-plume peut l'être.
+ */
+function tiptap_spip_css_porte_plume(): string {
+	$css = find_in_path('css/tiptap_spip_porte_plume.css');
+
+	return $css ? '<link rel="stylesheet" href="' . timestamp($css) . '" type="text/css" />' . "\n" : '';
+}
+
 function tiptap_spip_header_prive_css($flux) {
-	return $flux . tiptap_spip_css_alignements();
+	return $flux . tiptap_spip_css_alignements() . tiptap_spip_css_porte_plume();
 }
 
 function tiptap_spip_insert_head_css($flux) {
-	return $flux . tiptap_spip_css_alignements();
+	return $flux . tiptap_spip_css_alignements() . tiptap_spip_css_porte_plume();
+}
+
+/** Classe du bouton « Mode visuel » dans les barres du porte-plume (et de son icône). */
+const TIPTAP_SPIP_PP_BOUTON = 'outil_tiptap_spip_visuel';
+
+/**
+ * Porte-plume en mode source (docs/superpowers/specs/2026-11-30-porte-plume-mode-source-design.md) :
+ * bouton « Mode visuel » ajouté à la fin de chaque barre (edition, forum, vide et celles des autres
+ * plugins), par l'API du porte-plume. Son action ne déclare aucun texte à insérer : `beforeInsert`
+ * programme l'événement tiptap_spip:visuel sur le textarea, après la fin du traitement de markItUp,
+ * et l'éditeur de ce textarea revient au visuel. Hors éditeur, personne n'écoute l'événement et le
+ * bouton est masqué (css/tiptap_spip_porte_plume.css).
+ *
+ * @param array<string, object> $barres  barres du porte-plume (Barre_outils)
+ * @return array<string, object>
+ */
+function tiptap_spip_porte_plume_barre_pre_charger($barres) {
+	$bouton = [
+		'id' => 'tiptap_spip_visuel',
+		'name' => _T('tiptap_spip:mode_visuel'),
+		'className' => TIPTAP_SPIP_PP_BOUTON,
+		'beforeInsert' => "function(h) { var t = h.textarea; setTimeout(function() { t.dispatchEvent(new CustomEvent('tiptap_spip:visuel')); }, 0); }",
+		'display' => true,
+	];
+	foreach ($barres as $barre) {
+		if (!is_object($barre) || !isset($barre->markupSet) || !is_array($barre->markupSet)) {
+			continue;
+		}
+		$dernier = end($barre->markupSet);
+		if (is_array($dernier) && !empty($dernier['id'])) {
+			$barre->ajouterApres($dernier['id'], $bouton);
+		} else {
+			// barre vide (markupSet sans élément) : rien après quoi ajouter
+			$barre->markupSet[] = $barre->verif_params('tiptap_spip_visuel', $bouton);
+		}
+	}
+
+	return $barres;
+}
+
+/** Icône du bouton « Mode visuel » : crayon (Remix Icon pencil-line, Apache-2.0). */
+function tiptap_spip_porte_plume_lien_classe_vers_icone($flux) {
+	$flux[TIPTAP_SPIP_PP_BOUTON] = 'tiptap_spip_visuel.svg';
+
+	return $flux;
 }
 
 /**

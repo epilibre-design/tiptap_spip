@@ -47,7 +47,7 @@ TDD avec le corpus.
 | Q1 | Nom et préfixe du plugin | `tiptap_spip`, nom « Éditeur visuel pour SPIP » |
 | Q2 | Intertitres de niveau > 2 et alignements | **Tranché** : HTML simple (`<h3>`…`<h6>`, `<div class="text-…">`), pas de raccourcis de plugins tiers |
 | Q3 | Mutualiser avec markdown_editor (modèles, multi, html, formulaire `inserer_modeles`, Toolbar) ? | **Tranché (2026-10-12)** pour le catalogue des modèles : plugin contrib Insérer modèles facultatif (`<utilise>`), sans copie ni paquet commun ; saisie brute sans lui ([05](05-extensions-spip.md) §3). Multi, html et Toolbar restent propres à tiptap_spip |
-| Q4 | En mode source, réactiver le porte-plume sur le textarea ? | Oui si le plugin porte-plume est actif |
+| Q4 | En mode source, réactiver le porte-plume sur le textarea ? | Oui si le plugin porte-plume est actif ; réalisé le 2026-11-30 (spec 06 §3) |
 | Q5 | Autolien : sérialiser les URL tapées en `[->url]` ou les laisser en texte ? | Texte par défaut (SPIP fait l'autolien), lien explicite seulement si créé via le popover |
 | Q6 | Champs autres que `texte` (`chapo`, `ps`, `descriptif`, champs extras) | Configurable, barre `minimale` par défaut |
 | Q7 | Public (forums, formulaires d'édition publics, Crayons) en v1 ? | Oui : lot L2b ; forums avec barre `forum`, sans modèles ni prévisualisation serveur |

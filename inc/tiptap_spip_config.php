@@ -211,7 +211,23 @@ function tiptap_spip_config_js($prive = 'oui'): string {
 		'multilingue' => tiptap_spip_multilingue(),
 		'langues' => tiptap_spip_langues(),
 		'boutonsDesactives' => (object) array_intersect_key($config['boutons_desactives'], array_flip($espaces)),
+		'porte_plume' => tiptap_spip_porte_plume(),
 	], TIPTAP_SPIP_JSON);
+}
+
+/**
+ * Réglages du porte-plume que son script lit côté serveur (porte_plume_start.js.html), pour poser
+ * sa barre en mode source comme il l'aurait fait : pose automatique sur les champs texte
+ * (_PORTE_PLUME_INSERER_AUTO_NAME_TEXTE, vraie par défaut) et barre des forums (méta
+ * forums_afficher_barre, affichée sauf à « non »).
+ *
+ * @return array{auto_texte: bool, forum: bool}
+ */
+function tiptap_spip_porte_plume(): array {
+	return [
+		'auto_texte' => !defined('_PORTE_PLUME_INSERER_AUTO_NAME_TEXTE') || (bool) _PORTE_PLUME_INSERER_AUTO_NAME_TEXTE,
+		'forum' => ($GLOBALS['meta']['forums_afficher_barre'] ?? '') !== 'non',
+	];
 }
 
 /**
