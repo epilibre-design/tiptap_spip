@@ -1,8 +1,8 @@
 <paquet
 	prefix="tiptap_spip"
 	categorie="edition"
-	version="2.0.0"
-	etat="test"
+	version="2.1.0"
+	etat="stable"
 	compatibilite="[4.4.23;5.*]"
 	logo="prive/themes/spip/images/tiptap-spip-xx.svg"
 	documentation="https://contrib.spip.net/tiptap-pour-spip-introduction"
