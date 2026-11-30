@@ -146,6 +146,7 @@ return [
 	// M
 	'markdown_fermeture' => 'A Markdown block cannot contain </md>, which would close it.',
 	'mode_source' => 'Source',
+	'mode_visuel' => 'Visual mode',
 	'modele' => 'Model',
 	'modele_aria' => 'Model @modele@',
 	'modele_catalogue' => 'Model catalog…',
