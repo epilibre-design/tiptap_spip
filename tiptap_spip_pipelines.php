@@ -72,6 +72,25 @@ function tiptap_spip_insert_head($flux) {
 }
 
 /**
+ * Classes d'alignement (text-center…) : l'espace privé ne les définit pas, ni tous les squelettes
+ * (#26). Chargées dans les deux espaces, que l'éditeur y soit actif ou non, car le contenu aligné
+ * s'affiche partout.
+ */
+function tiptap_spip_css_alignements(): string {
+	$css = find_in_path('css/tiptap_spip_alignements.css');
+
+	return $css ? '<link rel="stylesheet" href="' . timestamp($css) . '" type="text/css" />' . "\n" : '';
+}
+
+function tiptap_spip_header_prive_css($flux) {
+	return $flux . tiptap_spip_css_alignements();
+}
+
+function tiptap_spip_insert_head_css($flux) {
+	return $flux . tiptap_spip_css_alignements();
+}
+
+/**
  * SPIP 5 : déclare le bundle dans l'importmap, pour le lancement (tiptap_spip_head) et les plugins
  * tiers qui l'importent.
  */

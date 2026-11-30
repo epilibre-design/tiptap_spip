@@ -93,6 +93,19 @@ final class PipelinesTest extends TestCase
 		$this->assertStringContainsString('tiptap_spip_init();', tiptap_spip_insert_head('<head>'));
 	}
 
+	public function testAlignementsStylesDansLesDeuxEspacesMemeSansEditeurPublic(): void {
+		// #26 : les classes text-* ne sont définies ni par l'espace privé ni par tous les squelettes
+		$GLOBALS['_test_chemins']['css/tiptap_spip_alignements.css'] = 'plugins/tiptap_spip/css/tiptap_spip_alignements.css';
+		$lien = '<link rel="stylesheet" href="plugins/tiptap_spip/css/tiptap_spip_alignements.css?1700000000" type="text/css" />';
+
+		$this->assertSame('<head>' . $lien . "\n", tiptap_spip_header_prive_css('<head>'));
+		$this->assertSame('<head>' . $lien . "\n", tiptap_spip_insert_head_css('<head>'));
+	}
+
+	public function testAlignementsSansFeuilleNeChargeRien(): void {
+		$this->assertSame('<head>', tiptap_spip_insert_head_css('<head>'));
+	}
+
 	public function testImportmapDeclareLeBundle(): void {
 		$flux = tiptap_spip_importmap(['args' => [], 'data' => ['autre.js']]);
 

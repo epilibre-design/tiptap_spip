@@ -1,0 +1,23 @@
+/*
+ * Alignements écrits par l'éditeur : <div class="text-center">…</div> (spec 05, « Alignements »).
+ *
+ * Mêmes règles que squelettes-dist/css/typo.css et Bootstrap, pour l'espace privé (éditeur, aperçu
+ * des objets) et les squelettes qui ne les définissent pas (#26). Chargée avant les feuilles du
+ * squelette, qui gardent la main ; un squelette peut aussi la remplacer par un fichier
+ * css/tiptap_spip_alignements.css vide.
+ */
+.text-left {
+	text-align: left;
+}
+
+.text-right {
+	text-align: right;
+}
+
+.text-center {
+	text-align: center;
+}
+
+.text-justify {
+	text-align: justify;
+}
