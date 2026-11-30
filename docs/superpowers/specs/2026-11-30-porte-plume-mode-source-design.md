@@ -13,6 +13,7 @@ Le comportement est le même pour toutes les instances : pas d’option de confi
 ### Principes
 
 - **Le porte-plume est utilisé tel qu’il est.** Ses défauts actuels (accessibilité au clavier, Maj+Tab bloqué dans le textarea, retrait incomplet…) sont acceptés et ne sont pas contournés par tiptap_spip. Ils sont relevés pour ses mainteneurs dans un document séparé (branche `docs/tickets-porte-plume`).
+- **Le porte-plume ne perturbe pas tiptap_spip.** Rien de ce qu’il pose (classes, enveloppes, écouteurs, plein écran de sa prévisualisation, `$.markItUp.focused`) ne doit subsister ni agir sur l’éditeur en mode visuel, ni sur le textarea restitué à la destruction.
 - **La configuration de tiptap_spip n’a pas d’effet sur le porte-plume.** Les boutons désactivés par espace (#18) valent pour l’éditeur visuel seulement ; la barre du porte-plume reste réglée par ses propres moyens (pipeline `porte_plume_barre_pre_charger`, plugins qui la modifient).
 - **Pas de fonction de l’éditeur greffée au porte-plume**, hormis le retour au visuel : ni plein écran (le porte-plume a le sien, dans sa prévisualisation), ni ajout d’image. Ajouter un tel mécanisme au porte-plume relève de ses mainteneurs, qui pourront reprendre le code de tiptap_spip.
 
