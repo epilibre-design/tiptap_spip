@@ -215,17 +215,11 @@ html.tts-plein-ecran :has(.tts-editor--plein-ecran) {
 }
 
 /* Porte-plume posé en mode source : barre de l'éditeur masquée (sauf composants tiers actifs en
-   source), enveloppe de markItUp masquée en visuel, bouton « Mode visuel » dans sa barre */
+   source), enveloppe de markItUp masquée en visuel */
 .tts-toolbar[hidden],
 .tts-masque-pp,
 .tts-porte-plume[hidden] {
 	display: none !important;
-}
-
-.markItUp .markItUpHeader .tts-pp-visuel a svg {
-	display: block;
-	width: 1rem;
-	height: 1rem;
 }
 
 /* Bloc de code : repère de l'étiquette de langage de code.css (div.precode chez SPIP). */

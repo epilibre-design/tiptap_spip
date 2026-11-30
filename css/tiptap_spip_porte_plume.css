@@ -1,0 +1,6 @@
+/* Bouton « Mode visuel » ajouté aux barres du porte-plume (tiptap_spip_porte_plume_barre_pre_charger) :
+   les barres sont partagées par tous les textareas de la page, le bouton est masqué hors du
+   porte-plume posé par l'éditeur en mode source (enveloppe .tts-porte-plume). */
+:not(.tts-porte-plume) > .markItUp .outil_tiptap_spip_visuel {
+	display: none;
+}

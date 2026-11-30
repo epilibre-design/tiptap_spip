@@ -84,11 +84,21 @@ export class Toolbar {
 			c.cible.disabled = false;
 			c.maj?.();
 			if (source && !c.source) c.cible.disabled = true;
-			c.element.classList.toggle('tts-masque-pp', portePlume && !(c.source && !Toolbar.SOURCE_COEUR.has(c.nom)));
+			c.element.classList.toggle('tts-masque-pp', portePlume && !this.resteAvecPortePlume(c));
 		}
 		this.element.hidden = portePlume && this.composants.every((c) => c.element.classList.contains('tts-masque-pp'));
 		this.masquerSeparateurs();
 		this.activer(this.cibles().includes(this.courant) ? this.courant : this.cibles()[0] ?? null);
+	}
+
+	/**
+	 * Composant affiché à côté du porte-plume posé : composant tiers actif en source, et bouton Source
+	 * quand la barre du porte-plume n'a pas son bouton « Mode visuel » (caché par une autre extension).
+	 */
+	resteAvecPortePlume(c) {
+		if (!c.source) return false;
+		if (!Toolbar.SOURCE_COEUR.has(c.nom)) return true;
+		return c.nom === 'source' && this.ctx.instance?.portePlume?.bouton === false;
 	}
 
 	/** Séparateurs masqués en tête, en fin et entre deux groupes dont les éléments sont tous masqués. */

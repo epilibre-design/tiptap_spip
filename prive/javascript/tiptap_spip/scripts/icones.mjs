@@ -45,7 +45,6 @@ const ICONES = {
 	source: 'code-view',
 	pleinEcran: 'fullscreen-line',
 	pleinEcranSortir: 'fullscreen-exit-line',
-	crayon: 'pencil-line',
 };
 
 const racine = fileURLToPath(new URL('../node_modules/remixicon/icons/', import.meta.url));

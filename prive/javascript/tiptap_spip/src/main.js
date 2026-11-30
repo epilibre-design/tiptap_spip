@@ -229,7 +229,7 @@ class Instance {
 		});
 		this.bridge = new TextareaBridge({ textarea, editor: this.editor, codec });
 		// porte-plume de SPIP en mode source, posé au premier passage (spec 2026-11-30)
-		this.portePlume = new PortePlume({ textarea, barre: nomBarre, visuel: () => this.toggleMode() });
+		this.portePlume = new PortePlume({ textarea, barre: nomBarre, visuel: () => this.mode() === 'source' && this.toggleMode() });
 		lierContexteSuggestions(this.editor, { wrapper: this.wrapper });
 		this.notes = new NotesPanel({ editor: this.editor, editNote: (pos) => this.ui.editNote(pos), editMulti: (pos) => this.ui.editMulti(pos) });
 		// barre d'outils déclarée (spec 06 §2) : celle de la configuration (pipeline tiptap_spip_toolbars),

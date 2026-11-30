@@ -21797,7 +21797,6 @@ var DEFAUTS = {
   emoji_erreur: "Impossible de charger les emojis.",
   emoji_reessayer: "R\xE9essayer",
   mode_source: "Source",
-  mode_visuel: "Mode visuel",
   lien: "Lien",
   modele: "Mod\xE8le",
   ajouter_image: "Ajouter une image",
@@ -29565,8 +29564,7 @@ var ICONES = {
   emoji: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C12.3748 2 12.7456 2.02023 13.1104 2.06055L12.8896 4.04883C12.5979 4.01659 12.3011 4 12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 11.6989 19.9834 11.4021 19.9512 11.1104L21.9395 10.8896C21.9798 11.2544 22 11.6252 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2ZM16 13C16 15.2091 14.2091 17 12 17C9.79086 17 8 15.2091 8 13H16ZM20 4H23V6H20V9H18V6H15V4H18V1H20V4Z"/></svg>',
   source: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M16.95 8.46451L18.3642 7.05029L23.3139 12L18.3642 16.9498L16.95 15.5356L20.4855 12L16.95 8.46451ZM7.05048 8.46451L3.51495 12L7.05048 15.5356L5.63627 16.9498L0.686523 12L5.63627 7.05029L7.05048 8.46451Z"/></svg>',
   pleinEcran: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M8 3V5H4V9H2V3H8ZM2 21V15H4V19H8V21H2ZM22 21H16V19H20V15H22V21ZM22 9H20V5H16V3H22V9Z"/></svg>',
-  pleinEcranSortir: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M18 7H22V9H16V3H18V7ZM8 9H2V7H6V3H8V9ZM18 17V21H16V15H22V17H18ZM8 15V21H6V17H2V15H8Z"/></svg>',
-  crayon: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M15.7279 9.57627L14.3137 8.16206L5 17.4758V18.89H6.41421L15.7279 9.57627ZM17.1421 8.16206L18.5563 6.74785L17.1421 5.33363L15.7279 6.74785L17.1421 8.16206ZM7.24264 20.89H3V16.6473L16.435 3.21231C16.8256 2.82179 17.4587 2.82179 17.8492 3.21231L20.6777 6.04074C21.0682 6.43126 21.0682 7.06443 20.6777 7.45495L7.24264 20.89Z"/></svg>'
+  pleinEcranSortir: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M18 7H22V9H16V3H18V7ZM8 9H2V7H6V3H8V9ZM18 17V21H16V15H22V17H18ZM8 15V21H6V17H2V15H8Z"/></svg>'
 };
 
 // src/ui/boutons.js
@@ -29763,11 +29761,20 @@ var _Toolbar = class _Toolbar {
       c.cible.disabled = false;
       c.maj?.();
       if (source && !c.source) c.cible.disabled = true;
-      c.element.classList.toggle("tts-masque-pp", portePlume && !(c.source && !_Toolbar.SOURCE_COEUR.has(c.nom)));
+      c.element.classList.toggle("tts-masque-pp", portePlume && !this.resteAvecPortePlume(c));
     }
     this.element.hidden = portePlume && this.composants.every((c) => c.element.classList.contains("tts-masque-pp"));
     this.masquerSeparateurs();
     this.activer(this.cibles().includes(this.courant) ? this.courant : this.cibles()[0] ?? null);
+  }
+  /**
+   * Composant affiché à côté du porte-plume posé : composant tiers actif en source, et bouton Source
+   * quand la barre du porte-plume n'a pas son bouton « Mode visuel » (caché par une autre extension).
+   */
+  resteAvecPortePlume(c) {
+    if (!c.source) return false;
+    if (!_Toolbar.SOURCE_COEUR.has(c.nom)) return true;
+    return c.nom === "source" && this.ctx.instance?.portePlume?.bouton === false;
   }
   /** Séparateurs masqués en tête, en fin et entre deux groupes dont les éléments sont tous masqués. */
   masquerSeparateurs() {
@@ -30605,19 +30612,24 @@ function etapes({ auto_texte = true, forum = true } = {}) {
 function barrePortePlume(textarea, reglages) {
   return etapes(reglages).find(([selecteur2]) => textarea.matches(selecteur2))?.[1] ?? null;
 }
-var RACCOURCI_VISUEL = "Mod-Shift-e";
+var EVENEMENT_VISUEL = "tiptap_spip:visuel";
+var CLASSE_BOUTON = "outil_tiptap_spip_visuel";
 var PortePlume = class {
   /**
    * @param {{ textarea: HTMLTextAreaElement, barre: string, visuel: () => void }} options
    *        barre : barre de l'éditeur (pas de porte-plume pour `modele`, paramètres d'un modèle) ;
-   *        visuel : retour au mode visuel (bouton crayon)
+   *        visuel : retour au mode visuel (bouton crayon du porte-plume posé)
    */
   constructor({ textarea, barre, visuel }) {
     this.textarea = textarea;
     this.barre = barre;
-    this.visuel = visuel;
     this.etat = "attente";
     this.enveloppe = null;
+    this.bouton = false;
+    this.onVisuel = () => {
+      if (this.pose) visuel();
+    };
+    textarea.addEventListener(EVENEMENT_VISUEL, this.onVisuel);
   }
   get pose() {
     return this.etat === "pose";
@@ -30643,11 +30655,10 @@ var PortePlume = class {
       this.textarea.classList.remove("no_barre");
       globalThis.jQuery(this.textarea).barre_outils(barre);
       const markItUp = this.textarea.closest(".markItUp");
-      const ul = this.textarea.parentElement.querySelector(":scope > .markItUpHeader > ul");
-      if (!markItUp?.parentElement || !ul) throw new Error("barre du porte-plume introuvable");
+      if (!markItUp?.parentElement) throw new Error("barre du porte-plume introuvable");
       this.enveloppe = markItUp.parentElement;
       this.enveloppe.classList.add("tts-porte-plume");
-      this.ajouterBouton(ul);
+      this.bouton = Boolean(markItUp.querySelector(`.${CLASSE_BOUTON}`));
       this.etat = "pose";
       return true;
     } catch (error) {
@@ -30656,32 +30667,6 @@ var PortePlume = class {
       this.nettoyer();
       return false;
     }
-  }
-  /** Bouton « Mode visuel » : hors du markupSet de markItUp, qui insérerait après chaque clic. */
-  ajouterBouton(ul) {
-    const separateur = document.createElement("li");
-    separateur.className = "markItUpSeparator tts-pp-separateur";
-    const li = document.createElement("li");
-    li.className = "markItUpButton tts-pp-visuel";
-    const lien = document.createElement("a");
-    lien.href = "#";
-    lien.setAttribute("role", "button");
-    lien.tabIndex = -1;
-    const libelle = label("mode_visuel");
-    lien.setAttribute("aria-label", libelle);
-    lien.title = `${libelle} (${raccourciLisible(RACCOURCI_VISUEL)})`;
-    lien.innerHTML = ICONES.crayon;
-    lien.addEventListener("click", (event) => {
-      event.preventDefault();
-      this.visuel();
-    });
-    lien.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      event.preventDefault();
-      this.visuel();
-    });
-    li.append(lien);
-    ul.append(separateur, li);
   }
   /** Affiche ou masque le porte-plume posé (enveloppe de markItUp, textarea compris). */
   afficher(visible) {
@@ -30694,6 +30679,7 @@ var PortePlume = class {
   }
   /** Retire le porte-plume (destruction de l'instance) : textarea rendu dans l'état du montage. */
   retirer() {
+    this.textarea.removeEventListener(EVENEMENT_VISUEL, this.onVisuel);
     if (!this.pose) return;
     this.nettoyer();
     this.etat = "attente";
@@ -30707,6 +30693,7 @@ var PortePlume = class {
       console.warn("tiptap_spip : retrait du porte-plume incomplet", error);
     }
     this.enveloppe = null;
+    this.bouton = false;
     this.textarea.classList.add("no_barre");
     this.quitter();
   }
@@ -34820,7 +34807,7 @@ var Instance = class {
       editorProps: { attributes: { class: "tts-prosemirror", style: `min-height: ${rows * 1.5}em`, "aria-label": nomDuChamp(textarea), "aria-multiline": "true" } }
     });
     this.bridge = new TextareaBridge({ textarea, editor: this.editor, codec });
-    this.portePlume = new PortePlume({ textarea, barre: nomBarre, visuel: () => this.toggleMode() });
+    this.portePlume = new PortePlume({ textarea, barre: nomBarre, visuel: () => this.mode() === "source" && this.toggleMode() });
     lierContexteSuggestions(this.editor, { wrapper: this.wrapper });
     this.notes = new NotesPanel({ editor: this.editor, editNote: (pos) => this.ui.editNote(pos), editMulti: (pos) => this.ui.editMulti(pos) });
     const barres = config().toolbars ?? barres_default;

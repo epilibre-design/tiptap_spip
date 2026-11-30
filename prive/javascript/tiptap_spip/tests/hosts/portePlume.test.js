@@ -51,7 +51,9 @@ describe('porte-plume en mode source', () => {
 		return instance;
 	};
 	const enveloppe = () => document.querySelector('.tts-porte-plume');
-	const crayon = () => document.querySelector('.tts-pp-visuel a');
+	const crayon = () => document.querySelector('.tts-porte-plume .outil_tiptap_spip_visuel');
+	// action du bouton déclaré côté serveur (beforeInsert) : événement sur le textarea
+	const visuel = (instance) => instance.textarea.dispatchEvent(new CustomEvent('tiptap_spip:visuel'));
 
 	beforeEach(() => {
 		pp = installerFauxPortePlume();
@@ -133,30 +135,43 @@ describe('porte-plume en mode source', () => {
 		expect(pp.$.markItUp.focused).toBeNull();
 	});
 
-	it('bouton Mode visuel : crayon en fin de barre, nom accessible, hors tabulation, clic, Entrée et Espace', () => {
+	it('bouton Mode visuel : déclaré dans la barre du porte-plume, son événement ramène au visuel, focus dans l’éditeur', () => {
 		const instance = monter();
 		instance.toggleMode({ focus: false });
-		const lien = crayon();
-		expect(lien.closest('ul').lastElementChild).toBe(lien.parentElement);
-		expect(lien.parentElement.previousElementSibling.matches('.markItUpSeparator')).toBe(true);
-		expect(lien.getAttribute('role')).toBe('button');
-		expect(lien.getAttribute('aria-label')).toBe('Mode visuel');
-		expect(lien.title).toBe('Mode visuel (Ctrl+Shift+E)');
-		expect(lien.tabIndex).toBe(-1);
-		expect(lien.querySelector('svg')).not.toBeNull();
-
-		const clic = new MouseEvent('click', { bubbles: true, cancelable: true });
-		lien.dispatchEvent(clic);
-		expect(clic.defaultPrevented).toBe(true);
+		expect(crayon()).not.toBeNull();
+		expect(instance.portePlume.bouton).toBe(true);
+		visuel(instance);
 		expect(instance.mode()).toBe('visual');
-		// focus dans l'éditeur visuel
 		expect(instance.wrapper.querySelector('.ProseMirror').contains(document.activeElement)).toBe(true);
+		// en visuel, l'événement est sans effet ; après destruction, il n'est plus écouté
+		visuel(instance);
+		expect(instance.mode()).toBe('visual');
+		const textarea = instance.textarea;
+		const toggle = vi.spyOn(instance, 'toggleMode');
+		instance.destroy();
+		textarea.dispatchEvent(new CustomEvent('tiptap_spip:visuel'));
+		expect(toggle).not.toHaveBeenCalled();
+	});
 
-		for (const key of ['Enter', ' ']) {
-			instance.toggleMode({ focus: false });
-			lien.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-			expect(instance.mode()).toBe('visual');
-		}
+	it('événement d’un autre textarea : sans effet sur l’instance', () => {
+		const instance = monter('<form class="formulaire_spip"><textarea class="inserer_barre_edition" name="chapo">a</textarea><textarea id="autre"></textarea></form>');
+		instance.toggleMode({ focus: false });
+		document.querySelector('#autre').dispatchEvent(new CustomEvent('tiptap_spip:visuel', { bubbles: true }));
+		expect(instance.mode()).toBe('source');
+	});
+
+	it('bouton Mode visuel caché par une autre extension : le bouton Source de l’éditeur reste seul affiché', () => {
+		pp.desinstaller();
+		pp = installerFauxPortePlume({ bouton: false });
+		const instance = monter();
+		instance.toggleMode({ focus: false });
+		expect(instance.portePlume.bouton).toBe(false);
+		const barre = instance.toolbarElement;
+		expect(barre.hidden).toBe(false);
+		expect(barre.querySelector('.tts-outil--source').classList.contains('tts-masque-pp')).toBe(false);
+		expect(barre.querySelector('.tts-outil--gras').classList.contains('tts-masque-pp')).toBe(true);
+		barre.querySelector('.tts-outil--source').click();
+		expect(instance.mode()).toBe('visual');
 	});
 
 	it('bascule refusée (source non représentable, envoi en cours) : on reste en source avec le porte-plume', () => {
@@ -165,7 +180,7 @@ describe('porte-plume en mode source', () => {
 		instance.textarea.blur();
 		instance.textarea.focus();
 		const setMode = vi.spyOn(instance.bridge, 'setMode').mockReturnValue(false);
-		crayon().click();
+		visuel(instance);
 		expect(instance.mode()).toBe('source');
 		expect(enveloppe().hidden).toBe(false);
 		expect(document.activeElement).toBe(instance.textarea);
@@ -173,7 +188,7 @@ describe('porte-plume en mode source', () => {
 		setMode.mockRestore();
 
 		vi.spyOn(instance.envois, 'enCours').mockReturnValue(1);
-		crayon().click();
+		visuel(instance);
 		expect(instance.mode()).toBe('source');
 		expect(enveloppe().hidden).toBe(false);
 	});

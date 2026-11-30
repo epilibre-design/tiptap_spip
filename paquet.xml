@@ -34,6 +34,8 @@
 	<pipeline nom="insert_head" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="header_prive_css" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="insert_head_css" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="porte_plume_barre_pre_charger" inclure="tiptap_spip_pipelines.php" />
+	<pipeline nom="porte_plume_lien_classe_vers_icone" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="importmap" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="formulaire_fond" inclure="tiptap_spip_pipelines.php" />
 	<pipeline nom="autoriser" inclure="tiptap_spip_pipelines.php" />

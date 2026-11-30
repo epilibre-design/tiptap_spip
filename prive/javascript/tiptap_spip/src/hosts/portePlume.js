@@ -1,14 +1,13 @@
 import { config } from '../config.js';
-import { raccourciLisible } from '../ui/boutons.js';
-import { ICONES } from '../ui/icones.js';
-import { label } from '../ui/labels.js';
 
 /**
  * Porte-plume de SPIP en mode source (docs/superpowers/specs/2026-11-30-porte-plume-mode-source-design.md).
  *
  * Seule la barre du porte-plume est utilisée, telle qu'elle est, par son API jQuery
  * ($.fn.barre_outils, $.fn.markItUpRemove) : posée au premier passage en source, masquée en visuel,
- * retirée à la destruction de l'instance. Seul un bouton « Mode visuel » lui est ajouté. Sa
+ * retirée à la destruction de l'instance. Son bouton « Mode visuel » est déclaré côté serveur par
+ * l'API du porte-plume (tiptap_spip_porte_plume_barre_pre_charger) : le porte-plume construit et
+ * gère ce bouton, dont l'action émet EVENEMENT_VISUEL sur le textarea. Sa
  * prévisualisation n'est jamais posée : son plein écran laisse un temporisateur et des écouteurs
  * qu'on ne peut pas retirer, qui agiraient encore après le retour au visuel.
  */
@@ -45,21 +44,30 @@ export function barrePortePlume(textarea, reglages) {
 	return etapes(reglages).find(([selecteur]) => textarea.matches(selecteur))?.[1] ?? null;
 }
 
-const RACCOURCI_VISUEL = 'Mod-Shift-e';
+/** Émis sur le textarea par le bouton « Mode visuel » du porte-plume, après son traitement. */
+export const EVENEMENT_VISUEL = 'tiptap_spip:visuel';
+
+/** Classe du bouton « Mode visuel » dans la barre (TIPTAP_SPIP_PP_BOUTON côté PHP). */
+export const CLASSE_BOUTON = 'outil_tiptap_spip_visuel';
 
 export class PortePlume {
 	/**
 	 * @param {{ textarea: HTMLTextAreaElement, barre: string, visuel: () => void }} options
 	 *        barre : barre de l'éditeur (pas de porte-plume pour `modele`, paramètres d'un modèle) ;
-	 *        visuel : retour au mode visuel (bouton crayon)
+	 *        visuel : retour au mode visuel (bouton crayon du porte-plume posé)
 	 */
 	constructor({ textarea, barre, visuel }) {
 		this.textarea = textarea;
 		this.barre = barre;
-		this.visuel = visuel;
 		/** @type {'attente'|'pose'|'erreur'} */
 		this.etat = 'attente';
 		this.enveloppe = null;
+		/** Bouton « Mode visuel » présent dans la barre posée (une autre extension peut l'avoir caché). */
+		this.bouton = false;
+		this.onVisuel = () => {
+			if (this.pose) visuel();
+		};
+		textarea.addEventListener(EVENEMENT_VISUEL, this.onVisuel);
 	}
 
 	get pose() {
@@ -87,12 +95,12 @@ export class PortePlume {
 		try {
 			this.textarea.classList.remove('no_barre');
 			globalThis.jQuery(this.textarea).barre_outils(barre);
+			// enveloppe de markItUp autour du textarea : masquée en visuel
 			const markItUp = this.textarea.closest('.markItUp');
-			const ul = this.textarea.parentElement.querySelector(':scope > .markItUpHeader > ul');
-			if (!markItUp?.parentElement || !ul) throw new Error('barre du porte-plume introuvable');
+			if (!markItUp?.parentElement) throw new Error('barre du porte-plume introuvable');
 			this.enveloppe = markItUp.parentElement;
 			this.enveloppe.classList.add('tts-porte-plume');
-			this.ajouterBouton(ul);
+			this.bouton = Boolean(markItUp.querySelector(`.${CLASSE_BOUTON}`));
 			this.etat = 'pose';
 			return true;
 		} catch (error) {
@@ -101,34 +109,6 @@ export class PortePlume {
 			this.nettoyer();
 			return false;
 		}
-	}
-
-	/** Bouton « Mode visuel » : hors du markupSet de markItUp, qui insérerait après chaque clic. */
-	ajouterBouton(ul) {
-		const separateur = document.createElement('li');
-		separateur.className = 'markItUpSeparator tts-pp-separateur';
-		const li = document.createElement('li');
-		li.className = 'markItUpButton tts-pp-visuel';
-		const lien = document.createElement('a');
-		lien.href = '#';
-		lien.setAttribute('role', 'button');
-		// règle des boutons du porte-plume : hors de l'ordre de tabulation (Mod-Shift-E au clavier)
-		lien.tabIndex = -1;
-		const libelle = label('mode_visuel');
-		lien.setAttribute('aria-label', libelle);
-		lien.title = `${libelle} (${raccourciLisible(RACCOURCI_VISUEL)})`;
-		lien.innerHTML = ICONES.crayon;
-		lien.addEventListener('click', (event) => {
-			event.preventDefault();
-			this.visuel();
-		});
-		lien.addEventListener('keydown', (event) => {
-			if (event.key !== 'Enter' && event.key !== ' ') return;
-			event.preventDefault();
-			this.visuel();
-		});
-		li.append(lien);
-		ul.append(separateur, li);
 	}
 
 	/** Affiche ou masque le porte-plume posé (enveloppe de markItUp, textarea compris). */
@@ -144,6 +124,7 @@ export class PortePlume {
 
 	/** Retire le porte-plume (destruction de l'instance) : textarea rendu dans l'état du montage. */
 	retirer() {
+		this.textarea.removeEventListener(EVENEMENT_VISUEL, this.onVisuel);
 		if (!this.pose) return;
 		this.nettoyer();
 		this.etat = 'attente';
@@ -158,6 +139,7 @@ export class PortePlume {
 			console.warn('tiptap_spip : retrait du porte-plume incomplet', error);
 		}
 		this.enveloppe = null;
+		this.bouton = false;
 		this.textarea.classList.add('no_barre');
 		this.quitter();
 	}

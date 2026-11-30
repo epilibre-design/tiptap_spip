@@ -3,9 +3,14 @@
  * $.fn.markItUpRemove, $.markItUp.focused) et DOM de markItUp et de sa prévisualisation, tels que
  * dans plugins-dist porte_plume (SPIP 4.4) et spip/porte-plume (SPIP 5.0).
  */
-export function installerFauxPortePlume({ barres = ['edition', 'forum', 'vide'], erreur = false } = {}) {
+export function installerFauxPortePlume({ barres = ['edition', 'forum', 'vide'], erreur = false, bouton = true } = {}) {
 	const appels = [];
-	for (const nom of barres) globalThis[`barre_outils_${nom}`] = { markupSet: [] };
+	// définitions de barres produites côté serveur, avec le bouton « Mode visuel » de
+	// tiptap_spip_porte_plume_barre_pre_charger (sauf bouton: false : caché par une autre extension)
+	const visuel = bouton ? [{ name: 'Mode visuel', className: 'outil_tiptap_spip_visuel' }] : [];
+	for (const nom of barres) {
+		globalThis[`barre_outils_${nom}`] = { markupSet: [...(nom === 'vide' ? [] : [{ name: 'Gras', className: 'outil_gras', key: 'B' }]), ...visuel] };
+	}
 
 	function poserBarre(textarea, nom) {
 		// comme le porte-plume : eval('barre_outils_' + nom)
@@ -19,7 +24,11 @@ export function installerFauxPortePlume({ barres = ['edition', 'forum', 'vide'],
 		conteneur.className = 'markItUpContainer';
 		const header = document.createElement('div');
 		header.className = 'markItUpHeader';
-		header.innerHTML = `<ul><li class="markItUpButton markItUpButton1 outil_gras"><a href="#" accesskey="B" tabindex="-1"><em>Gras</em></a></li></ul>`;
+		const ul = document.createElement('ul');
+		globalThis[`barre_outils_${nom}`].markupSet.forEach((b, i) => {
+			ul.insertAdjacentHTML('beforeend', `<li class="markItUpButton markItUpButton${i + 1} ${b.className}"><a href="#" tabindex="-1" title="${b.name}"><em>${b.name}</em></a></li>`);
+		});
+		header.append(ul);
 		const footer = document.createElement('div');
 		footer.className = 'markItUpFooter';
 		textarea.before(enveloppe);

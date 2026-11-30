@@ -9,7 +9,6 @@ export const DEFAUTS = {
 	emoji_erreur: 'Impossible de charger les emojis.',
 	emoji_reessayer: 'Réessayer',
 	mode_source: 'Source',
-	mode_visuel: 'Mode visuel',
 	lien: 'Lien',
 	modele: 'Modèle',
 	ajouter_image: 'Ajouter une image',
