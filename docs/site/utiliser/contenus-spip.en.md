@@ -146,8 +146,10 @@ formatting is dropped: colors, fonts, sizes, underlining, and alignment. Images 
 passage are not imported; to add an image, copy the file itself or use **Add an image** (see
 [Paste images and drop files](images-documents.md)).
 
-For now, links pasted from a web page lose their address: their text is pasted, and **Link** lets
-you recreate them. Copying and pasting within the editor keeps links, notes, and models.
+A pasted link keeps its address if it leads to a full web address (`https://…`, `http://…`) or an
+email address (`mailto:…`). Its tooltip and language are not kept. A link relative to the original
+page, or to one of its anchors, leaves only its text; **Link** lets you recreate it. Copying and
+pasting within the editor keeps links, notes, and models.
 
 To paste text without any formatting, use **Ctrl+Shift+V** (**⌘+Shift+V** on a Mac).
 

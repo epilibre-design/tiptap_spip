@@ -149,9 +149,10 @@ alignements. Les images contenues dans ce passage ne sont pas importées ; pour 
 copiez le fichier lui-même ou utilisez **Ajouter une image** (voir
 [Coller des images et déposer des fichiers](images-documents.md)).
 
-Pour l’instant, les liens d’une page web collée perdent leur adresse : leur texte est collé, et
-**Lien** permet de les recréer. Un copier-coller à l’intérieur de l’éditeur, lui, conserve liens,
-notes et modèles.
+Un lien collé garde son adresse s’il mène à une adresse web complète (`https://…`, `http://…`) ou
+à une adresse électronique (`mailto:…`). Sa bulle d’aide et sa langue ne sont pas reprises. Un lien
+relatif à la page d’origine ou vers une de ses ancres ne laisse que son texte ; **Lien** permet de
+le recréer. Un copier-coller à l’intérieur de l’éditeur, lui, conserve liens, notes et modèles.
 
 Pour coller un texte sans aucune mise en forme, utilisez **Ctrl+Maj+V** (**⌘+Maj+V** sur Mac).
 
