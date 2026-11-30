@@ -17,6 +17,18 @@ Select the words you want to change, then choose a toolbar tool.
 To remove an effect, select the passage and click the same button again.
 The **Alignment** menu also offers **No alignment** to restore the usual layout.
 Alignment applies to the affected text blocks, rather than individual words or a table cell.
+In source mode, it is written `<div class="text-center">`, followed by the paragraphs, then
+`</div>` (classes `text-left`, `text-center`, `text-right`, and `text-justify`).
+
+## Line breaks
+
+**Enter** starts a new paragraph. To break the line without leaving the paragraph, press
+**Shift+Enter**: the editor writes the SPIP line break `_ ` at the start of the next line.
+
+A plain line break already present in the source is kept as is. The editor displays it like the
+public site: by default, SPIP turns it into a line break. If the site disables this conversion
+(`define('_AUTOBR', '');` in `mes_options.php`), it becomes a space, both on screen and on the site.
+Lines of **Poetry** stay on separate lines in both cases.
 
 ## Headings and lists
 
@@ -110,14 +122,40 @@ On a Mac, use **⌘** instead of **Ctrl**.
 
 | Action | Shortcut |
 |---|---|
-| Bold / italic | Ctrl+B / Ctrl+I |
+| Bold / italic / strikethrough | Ctrl+B / Ctrl+I / Ctrl+Shift+S |
+| Superscript / subscript | Ctrl+. / Ctrl+, |
 | Code within a sentence | Ctrl+E |
+| Heading level 2 to 6 / paragraph | Ctrl+Alt+2 … Ctrl+Alt+6 / Ctrl+Alt+0 |
+| Break the line within a paragraph | Shift+Enter |
+| Leave a code block | Ctrl+Enter |
 | Insert a link | Ctrl+K |
+| Note / glossary / model | Ctrl+Alt+N / Ctrl+Alt+G / Ctrl+Alt+M |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z |
 | Switch between source and visual mode | Ctrl+Shift+E |
-| Expand the editor | F11 when the cursor is in the editor |
+| Expand the editor / return to the form | F11 when the cursor is in the editor / Esc |
 
-Other shortcuts appear in their buttons' tooltips.
+Heading shortcuts only apply to the levels offered in the **Heading** menu. A button removed from
+the toolbar in the [settings](../configurer.md#choose-the-toolbar-buttons) also loses its
+shortcut. Each button's tooltip shows its shortcut.
+
+## Paste text
+
+Text copied from a web page or a word processor keeps what SPIP can write: paragraphs, headings,
+bold, italic, strikethrough, superscript, lists, tables, quotations, and code blocks. Other
+formatting is dropped: colors, fonts, sizes, underlining, and alignment. Images in the pasted
+passage are not imported; to add an image, copy the file itself or use **Add an image** (see
+[Paste images and drop files](images-documents.md)).
+
+For now, links pasted from a web page lose their address: their text is pasted, and **Link** lets
+you recreate them. Copying and pasting within the editor keeps links, notes, and models.
+
+To paste text without any formatting, use **Ctrl+Shift+V** (**⌘+Shift+V** on a Mac).
+
+## Move a passage
+
+Select a passage, then drag it where you want. A model displayed as a block (a centered document,
+for example) moves the same way. Other items cannot be dragged on their own: select them first,
+or use cut and paste.
 
 ## Links to a page or document
 
@@ -147,7 +185,18 @@ optional **Insérer modèles** plugin is installed and compatible with your SPIP
 catalog and forms are offered. On SPIP 5, the catalog is unavailable with the current version
 of that optional plugin: enter the shortcut directly.
 
+A document or pull quote placed on the left or right (`<doc12|left>`, for example) floats in the
+editor as on the site: the following text wraps around it.
+
 To upload files from the editor, see [Paste images and drop files](images-documents.md).
+
+### Text areas in a model form
+
+With Insérer modèles, a model form may contain text areas. Each one gets a reduced toolbar: bold,
+italic, superscript, list, quotation, and source. Links, notes, tables, and models are not
+offered, because a model shortcut cannot contain them. The characters `|`, `<`, and `>` are saved
+as HTML entities (`&#124;`, `&lt;`, `&gt;`) so that they do not break the shortcut; SPIP displays
+them normally.
 
 ## Multiple languages in one text
 

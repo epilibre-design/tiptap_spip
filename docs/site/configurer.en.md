@@ -25,6 +25,55 @@ Uploaded files are attached to the edited object and inserted into the text as `
 shortcuts. Permission to attach documents to that object is still required. See
 [Paste images and drop files](utiliser/images-documents.md).
 
+## Drop documents in forums
+
+In public forums, dropping files into a message's text is available when:
+
+- **On the public site** is selected;
+- the visitor is logged in (a site member, whatever their status);
+- the object's forum is open, and the forum settings accept at least one document format
+  (**Configuration → Forums**, list of file extensions allowed in forum messages).
+
+It does not depend on **Outside forums, choose or paste images and drop documents**, which only
+applies to object editing. Accepted formats are those of the forum, except formats that can contain
+code: SVG, HTML, XML, and JavaScript are never accepted from a member. An image larger than
+40 megapixels is refused.
+
+The plugin itself allows the `doc`, `img`, and `emb` models in forums, for the message's own
+documents only: no model setting is needed.
+
+Each member is limited, with no setting:
+
+| Scope | Limit |
+| --- | --- |
+| Documents pending publication | 10 files and 20 MiB |
+| Documents dropped over 24 hours | 50 files and 100 MiB |
+| Drops within one minute | 10 |
+
+!!! warning "Files reachable before moderation"
+    Like any SPIP attachment, a dropped file can be reached at its address as soon as it is
+    uploaded, before the message is published and moderated.
+
+File dropping is unavailable on a site that protects document access with `.htaccess` (the
+`creer_htaccess` setting, used notably by the **Accès restreint** plugin). The forum's **Add a
+document** field remains available.
+
+### Templates that list a message's documents
+
+Images inserted into the text are linked to the message with `vu=oui`. A template that displays a
+message's documents below its text would show them twice. Filter the loop with `{vu=non}` to show
+only attachments:
+
+```html
+<BOUCLE_documents(DOCUMENTS){id_forum}{vu=non}>
+	…
+</BOUCLE_documents>
+```
+
+The **Escal** theme lists a message's documents without this criterion, in `forumSite-sujet.html`
+and `inclusions/inc-forum_article.html`. Add `{vu=non}` to their `{id_forum}` loops with an
+override in the `squelettes/` folder.
+
 ## Set editing preferences
 
 - **Mode when opening**: choose **Visual** or **Source**. If someone has already changed modes in

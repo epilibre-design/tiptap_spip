@@ -6,6 +6,18 @@
   et sur les sites dont le squelette ne définit pas les classes `text-left`, `text-center`,
   `text-right` et `text-justify` (#26).
 
+### Documentation
+
+- Nouvelle page « Référence de l’API des extensions » : pipelines PHP, exports JavaScript, niveaux
+  de lecture (dont `echappe`), aides (dont `lignes`), composants de barre, événements des fichiers
+  et harnais `allerRetour`.
+- Contenu SPIP : retours à la ligne (Maj+Entrée, `_AUTOBR`), collage de texte, déplacement d’un
+  passage, modèles flottants, zones de texte des formulaires de modèle et tableau complet des
+  raccourcis clavier.
+- Boutons de raccourci de la boîte Documents ; plugins Citations bien balisées, Enluminures
+  typographiques, Intertitres hiérarchiques et Crayons.
+- Version anglaise : dépôt de documents dans les forums publics (utilisation et configuration).
+
 ## [2.0.0] - 2026-11-29
 
 ### Rupture de compatibilité

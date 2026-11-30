@@ -17,6 +17,18 @@ Sélectionnez les mots à modifier, puis choisissez un outil dans la barre.
 Pour retirer un effet, sélectionnez le passage et cliquez de nouveau sur le même bouton.
 Le menu **Alignement** propose aussi **Sans alignement** pour revenir à la présentation habituelle.
 L’alignement porte sur les blocs de texte concernés, pas sur quelques mots ni sur une cellule de tableau.
+En source, il s’écrit `<div class="text-center">`, suivi des paragraphes puis de `</div>` (classes
+`text-left`, `text-center`, `text-right` et `text-justify`).
+
+## Retours à la ligne
+
+**Entrée** commence un nouveau paragraphe. Pour passer à la ligne sans changer de paragraphe,
+utilisez **Maj+Entrée** : l’éditeur écrit le saut de ligne SPIP `_ ` en début de ligne suivante.
+
+Un simple retour à la ligne déjà présent dans la source est conservé tel quel. L’éditeur l’affiche
+comme le site public : par défaut, SPIP en fait un passage à la ligne. Si le site désactive cette
+conversion (`define('_AUTOBR', '');` dans `mes_options.php`), il devient une espace, à l’écran comme
+sur le site. Les vers d’une **Poésie** restent sur des lignes distinctes dans les deux cas.
 
 ## Titres et listes
 
@@ -112,14 +124,42 @@ Sur Mac, utilisez **⌘** à la place de **Ctrl**.
 
 | Action | Raccourci |
 |---|---|
-| Gras / italique | Ctrl+B / Ctrl+I |
+| Gras / italique / barré | Ctrl+B / Ctrl+I / Ctrl+Maj+S |
+| Exposant / indice | Ctrl+. / Ctrl+, |
 | Code dans une phrase | Ctrl+E |
+| Intertitre ou titre de niveau 2 à 6 / paragraphe | Ctrl+Alt+2 … Ctrl+Alt+6 / Ctrl+Alt+0 |
+| Passer à la ligne dans le même paragraphe | Maj+Entrée |
+| Sortir d’un bloc de code | Ctrl+Entrée |
 | Insérer un lien | Ctrl+K |
+| Note / glossaire / modèle | Ctrl+Alt+N / Ctrl+Alt+G / Ctrl+Alt+M |
 | Annuler / rétablir | Ctrl+Z / Ctrl+Maj+Z |
 | Passer en source ou revenir au visuel | Ctrl+Maj+E |
-| Agrandir l’éditeur | F11 quand le curseur est dans l’éditeur |
+| Agrandir l’éditeur / revenir au formulaire | F11 quand le curseur est dans l’éditeur / Échap |
 
-Les autres raccourcis sont indiqués dans l’infobulle de leur bouton.
+Les raccourcis de titre ne valent que pour les niveaux proposés par le menu **Titre**. Un bouton
+retiré de la barre dans la [configuration](../configurer.md#choisir-les-boutons-de-la-barre-doutils)
+perd aussi son raccourci. L’infobulle de chaque bouton rappelle le sien.
+
+## Coller du texte
+
+Un texte copié depuis une page web ou un traitement de texte garde ce que SPIP sait écrire :
+paragraphes, intertitres, gras, italique, barré, exposants, listes, tableaux, citations, blocs de
+code. Le reste de la présentation n’est pas repris : couleurs, polices, tailles, soulignement,
+alignements. Les images contenues dans ce passage ne sont pas importées ; pour ajouter une image,
+copiez le fichier lui-même ou utilisez **Ajouter une image** (voir
+[Coller des images et déposer des fichiers](images-documents.md)).
+
+Pour l’instant, les liens d’une page web collée perdent leur adresse : leur texte est collé, et
+**Lien** permet de les recréer. Un copier-coller à l’intérieur de l’éditeur, lui, conserve liens,
+notes et modèles.
+
+Pour coller un texte sans aucune mise en forme, utilisez **Ctrl+Maj+V** (**⌘+Maj+V** sur Mac).
+
+## Déplacer un passage
+
+Sélectionnez un passage, puis faites-le glisser à l’endroit voulu. Un modèle affiché en bloc (un
+document centré, par exemple) se déplace de la même façon. Les autres éléments ne se glissent pas
+seuls : sélectionnez-les d’abord, ou utilisez couper-coller.
 
 ## Liens vers une page ou un document
 
@@ -152,7 +192,18 @@ raccourci. Si le plugin facultatif **Insérer modèles** est présent et compati
 de SPIP, son catalogue et ses formulaires sont proposés. Sur SPIP 5, ce catalogue n’est pas
 disponible avec la version actuelle de ce plugin facultatif : utilisez la saisie du raccourci.
 
+Un document ou une exergue placés à gauche ou à droite (`<doc12|left>`, par exemple) flottent dans
+l’éditeur comme sur le site : le texte qui suit les contourne.
+
 Pour envoyer des fichiers depuis l’éditeur, voir [Coller des images et déposer des fichiers](images-documents.md).
+
+### Les zones de texte d’un modèle
+
+Avec Insérer modèles, le formulaire d’un modèle peut contenir des zones de texte. Chacune reçoit
+une barre réduite : gras, italique, exposant, liste, citation et source. Les liens, notes,
+tableaux et modèles n’y sont pas proposés, car le raccourci d’un modèle ne peut pas les contenir.
+Les caractères `|`, `<` et `>` y sont enregistrés en entités HTML (`&#124;`, `&lt;`, `&gt;`) pour
+ne pas couper le raccourci ; SPIP les affiche normalement.
 
 ## Plusieurs langues dans un même texte
 

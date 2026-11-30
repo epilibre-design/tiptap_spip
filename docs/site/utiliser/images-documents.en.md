@@ -23,6 +23,16 @@ In a public forum the button follows **Link**. If the forum accepts PNG and PDF,
 PNG images. Use the forum’s attachment field for a PDF. If only PDF is allowed, the image button
 is hidden.
 
+## From the Documents box
+
+Documents already attached to the article appear in the **Documents** box next to the form. Their
+shortcut buttons (`<doc12>`, **left**, **center**, **right**) insert the model at the cursor in the
+visual editor, or replace the selected text.
+
+If the cursor is in a note or in a language of a multi being edited, the model is inserted there.
+If you clicked elsewhere in the meantime, it goes into the last visual editor used. In source
+mode, or when another form field has focus, SPIP handles the click as usual.
+
 ## In visual mode
 
 Place the cursor where you want the image. Copy one or more image files, then press **Ctrl+V**
@@ -66,3 +76,24 @@ If the experimental **Crayons** upload feature (`crayons/upload`) is enabled, it
 remains a separate drop area. Crayons handles files dropped onto that panel; their shortcuts
 appear there and are not automatically inserted into the text. If the visual editor is disabled
 in Crayons, Crayons also keeps its usual behavior on the text field.
+
+## In public forums
+
+When the editor is enabled on the public site, a logged-in member can also drop images and
+documents into the text of a forum message. They paste or drag the file as in an article. The
+editor inserts the `<docN>` shortcut where the file is dropped, and the image appears in the
+editor's preview and in the forum preview.
+
+The document stays pending until the message is published. It is then attached to the message,
+if it still appears in its text. A document dropped and then removed from the text, or whose
+message was never sent, is deleted after 48 hours.
+
+Only the documents of your message are displayed: a `<docN>` shortcut that refers to another
+document of the site remains text. This applies only to the `doc`, `img`, and `emb` models; other
+models follow SPIP's rule for forums, which allows none by default.
+
+The forum form's **Add a document** field keeps its role: it attaches a file to the message,
+outside the text. Both can be used in the same message.
+
+A visitor who is not logged in does not get file dropping, even on a forum open to everyone: their
+editor works without file uploads.

@@ -25,6 +25,16 @@ Dans un forum public, le bouton suit **Lien**. Si le forum accepte les PNG et le
 propose les PNG. Utilisez le champ de pièce jointe du forum pour un PDF. Si seul le PDF est
 autorisé, le bouton d’image est masqué.
 
+## Depuis la boîte Documents
+
+Les documents déjà joints à l’article s’affichent dans la boîte **Documents**, à côté du
+formulaire. Leurs boutons de raccourci (`<doc12>`, **left**, **center**, **right**) insèrent le
+modèle à la position du curseur dans l’éditeur visuel, ou à la place du texte sélectionné.
+
+Si le curseur est dans une note ou dans une langue d’un multi en cours d’édition, le modèle y est
+inséré. Si vous avez cliqué ailleurs entre-temps, il va dans le dernier éditeur visuel utilisé. En
+mode source, ou si un autre champ du formulaire a le focus, SPIP traite le clic comme d’habitude.
+
 ## Dans l’éditeur visuel
 
 Placez le curseur où vous voulez insérer l’image. Copiez une image ou plusieurs fichiers image,
