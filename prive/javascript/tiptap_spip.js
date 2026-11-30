@@ -28961,10 +28961,27 @@ var SpipRawInline = Node3.create({
   parseHTML: () => [{ tag: "code[data-tts-source]" }],
   renderHTML: ({ node: node2, HTMLAttributes }) => ["code", { ...HTMLAttributes, class: "tts-raw-inline" }, node2.attrs.source]
 });
+var SCHEMAS_COLLES = /* @__PURE__ */ new Set(["http:", "https:", "mailto:", "ftp:"]);
+function cibleCollee(el) {
+  let url;
+  try {
+    url = new URL(el.getAttribute("href") ?? "");
+  } catch {
+    return null;
+  }
+  if (!SCHEMAS_COLLES.has(url.protocol) || url.protocol !== "mailto:" && !url.host) return null;
+  if (url.hostname.startsWith("[")) return null;
+  return url.href.replaceAll("[", "%5B").replaceAll("]", "%5D");
+}
+var lienInterne = (el) => el.hasAttribute("data-tts-href");
 var linkAttributes = () => ({
-  href: { default: "", parseHTML: (el) => el.getAttribute("data-tts-href") ?? "", renderHTML: (a) => ({ "data-tts-href": a.href }) },
-  bulle: { default: null, parseHTML: (el) => el.getAttribute("title"), renderHTML: (a) => a.bulle == null ? {} : { title: a.bulle } },
-  hreflang: { default: null, parseHTML: (el) => el.getAttribute("hreflang"), renderHTML: (a) => a.hreflang ? { hreflang: a.hreflang } : {} },
+  href: {
+    default: "",
+    parseHTML: (el) => lienInterne(el) ? el.getAttribute("data-tts-href") : cibleCollee(el) ?? "",
+    renderHTML: (a) => ({ "data-tts-href": a.href })
+  },
+  bulle: { default: null, parseHTML: (el) => lienInterne(el) ? el.getAttribute("title") : null, renderHTML: (a) => a.bulle == null ? {} : { title: a.bulle } },
+  hreflang: { default: null, parseHTML: (el) => lienInterne(el) ? el.getAttribute("hreflang") : null, renderHTML: (a) => a.hreflang ? { hreflang: a.hreflang } : {} },
   newWindow: {
     default: false,
     parseHTML: (el) => el.hasAttribute("data-tts-new-window"),
@@ -28978,7 +28995,11 @@ var SpipLink = Mark2.create({
   excludes: "spipLink spipGlossary spipAbbr",
   addAttributes: linkAttributes,
   // un lien sans texte (data-tts-auto) est un nœud, pas cette mark
-  parseHTML: () => [{ tag: "a[data-tts-href]", getAttrs: (el) => el.hasAttribute("data-tts-auto") ? false : null }],
+  parseHTML: () => [
+    { tag: "a[data-tts-href]", getAttrs: (el) => el.hasAttribute("data-tts-auto") ? false : null },
+    // lien d'une page web collée : repris si sa cible est sûre, sinon seul son texte reste
+    { tag: "a[href]", getAttrs: (el) => lienInterne(el) || el.hasAttribute("data-tts-auto") || !cibleCollee(el) ? false : null }
+  ],
   renderHTML: ({ HTMLAttributes }) => ["a", { ...HTMLAttributes, class: "tts-link" }, 0]
 });
 var SpipGlossary = Mark2.create({
