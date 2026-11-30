@@ -371,7 +371,7 @@ class Instance {
 			event.preventDefault();
 			this.toggleMode();
 		} else if (this.portePlumeActif()) {
-			// F11 et Échap laissés au navigateur et au porte-plume (plein écran de sa prévisualisation)
+			// F11 et Échap laissés au navigateur et au porte-plume : pas de plein écran de l'éditeur en source
 		} else if (event.key === 'F11' && !mod && !event.altKey && !event.shiftKey) {
 			if (this.desactives.has('pleinEcran')) return;
 			event.preventDefault();

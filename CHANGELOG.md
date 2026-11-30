@@ -3,7 +3,7 @@
 ### Ajouté
 
 - En mode source, le porte-plume de SPIP remplace la barre de l’éditeur, là où SPIP l’aurait posé
-  (barre d’édition ou de forum, prévisualisation). Un bouton **Mode visuel** (crayon) en fin de sa
+  (barre d’édition ou de forum), sans sa prévisualisation : le mode visuel en tient lieu. Un bouton **Mode visuel** (crayon) en fin de sa
   barre ramène à l’éditeur visuel. Le porte-plume est utilisé tel quel : la configuration des
   boutons de tiptap_spip ne le modifie pas. Sans porte-plume chargé, la barre de l’éditeur reste
   affichée comme avant.

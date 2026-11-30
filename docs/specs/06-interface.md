@@ -111,8 +111,8 @@ Barre contextuelle (bubble menu, optionnelle) sur sélection de texte : gras, it
 
 - **WYSIWYG** (défaut configurable) et **Source** : bouton bascule ; en mode source, le textarea est affiché
   et l'éditeur masqué. Réponse à Q4 ([conception du 2026-11-30](../superpowers/specs/2026-11-30-porte-plume-mode-source-design.md)) :
-  le porte-plume est posé au premier passage en source là où SPIP l'aurait posé (barre, prévisualisation),
-  tel quel, et remplace la barre de l'éditeur ; un bouton « Mode visuel » (crayon) ajouté à sa barre
+  le porte-plume est posé au premier passage en source là où SPIP l'aurait posé (sa barre, sans sa
+  prévisualisation, dont le plein écran laisse temporisateur et écouteurs), tel quel, et remplace la barre de l'éditeur ; un bouton « Mode visuel » (crayon) ajouté à sa barre
   ramène au visuel ; il est masqué en visuel et retiré à la destruction. Sans porte-plume chargé, la
   barre de l'éditeur reste affichée, boutons hors source grisés. La bascule fait un flush de sérialisation
   ou un re-parse ([02](02-architecture.md) §4). La position du curseur est conservée au mieux

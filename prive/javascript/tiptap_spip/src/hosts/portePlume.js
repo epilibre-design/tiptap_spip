@@ -6,54 +6,43 @@ import { label } from '../ui/labels.js';
 /**
  * Porte-plume de SPIP en mode source (docs/superpowers/specs/2026-11-30-porte-plume-mode-source-design.md).
  *
- * Le porte-plume est utilisé tel qu'il est, par son API jQuery ($.fn.barre_outils,
- * $.fn.barre_previsualisation, $.fn.markItUpRemove) : posé au premier passage en source, masqué en
- * visuel, retiré à la destruction de l'instance. Seul un bouton « Mode visuel » est ajouté à sa barre.
+ * Seule la barre du porte-plume est utilisée, telle qu'elle est, par son API jQuery
+ * ($.fn.barre_outils, $.fn.markItUpRemove) : posée au premier passage en source, masquée en visuel,
+ * retirée à la destruction de l'instance. Seul un bouton « Mode visuel » lui est ajouté. Sa
+ * prévisualisation n'est jamais posée : son plein écran laisse un temporisateur et des écouteurs
+ * qu'on ne peut pas retirer, qui agiraient encore après le retour au visuel.
  */
 
 /**
  * Suite d'appels de porte_plume_start.js.html (SPIP 4.4 et 5.0), dans son ordre : [sélecteur,
- * barre] ; barre null : prévisualisation. `auto_texte` : _PORTE_PLUME_INSERER_AUTO_NAME_TEXTE ;
- * `forum` : méta forums_afficher_barre différente de « non ».
+ * barre]. La prévisualisation (`inserer_previsualisation`) pose la barre `vide` quand aucune barre ne
+ * la précède. `auto_texte` : _PORTE_PLUME_INSERER_AUTO_NAME_TEXTE ; `forum` : méta
+ * forums_afficher_barre différente de « non ».
  */
 function etapes({ auto_texte = true, forum = true } = {}) {
 	const liste = [
 		['.formulaire_spip textarea.inserer_barre_forum', 'forum'],
 		['.formulaire_spip textarea.inserer_barre_edition', 'edition'],
-		['.formulaire_spip textarea.inserer_previsualisation', null],
+		['.formulaire_spip textarea.inserer_previsualisation', 'vide'],
 	];
 	if (auto_texte) {
 		liste.push(['textarea.textarea_forum', 'forum']);
 		if (forum) liste.push(['.formulaire_forum textarea[name="texte"]', 'forum']);
-		const texte = `.formulaire_spip${forum ? '' : ':not(#formulaire_forum)'} textarea[name="texte"]`;
-		liste.push([texte, 'edition'], [texte, null]);
+		liste.push([`.formulaire_spip${forum ? '' : ':not(#formulaire_forum)'} textarea[name="texte"]`, 'edition']);
 	}
 	return liste;
 }
 
 /**
- * Ce que le porte-plume aurait posé sur ce textarea : la barre du premier appel qui le touche (`vide`
- * si la prévisualisation vient avant toute barre, le porte-plume la crée alors lui-même) et la
- * prévisualisation ; null si aucun appel ne le touche. Chaque appel du porte-plume ignore un textarea
- * déjà équipé : les barres suivantes sont donc sans effet.
+ * Barre que le porte-plume aurait posée sur ce textarea : celle du premier appel qui le touche (chaque
+ * appel du porte-plume ignore un textarea déjà équipé) ; null si aucun ne le touche.
  *
  * @param {HTMLTextAreaElement} textarea
  * @param {{ auto_texte?: boolean, forum?: boolean }} [reglages]
- * @returns {{ barre: string, previsu: boolean } | null}
+ * @returns {string|null}
  */
-export function choixPortePlume(textarea, reglages) {
-	let barre = null;
-	let previsu = false;
-	for (const [selecteur, nom] of etapes(reglages)) {
-		if (!textarea.matches(selecteur)) continue;
-		if (nom === null) {
-			previsu = true;
-			barre ??= 'vide';
-		} else {
-			barre ??= nom;
-		}
-	}
-	return barre ? { barre, previsu } : null;
+export function barrePortePlume(textarea, reglages) {
+	return etapes(reglages).find(([selecteur]) => textarea.matches(selecteur))?.[1] ?? null;
 }
 
 const RACCOURCI_VISUEL = 'Mod-Shift-e';
@@ -77,15 +66,13 @@ export class PortePlume {
 		return this.etat === 'pose';
 	}
 
-	/** Choix du porte-plume pour le textarea, avec ses fonctions et définitions chargées ; sinon null. */
+	/** Barre du porte-plume pour le textarea, avec ses fonctions et sa définition chargées ; sinon null. */
 	choix() {
 		if (this.barre === 'modele') return null;
-		const choix = choixPortePlume(this.textarea, config().porte_plume);
+		const barre = barrePortePlume(this.textarea, config().porte_plume);
 		const $ = globalThis.jQuery;
-		if (!choix || !$?.fn?.barre_outils || !$.fn.markItUpRemove) return null;
-		if (choix.previsu && !$.fn.barre_previsualisation) return null;
-		if (!globalThis[`barre_outils_${choix.barre}`]) return null;
-		return choix;
+		if (!barre || !$?.fn?.barre_outils || !$.fn.markItUpRemove) return null;
+		return globalThis[`barre_outils_${barre}`] ? barre : null;
 	}
 
 	/**
@@ -95,16 +82,11 @@ export class PortePlume {
 	 */
 	poser() {
 		if (this.etat !== 'attente') return this.pose;
-		const choix = this.choix();
-		if (!choix) return false;
-		const $ = globalThis.jQuery;
-		const $textarea = $(this.textarea);
+		const barre = this.choix();
+		if (!barre) return false;
 		try {
 			this.textarea.classList.remove('no_barre');
-			if (choix.previsu) this.textarea.classList.remove('no_previsualisation');
-			// comme le porte-plume : barre d'abord, puis prévisualisation (qui crée la barre vide)
-			if (choix.barre !== 'vide') $textarea.barre_outils(choix.barre);
-			if (choix.previsu) $textarea.barre_previsualisation();
+			globalThis.jQuery(this.textarea).barre_outils(barre);
 			const markItUp = this.textarea.closest('.markItUp');
 			const ul = this.textarea.parentElement.querySelector(':scope > .markItUpHeader > ul');
 			if (!markItUp?.parentElement || !ul) throw new Error('barre du porte-plume introuvable');
@@ -154,18 +136,8 @@ export class PortePlume {
 		if (this.enveloppe) this.enveloppe.hidden = !visible;
 	}
 
-	/**
-	 * Avant de masquer ou de retirer : la prévisualisation sort de son plein écran (sinon la classe
-	 * markitup-fullscreen resterait sur body) et revient sur l'onglet Éditer ; markItUp oublie ce
-	 * textarea comme cible de ses insertions externes.
-	 */
+	/** Avant de masquer ou de retirer : markItUp oublie ce textarea comme cible de ses insertions externes. */
 	quitter() {
-		const conteneur = this.textarea.parentElement;
-		if (conteneur?.matches('.markItUpContainer')) {
-			if (conteneur.classList.contains('fullscreen')) conteneur.querySelector(':scope > .markItUpTabs .fullscreen')?.click();
-			const editer = conteneur.querySelector(':scope > .markItUpTabs .previsuEditer');
-			if (editer && !editer.classList.contains('on')) editer.click();
-		}
 		const $ = globalThis.jQuery;
 		if ($?.markItUp?.focused === this.textarea) $.markItUp.focused = null;
 	}
@@ -173,12 +145,11 @@ export class PortePlume {
 	/** Retire le porte-plume (destruction de l'instance) : textarea rendu dans l'état du montage. */
 	retirer() {
 		if (!this.pose) return;
-		this.quitter();
 		this.nettoyer();
 		this.etat = 'attente';
 	}
 
-	/** markItUp retiré, classes du montage remises (pp_previsualisation, que markItUpRemove laisse). */
+	/** markItUp retiré, classe du montage remise, focus de markItUp oublié. */
 	nettoyer() {
 		const $ = globalThis.jQuery;
 		try {
@@ -187,8 +158,7 @@ export class PortePlume {
 			console.warn('tiptap_spip : retrait du porte-plume incomplet', error);
 		}
 		this.enveloppe = null;
-		this.textarea.classList.remove('pp_previsualisation');
-		this.textarea.classList.add('no_barre', 'no_previsualisation');
-		if ($?.markItUp?.focused === this.textarea) $.markItUp.focused = null;
+		this.textarea.classList.add('no_barre');
+		this.quitter();
 	}
 }

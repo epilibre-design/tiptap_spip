@@ -1,6 +1,6 @@
 // Porte-plume de SPIP en mode source (docs/superpowers/specs/2026-11-30-porte-plume-mode-source-design.md)
-// sur un site SPIP JETABLE, avec le vrai porte-plume : barre et prévisualisation à la place de la barre
-// de l'éditeur, retour au visuel par le bouton crayon, repli sans porte-plume.
+// sur un site SPIP JETABLE, avec le vrai porte-plume : sa barre (sans sa prévisualisation) à la place de
+// la barre de l'éditeur, retour au visuel par le bouton crayon, repli sans porte-plume.
 // Usage et serveur : cf. article.e2e.js.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
@@ -16,24 +16,24 @@ const barreEditeur = `${zone} .tts-toolbar`;
 /**
  * Passe en source avec le porte-plume. Site où sa pose automatique sur les champs texte est
  * désactivée (_PORTE_PLUME_INSERER_AUTO_NAME_TEXTE à false, comme le fait le plugin markdown) et dont
- * le formulaire ne demande pas la barre par une classe (SPIP 5) : les classes sont ajoutées au
- * textarea, comme le ferait un formulaire qui demande la barre et la prévisualisation.
+ * le formulaire ne demande pas la barre par une classe (SPIP 5) : la classe est ajoutée au textarea,
+ * comme le ferait un formulaire qui demande la barre.
  */
 async function passerEnSource(page) {
 	await page.evaluate(() => {
 		const textarea = document.querySelector('.editer_texte textarea[name=texte]');
 		if (window.spipConfig.tiptap_spip.porte_plume?.auto_texte === false && !textarea.matches('.inserer_barre_edition')) {
-			textarea.classList.add('inserer_barre_edition', 'inserer_previsualisation');
+			textarea.classList.add('inserer_barre_edition');
 		}
 	});
 	await page.locator('.tts-outil--source').click();
 }
 
-test('source : barre et prévisualisation du porte-plume, gras par le porte-plume, retour par le crayon', async ({ page }) => {
+test('source : barre du porte-plume sans prévisualisation, gras par le porte-plume, retour par le crayon', async ({ page }) => {
 	const id = await editer(page, 'Avant');
 	await passerEnSource(page);
 	await expect(page.locator(`${pp} .markItUpHeader`)).toBeVisible();
-	await expect(page.locator(`${pp} .markItUpTabs`)).toBeVisible();
+	await expect(page.locator(`${zone} .markItUpTabs`)).toHaveCount(0);
 	await expect(page.locator(barreEditeur)).toBeHidden();
 	await expect(page.locator(crayon)).toHaveAttribute('aria-label', 'Mode visuel');
 
@@ -43,10 +43,6 @@ test('source : barre et prévisualisation du porte-plume, gras par le porte-plum
 	await page.locator(`${pp} .outil_bold a`).click();
 	await expect(textarea).toHaveValue('{{mot}}');
 
-	// onglet Voir : le porte-plume masque les boutons de sa barre, crayon compris
-	await page.locator(`${pp} .previsuVoir`).click();
-	await expect(page.locator(crayon)).toBeHidden();
-	await page.locator(`${pp} .previsuEditer`).click();
 	await page.locator(crayon).click();
 
 	await expect(page.locator(`${zone} .ProseMirror strong`)).toHaveText('mot');
@@ -100,17 +96,6 @@ test('dix allers-retours : un seul porte-plume, Ctrl+B appliqué une fois', asyn
 	await textarea.selectText();
 	await textarea.press('Control+b');
 	await expect(textarea).toHaveValue('{{mot}}');
-});
-
-test('plein écran de la prévisualisation puis retour au visuel : la page sort du plein écran', async ({ page }) => {
-	await editer(page, 'Texte');
-	await passerEnSource(page);
-	await page.locator(`${pp} .markItUpTabs .fullscreen`).click();
-	await expect(page.locator('body')).toHaveClass(/markitup-fullscreen/);
-	await page.locator('textarea[name=texte]').press('Control+Shift+E');
-	await expect(page.locator(`${zone} .ProseMirror`)).toBeVisible();
-	await expect(page.locator('body')).not.toHaveClass(/markitup-fullscreen/);
-	await expect(page.locator(`${zone} .markItUpContainer`)).not.toHaveClass(/fullscreen/);
 });
 
 test('plein écran de l’éditeur quitté au passage en source ; F11 laissé au navigateur', async ({ page }) => {
@@ -184,22 +169,41 @@ test('dépôt et collage d’une image en source, sur le textarea et sur la barr
 	expect(texte(id)).toMatch(/^Texte<doc\d+><doc\d+>$/);
 });
 
-test('rechargement AJAX du formulaire en mode source : un seul porte-plume', async ({ page }) => {
+test('formulaire remplacé par un rechargement AJAX en mode source : ancien porte-plume parti, un seul sur le nouveau', async ({ page }) => {
 	await editer(page, 'Texte');
+	await module(page);
 	await passerEnSource(page);
 	await expect(page.locator(`${pp} .markItUpHeader`)).toBeVisible();
-	// onAjaxLoad du porte-plume et de l'éditeur, comme après un rechargement AJAX d'un bloc de la page
-	test.skip(!(await page.evaluate(() => typeof window.jQuery.spip?.triggerAjaxLoad === 'function')), 'jQuery.spip.triggerAjaxLoad absent (SPIP 5)');
-	await page.evaluate(() => window.jQuery.spip.triggerAjaxLoad(document));
+	// le bloc du texte est remplacé par un nouveau textarea, puis les rappels AJAX de SPIP sont lancés
+	// (onAjaxLoad du porte-plume et de l'éditeur) : SPIP 4 par jQuery.spip, SPIP 5 par l'importmap
+	const etat = await page.evaluate(async () => {
+		const ancien = [...window.__tts.instances][0].textarea;
+		const bloc = document.querySelector('.editer_texte');
+		bloc.innerHTML = '<textarea name="texte" class="inserer_barre_edition" rows="10">Rechargé</textarea>';
+		const trigger = window.jQuery.spip?.triggerAjaxLoad ?? (await import('ajaxCallback.js')).triggerAjaxLoad;
+		trigger(bloc);
+		await new Promise((r) => setTimeout(r, 100));
+		const instances = [...window.__tts.instances];
+		return {
+			instances: instances.length,
+			ancienMonte: instances.some((i) => i.textarea === ancien),
+			focusAncien: window.jQuery.markItUp?.focused === ancien,
+			mode: instances[0]?.mode(),
+		};
+	});
+	expect(etat).toEqual({ instances: 1, ancienMonte: false, focusAncien: false, mode: 'source' });
 	await expect(page.locator(`${zone} .markItUp`)).toHaveCount(1);
 	await expect(page.locator(`${zone} .tts-pp-visuel`)).toHaveCount(1);
+	await expect(page.locator(`${zone} textarea[name=texte]`)).toHaveValue('Rechargé');
+	await page.locator(crayon).click();
+	await expect(page.locator(`${zone} .ProseMirror`)).toHaveText('Rechargé');
 });
 
 test('axe : pas de violation propre à l’éditeur en source avec le porte-plume', async ({ page }) => {
 	await editer(page, 'Texte');
 	await passerEnSource(page);
 	await expect(page.locator(`${pp} .markItUpHeader`)).toBeVisible();
-	const { violations } = await new AxeBuilder({ page }).include(`${zone} .tts-editor`).exclude(`${pp} .markItUpHeader li:not(.tts-pp-visuel)`).exclude(`${pp} .markItUpTabs`).analyze();
+	const { violations } = await new AxeBuilder({ page }).include(`${zone} .tts-editor`).exclude(`${pp} .markItUpHeader li:not(.tts-pp-visuel)`).analyze();
 	expect(violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
 });
 
