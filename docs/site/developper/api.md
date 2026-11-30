@@ -6,12 +6,12 @@ suggestions pendant la saisie, voir [Proposer des suggestions](suggestions.md).
 
 ## Pipelines PHP
 
-| Pipeline | Flux `data` | Usage |
+| Pipeline | Flux | Usage |
 |---|---|---|
-| `tiptap_spip_extensions` | `nom => ['src' => …, 'dependances' => [...]]` | Scripts à importer avant le lancement des éditeurs, ordonnés selon leurs dépendances |
-| `tiptap_spip_toolbars` | `barre => [composants]` | Placer un bouton dans une ou plusieurs barres |
-| `tiptap_spip_i18n` | `cle => libellé` | Ajouter des libellés traduits, dans la langue de l’interface |
-| `tiptap_spip_contextes` | `formulaire => callable` | Équiper un formulaire autre que `editer_*` |
+| `tiptap_spip_extensions` | `data` : `nom => ['src' => …, 'dependances' => [...]]` | Scripts à importer avant le lancement des éditeurs, ordonnés selon leurs dépendances |
+| `tiptap_spip_toolbars` | `data` : `barre => [composants]` | Placer un bouton dans une ou plusieurs barres |
+| `tiptap_spip_i18n` | `data` : `cle => libellé` | Ajouter des libellés traduits, dans la langue de l’interface |
+| `tiptap_spip_contextes` | le tableau lui-même : `formulaire => callable` | Équiper un formulaire autre que `editer_*` |
 
 Les barres du cœur sont `edition` (texte et chapeau des objets), `forum`, `minimale` (autres
 champs, et formulaires sans barre déclarée) et `modele` (zones de texte des formulaires d’Insérer
@@ -21,6 +21,22 @@ modèles). Dans une barre, un composant se désigne par son nom, ou par un table
 La fonction d’un contexte reçoit les arguments de la balise du formulaire et son contexte. Elle
 renvoie `['objet' => …, 'id_objet' => …, 'champs' => [...]]`, avec en option `'barre'`, ou `null`
 pour ne rien équiper.
+
+Contrairement aux trois autres, `tiptap_spip_contextes` reçoit directement le tableau des
+contextes, sans `args` ni `data` :
+
+```php
+function monplugin_tiptap_spip_contextes($contextes) {
+	$contextes['mon_formulaire'] = static fn () => [
+		'objet' => '',
+		'id_objet' => 0,
+		'champs' => ['message'],
+	];
+	return $contextes;
+}
+```
+
+Les trois autres pipelines s’utilisent avec `$flux['data']` :
 
 ```php
 function monplugin_tiptap_spip_toolbars($flux) {

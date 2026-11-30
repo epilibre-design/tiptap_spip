@@ -6,12 +6,12 @@ example, start with [Build a FAQ extension](faq.md); to offer suggestions while 
 
 ## PHP pipelines
 
-| Pipeline | `data` flow | Use |
+| Pipeline | Flow | Use |
 |---|---|---|
-| `tiptap_spip_extensions` | `name => ['src' => …, 'dependances' => [...]]` | Scripts imported before the editors start, ordered by their dependencies |
-| `tiptap_spip_toolbars` | `toolbar => [components]` | Place a button in one or more toolbars |
-| `tiptap_spip_i18n` | `key => label` | Add translated labels, in the interface language |
-| `tiptap_spip_contextes` | `form => callable` | Equip a form other than `editer_*` |
+| `tiptap_spip_extensions` | `data`: `name => ['src' => …, 'dependances' => [...]]` | Scripts imported before the editors start, ordered by their dependencies |
+| `tiptap_spip_toolbars` | `data`: `toolbar => [components]` | Place a button in one or more toolbars |
+| `tiptap_spip_i18n` | `data`: `key => label` | Add translated labels, in the interface language |
+| `tiptap_spip_contextes` | the array itself: `form => callable` | Equip a form other than `editer_*` |
 
 The core toolbars are `edition` (text and introduction of objects), `forum`, `minimale` (other
 fields, and forms with no declared toolbar), and `modele` (text areas in Insérer modèles forms). In
@@ -21,6 +21,22 @@ a toolbar, a component is named by its name, or by an array `['composant' => nam
 A context function receives the arguments of the form tag and the form's context. It returns
 `['objet' => …, 'id_objet' => …, 'champs' => [...]]`, optionally with `'barre'`, or `null` to equip
 nothing.
+
+Unlike the other three, `tiptap_spip_contextes` receives the array of contexts directly, without
+`args` or `data`:
+
+```php
+function myplugin_tiptap_spip_contextes($contextes) {
+	$contextes['my_form'] = static fn () => [
+		'objet' => '',
+		'id_objet' => 0,
+		'champs' => ['message'],
+	];
+	return $contextes;
+}
+```
+
+The other three pipelines are used through `$flux['data']`:
 
 ```php
 function myplugin_tiptap_spip_toolbars($flux) {
