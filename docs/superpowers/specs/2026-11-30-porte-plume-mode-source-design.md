@@ -44,7 +44,7 @@ Il reproduit la suite d’appels de `porte_plume_start.js.html` (identique en SP
    2. si `forums_afficher_barre` ne vaut pas `non`, textarea `[name=texte]` dans un `.formulaire_forum` : `forum` ;
    3. textarea `[name=texte]` dans un `.formulaire_spip`, sauf dans `#formulaire_forum` quand `forums_afficher_barre` vaut `non` : `edition`.
 
-Un textarea qu’aucune étape ne touche n’a pas de porte-plume, et le mode source reste en repli : là où SPIP n’en aurait pas mis, tiptap_spip n’en met pas (le texte des articles de SPIP 5, sans classe, avec le plugin markdown par exemple). La classe `no_previsualisation`, posée au montage de l’éditeur, reste toujours en place.
+Un textarea qu’aucune étape ne touche n’a pas de porte-plume, et le mode source reste en repli : là où SPIP n’en aurait pas mis, tiptap_spip n’en met pas (sous SPIP 5 avec le plugin markdown 2.1.0, par exemple : il désactive la pose automatique et pose les classes dans un `formulaire_fond` déclaré par `$GLOBALS['spip_pipeline']`, que SPIP 5 ignore ; le texte des articles n’a alors aucune barre, avec ou sans l’éditeur). La classe `no_previsualisation`, posée au montage de l’éditeur, reste toujours en place.
 
 Les deux réglages côté serveur sont transmis par `spipConfig.tiptap_spip.porte_plume` : `{ auto_texte: bool, forum: bool }`. Les autres conditions se lisent dans le DOM.
 

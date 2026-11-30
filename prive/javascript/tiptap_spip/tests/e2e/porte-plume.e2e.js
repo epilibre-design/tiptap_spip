@@ -17,10 +17,12 @@ const barreEditeur = `${zone} .tts-toolbar`;
 const textareaTexte = `${zone} textarea[name=texte]`;
 
 /**
- * Passe en source avec le porte-plume. Site où sa pose automatique sur les champs texte est
- * désactivée (_PORTE_PLUME_INSERER_AUTO_NAME_TEXTE à false, comme le fait le plugin markdown) et dont
- * le formulaire ne demande pas la barre par une classe (SPIP 5) : la classe est ajoutée au textarea,
- * comme le ferait un formulaire qui demande la barre.
+ * Passe en source avec le porte-plume. Le plugin markdown (spip-contrib-extensions/markdown, 2.1.0)
+ * désactive la pose automatique sur les champs texte (_PORTE_PLUME_INSERER_AUTO_NAME_TEXTE à false)
+ * et pose lui-même les classes du porte-plume sur le textarea `texte`, dans son formulaire_fond.
+ * Sous SPIP 5, ce pipeline est déclaré par $GLOBALS['spip_pipeline'], que SPIP 5 ignore
+ * (ecrire/inc_version.php) : le textarea reste sans classe et SPIP ne pose aucune barre, avec ou sans
+ * l'éditeur. Le test ajoute alors la classe que le plugin markdown aurait posée.
  */
 async function passerEnSource(page, selecteur = textareaTexte) {
 	await page.evaluate((selecteur) => {
