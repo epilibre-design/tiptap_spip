@@ -295,3 +295,49 @@ describe('attributs techniques portés par le HTML direct (O2, revue de Codex)',
 		expect(source()).not.toContain('caché');
 	});
 });
+
+describe('liens collés depuis une page web', () => {
+	const collerLien = (html) => {
+		monter('Avant\n\nFin');
+		coller(`<p>${html}</p>`);
+		return source().split('\n\n').at(-1);
+	};
+
+	it('adresse absolue : lien SPIP', () => {
+		expect(collerLien('x <a href="https://exemple.org/page?a=1#b">lien</a> y')).toBe('Finx [lien->https://exemple.org/page?a=1#b] y');
+		expect(collerLien('<a href="http://exemple.org">l</a>')).toBe('Fin[l->http://exemple.org/]');
+		expect(collerLien('<a href="mailto:qui@exemple.org">écrire</a>')).toBe('Fin[écrire->mailto:qui@exemple.org]');
+		expect(collerLien('<a href="ftp://exemple.org/f">f</a>')).toBe('Fin[f->ftp://exemple.org/f]');
+	});
+
+	it('mise en forme du texte du lien conservée', () => {
+		expect(collerLien('<a href="https://exemple.org/"><b>gras</b> lien</a>')).toBe('Fin[{{gras}} lien->https://exemple.org/]');
+	});
+
+	it('caractères qui couperaient le raccourci : encodés', () => {
+		expect(collerLien('<a href="https://exemple.org/a]b[c d->e|f">l</a>')).toBe('Fin[l->https://exemple.org/a%5Db%5Bc%20d-%3Ee|f]');
+	});
+
+	it('hôte IPv6 : texte seul, ses crochets ne s’écrivent pas dans une cible SPIP', () => {
+		// encodés, ils donneraient https://%5B2001:db8::1%5D/page, adresse invalide
+		expect(collerLien('<a href="https://[2001:db8::1]/page">IPv6</a>')).toBe('FinIPv6');
+		expect(collerLien('<a href="http://[::1]:8080/">local</a>')).toBe('Finlocal');
+	});
+
+	it('bulle, langue et nouvelle fenêtre d’une page étrangère : non repris', () => {
+		expect(collerLien('<a href="https://exemple.org/" title="x->y]" hreflang="en" target="_blank">l</a>')).toBe('Fin[l->https://exemple.org/]');
+	});
+
+	it('schéma non sûr, adresse relative ou ancre : texte seul', () => {
+		for (const href of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,x', 'vbscript:x', 'page.html', '/page', '#ancre', '', 'https://']) {
+			expect(collerLien(`<a href="${href}">texte</a>`)).toBe('Fintexte');
+		}
+	});
+
+	it('lien interne de l’éditeur : bulle et langue gardées, comme avant', () => {
+		monter('[texte|bulle{en}->art12]\n\nCible');
+		const html = htmlDe('a');
+		coller(html);
+		expect(source()).toBe('[texte|bulle{en}->art12]\n\nCible[texte|bulle{en}->art12]');
+	});
+});

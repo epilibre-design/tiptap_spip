@@ -12,7 +12,7 @@
 // 2 secondes et la première page s'affiche sans l'éditeur)
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { configure, crlf, editer, enregistrer, repo, texte } from './site.js';
+import { configure, crlf, editer, enregistrer, repo, selectionStable, texte } from './site.js';
 
 configure(test);
 
@@ -53,4 +53,23 @@ test('mode source : la saisie dans le textarea est reprise par l\'éditeur', asy
 	await expect(page.locator('.ProseMirror strong')).toHaveText('Après');
 	await enregistrer(page);
 	expect(texte(id)).toBe('{{Après}}');
+});
+
+test('lien collé depuis une page web : enregistré en raccourci SPIP, sauf cible non sûre', async ({ page }) => {
+	const id = await editer(page, 'Avant :');
+	await page.locator('.ProseMirror p').first().click();
+	await page.keyboard.press('End');
+	await selectionStable(page);
+	// paste synthétique, clipboardData posé par defineProperty (ClipboardEvent ne l'accepte pas
+	// dans Firefox), comme images.e2e.js
+	await page.locator('.ProseMirror').evaluate((el) => {
+		const dt = new DataTransfer();
+		dt.setData('text/html', '<p>voir <a href="https://exemple.org/page" title="bulle">la page</a> et <a href="javascript:alert(1)">ceci</a></p>');
+		dt.setData('text/plain', 'voir la page et ceci');
+		const event = new Event('paste', { bubbles: true, cancelable: true });
+		Object.defineProperty(event, 'clipboardData', { value: dt });
+		el.dispatchEvent(event);
+	});
+	await enregistrer(page);
+	expect(texte(id)).toBe('Avant :voir [la page->https://exemple.org/page] et ceci');
 });
